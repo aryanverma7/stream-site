@@ -34,7 +34,8 @@ export interface QuotaFormat {
   active: boolean;
 }
 
-/** The part of a week one format applied to; target is pro-rated by days. */
+/** The part of a week one format applied to; target is pro-rated by days and already a whole number
+ * (the backend rounds count * days / 7), so it renders as is. */
 export interface QuotaSegment {
   format_id: number | null;
   name: string;
