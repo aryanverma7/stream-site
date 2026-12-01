@@ -11,7 +11,6 @@ import { DeleteDialog } from "./DeleteDialog";
 import { useAsk } from "./AskDialog";
 import { DownloadLink, OpenInDrive } from "./DriveLinks";
 import { FastDownloadButton, FastDownloadProgress } from "./FastDownload";
-import { clearStaged } from "@/lib/fastDownload";
 
 const btn = "menu-pop label border-2 border-phosphor bg-ink px-3 py-1.5 text-xs text-phosphor hover:bg-phosphor hover:text-ink disabled:opacity-40";
 const card = "slab slab-sm relative flex flex-wrap items-center gap-3 px-4 py-3";
@@ -203,8 +202,6 @@ export function ProjectsView({ role, username }: { role: "admin" | "editor"; use
           title={deleting.kind === "tape" ? `Delete ${deleting.name}'s tape file` : `Delete ${deleting.name}'s VOD`}
           onClose={() => setDeleting(null)}
           onDone={() => {
-            // the browser's own copy of a fast download goes with the Drive file
-            if (deleting.vod_file_id) void clearStaged({ projectId: deleting.id, fileId: deleting.vod_file_id, name: "", size: 0 });
             setDeleting(null);
             deletions.refresh();
             refresh();

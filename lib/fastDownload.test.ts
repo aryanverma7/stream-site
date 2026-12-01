@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { CHUNK_BYTES, FatalMediaError, MediaGone, NotEnoughStorage, chunkName, type MediaLink } from "./opfsMedia";
 import * as range from "../public/editor/media-range.js";
-import { FastDownload, PARALLEL, PROGRESS_EVERY_MS, REFRESH_LEFT_MS, choosePath, fetchRange, linkSource, planRanges, saveFromStorage, stagedDir, stagedSink, startFastDownload, type Sink } from "./fastDownload";
+import { FastDownload, PARALLEL, PROGRESS_EVERY_MS, REFRESH_LEFT_MS, choosePath, fetchRange, linkSource, planRanges, saveFromStorage, stagedDir, sweepStaged, stagedSink, startFastDownload, type Sink } from "./fastDownload";
 import { asFetchMock, fakeDir } from "./testUtils";
 
 const link = (token: string, expires_in = 3600): MediaLink => ({ url: "https://www.googleapis.com/drive/v3/files/F?alt=media", access_token: token, expires_in });
@@ -376,5 +376,15 @@ describe("direct path", () => {
     } finally {
       delete (window as unknown as { showSaveFilePicker?: unknown }).showSaveFilePicker;
     }
+  });
+});
+
+
+describe("sweepStaged", () => {
+  it("removes staged copies of projects not kept, and nothing else", async () => {
+    const root = fakeDir();
+    for (const n of ["dl-1-A", "dl-2-B", "it-2-5-X"]) await root.getDirectoryHandle(n, { create: true });
+    await sweepStaged([1], root);
+    expect([...root.dirs.keys()].sort()).toEqual(["dl-1-A", "it-2-5-X"]);
   });
 });

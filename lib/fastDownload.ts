@@ -248,8 +248,31 @@ export async function stagedLeftover(t: Target, root?: FileSystemDirectoryHandle
 }
 
 export async function clearStaged(t: Target, root?: FileSystemDirectoryHandle): Promise<void> {
-  const r = root ?? (await navigator.storage.getDirectory());
-  await r.removeEntry(stagedDir(t.projectId, t.fileId), { recursive: true }).catch(() => {});
+  try {
+    const r = root ?? (await navigator.storage.getDirectory());
+    await r.removeEntry(stagedDir(t.projectId, t.fileId), { recursive: true });
+  } catch {
+    // no storage, or nothing there: nothing to clear
+  }
+}
+
+/**
+ * Removes staged copies of files Home no longer lists (deleted from Drive, or long done), so a
+ * whole VOD never sits in the browser's storage for good. `keep` are the projects Home shows.
+ * ponytail: a half-done download of a file Home does not list loses its resume; it re-downloads.
+ */
+export async function sweepStaged(keep: number[], root?: FileSystemDirectoryHandle): Promise<void> {
+  try {
+    const r = root ?? (await navigator.storage.getDirectory());
+    const kept = new Set(keep);
+    const busy = new Set([...active.values()].map((d) => d.target.projectId));
+    for await (const [name] of (r as unknown as { entries(): AsyncIterable<[string, unknown]> }).entries()) {
+      const m = /^dl-(\d+)-/.exec(name);
+      if (m && !kept.has(Number(m[1])) && !busy.has(Number(m[1]))) await r.removeEntry(name, { recursive: true }).catch(() => {});
+    }
+  } catch {
+    // no storage: nothing to sweep
+  }
 }
 
 /**

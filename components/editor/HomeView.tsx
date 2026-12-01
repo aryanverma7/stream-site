@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { recordDownload } from "@/lib/editorApi";
 import { routeHash } from "@/lib/useHashRoute";
 import { useHome, type HomeData } from "@/lib/useHome";
@@ -10,7 +10,7 @@ import { DeleteDialog } from "./DeleteDialog";
 import { PendingDelete } from "./PendingDelete";
 import { DownloadLink, OpenInDrive } from "./DriveLinks";
 import { FastDownloadButton, FastDownloadProgress, StagedCopy } from "./FastDownload";
-import { clearStaged } from "@/lib/fastDownload";
+import { sweepStaged } from "@/lib/fastDownload";
 import { QuotaCard } from "./QuotaView";
 import { NoticeBoard } from "./NoticeBoard";
 
@@ -42,6 +42,11 @@ export function HomeView({ role, username }: { role: "admin" | "editor"; usernam
   const vodsReady = home?.vods_ready.filter((p) => live(p.id)) ?? [];
   const toConfirm = home?.deletes_to_confirm.filter((p) => live(p.id)) ?? [];
   const openEdits = home?.open_edits.filter((o) => live(o.edit.project_id)) ?? [];
+  // A browser copy of a VOD Home no longer lists (deleted from Drive) is removed, never left for good.
+  const listed = home && [...home.vods_ready, ...home.deletes_to_confirm].map((p) => p.id).join(",");
+  useEffect(() => {
+    if (listed != null) void sweepStaged(listed ? listed.split(",").map(Number) : []);
+  }, [listed]);
 
   return (
     <section className="space-y-6">
@@ -142,8 +147,6 @@ export function HomeView({ role, username }: { role: "admin" | "editor"; usernam
           title={`Delete ${deleting.name}'s VOD`}
           onClose={() => setDeleting(null)}
           onDone={() => {
-            // the browser's own copy of a fast download goes with the Drive file
-            if (deleting.vod_file_id) void clearStaged({ projectId: deleting.id, fileId: deleting.vod_file_id, name: "", size: 0 });
             setDeleting(null);
             deletions.refresh();
             refresh();
