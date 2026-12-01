@@ -173,7 +173,7 @@ export async function startBackend(outDir: string, drive: Drive, fixtures: Fixtu
     reel_edit_id: f.kind === "tape" ? f.editId : null,
   });
 
-  function api(method: string, p: string): unknown {
+  function api(method: string, p: string, body: { project_id?: number }): unknown {
     const n = (re: RegExp) => {
       const m = re.exec(p);
       return m ? Number(m[1]) : null;
@@ -184,6 +184,13 @@ export async function startBackend(outDir: string, drive: Drive, fixtures: Fixtu
     if (p === "/me") return { username: "editor1", role: "editor", brand_kit_url: null };
     if (p === "/notifications") return { items: [], unseen: 0 };
     if (p === "/drive/space") return { limit: null, free: null };
+    if (p === "/deletions") return { pending: [] };
+    // Home lists every VOD fixture as ready to download (the fast download's page)
+    if (p === "/home") return { vods_ready: fixtures.filter((f) => f.kind === "vod").map(project), deletes_to_confirm: [], open_edits: [], notices: [] };
+    if (method === "POST" && /^\/projects\/\d+\/download$/.test(p)) return { ok: true };
+    // the fast download's link to a project's own file (vod_file_id, "vod-" + fileId)
+    const byBody = fixtures.find((f) => f.projectId === body.project_id);
+    if (method === "POST" && p === "/media-link" && byBody) return { url: drive.url("vod-" + byBody.fileId), access_token: TOKEN, expires_in: 3600 };
     if (method === "GET" && byIt && /^\/iterations\/\d+$/.test(p)) return { iteration: iteration(byIt), position_s: null, comments: [] };
     if (byIt && p.endsWith("/media-link")) return { url: drive.url(byIt.fileId), access_token: TOKEN, expires_in: 3600 };
     if (byIt && p.endsWith("/seen")) return { previous_seen_at: null };
@@ -199,9 +206,19 @@ export async function startBackend(outDir: string, drive: Drive, fixtures: Fixtu
     log.push(`${req.method} ${p}`);
     res.setHeader("X-Content-Type-Options", "nosniff");
     if (p.startsWith("/api/editor/")) {
-      const body = api(req.method ?? "GET", p.slice("/api/editor".length));
-      res.writeHead(body === undefined ? 404 : 200, { "Content-Type": "application/json" });
-      return res.end(JSON.stringify(body ?? { error: `mock backend has no ${req.method} ${p}` }));
+      let raw = "";
+      req.on("data", (b) => (raw += b));
+      return req.on("end", () => {
+        let sent = {};
+        try {
+          sent = JSON.parse(raw || "{}");
+        } catch {
+          /* not JSON */
+        }
+        const body = api(req.method ?? "GET", p.slice("/api/editor".length), sent);
+        res.writeHead(body === undefined ? 404 : 200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify(body ?? { error: `mock backend has no ${req.method} ${p}` }));
+      });
     }
     if (p.startsWith("/api/")) return res.writeHead(404, { "Content-Type": "application/json" }).end("{}");
     const file = resolveWithin(outDir, p);

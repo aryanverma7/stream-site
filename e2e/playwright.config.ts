@@ -16,6 +16,19 @@ export default defineConfig({
   projects: [
     { name: "chromium", use: { ...devices["Desktop Chrome"] } },
     // no audio track, but autoplay must not depend on a pref the streamer's Firefox may have
-    { name: "firefox", use: { ...devices["Desktop Firefox"], launchOptions: { firefoxUserPrefs: { "media.autoplay.default": 0 } } } },
+    {
+      name: "firefox",
+      use: {
+        ...devices["Desktop Firefox"],
+        launchOptions: {
+          firefoxUserPrefs: {
+            "media.autoplay.default": 0,
+            // answer the fast download's navigator.storage.persist() prompt with Allow
+            "dom.storageManager.prompt.testing": true,
+            "dom.storageManager.prompt.testing.allow": true,
+          },
+        },
+      },
+    },
   ],
 });

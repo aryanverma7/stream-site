@@ -56,6 +56,10 @@ describe("planRanges", () => {
   it("an exact multiple has no empty tail", () => expect(planRanges(2 * CHUNK_BYTES).map((r) => r.end)).toEqual([CHUNK_BYTES - 1, 2 * CHUNK_BYTES - 1]));
 });
 
+it("pins the chunk constants", () => {
+  expect([CHUNK_BYTES, range.CHUNK_BYTES, PARALLEL]).toEqual([32 * 1024 * 1024, 32 * 1024 * 1024, 6]);
+});
+
 it("picks the path by feature detection", () => {
   expect(choosePath({ showSaveFilePicker() {} })).toBe("direct");
   expect(choosePath({})).toBe("staged");
