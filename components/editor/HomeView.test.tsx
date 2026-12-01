@@ -4,7 +4,7 @@ import { HomeView } from "./HomeView";
 import { editorBackend } from "@/lib/testUtils";
 
 const project = (id: number, extra = {}) => ({
-  id, name: `Stream ${id}`, stream_date: "2026-10-27", kind: "vod", vod_status: "ready", vod_file_id: `FILE_${id}`,
+  id, name: `Stream ${id}`, stream_date: "2026-10-27", kind: "vod", vod_status: "ready", vod_file_id: `FILE_${id}`, vod_size: 900,
   vod_filename: `s${id}.mp4`, download_clicked_at: null, ...extra,
 });
 const HOME = {
@@ -19,7 +19,7 @@ describe("HomeView", () => {
   it("renders each bucket with its action", async () => {
     editorBackend({ "/home": HOME });
     const { findByRole, getByRole, getByText } = render(<HomeView role="editor" username="cutter" />);
-    expect(await findByRole("link", { name: "Download VOD" })).toBeTruthy();
+    expect(await findByRole("link", { name: "Download from Drive" })).toBeTruthy();
     expect(getByRole("button", { name: "Confirm delete" })).toBeTruthy();
     expect(getByRole("link", { name: "Jett dash" }).getAttribute("href")).toBe("#/p/3/t/5");
     expect(getByText("v2 · 3 open comments")).toBeTruthy();
@@ -28,7 +28,7 @@ describe("HomeView", () => {
   it("downloads from a real new-tab link to Google, recording the click without waiting for it", async () => {
     const fetchMock = editorBackend({ "/home": HOME, "POST /projects/1/download": { drive_url: "x" } });
     const { findByRole, getByRole } = render(<HomeView role="editor" username="cutter" />);
-    const link = await findByRole("link", { name: "Download VOD" });
+    const link = await findByRole("link", { name: "Download from Drive" });
     expect(link.getAttribute("href")).toBe("https://drive.usercontent.google.com/download?id=FILE_1&export=download");
     expect(link.getAttribute("target")).toBe("_blank");
     fireEvent.click(link);
@@ -43,8 +43,8 @@ describe("HomeView", () => {
     });
     const { findByText, getByRole, queryByRole } = render(<HomeView role="editor" username="cutter" />);
     await findByText("Deleting in 10 min");
-    expect((getByRole("button", { name: "Download VOD" }) as HTMLButtonElement).disabled).toBe(true);
-    expect(queryByRole("link", { name: "Download VOD" })).toBeNull();
+    expect((getByRole("button", { name: "Download from Drive" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(queryByRole("link", { name: "Download from Drive" })).toBeNull();
   });
 
   it("hides every project in project-delete limbo, even if the backend still lists it", async () => {

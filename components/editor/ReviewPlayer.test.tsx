@@ -632,7 +632,8 @@ describe("ReviewPlayer", () => {
       Object.defineProperty(navigator, "locks", { configurable: true, value: { request, query: async () => ({ held: [] }) } });
       const r = await open();
       expect(request).toHaveBeenCalledWith("opfs-project-1", { mode: "shared" }, expect.any(Function));
-      expect(held.sort()).toEqual(["opfs-project-1", "opfs-version-it-1-7-F1"]);
+      // the locks are re-taken once the version's file id is known; the earlier set is released a tick later
+      await waitFor(() => expect([...held].sort()).toEqual(["opfs-project-1", "opfs-version-it-1-7-F1"]));
       r.unmount();
       await waitFor(() => expect(held).toEqual([]));
       delete (navigator as unknown as { locks?: unknown }).locks;

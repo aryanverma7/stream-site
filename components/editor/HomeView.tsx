@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { recordDownload } from "@/lib/editorApi";
 import { routeHash } from "@/lib/useHashRoute";
 import { useHome, type HomeData } from "@/lib/useHome";
@@ -9,6 +9,8 @@ import { StatusLabel } from "./StatusLabel";
 import { DeleteDialog } from "./DeleteDialog";
 import { PendingDelete } from "./PendingDelete";
 import { DownloadLink, OpenInDrive } from "./DriveLinks";
+import { FastDownloadButton, FastDownloadProgress, StagedCopy } from "./FastDownload";
+import { sweepStaged } from "@/lib/fastDownload";
 import { QuotaCard } from "./QuotaView";
 import { NoticeBoard } from "./NoticeBoard";
 
@@ -40,6 +42,11 @@ export function HomeView({ role, username }: { role: "admin" | "editor"; usernam
   const vodsReady = home?.vods_ready.filter((p) => live(p.id)) ?? [];
   const toConfirm = home?.deletes_to_confirm.filter((p) => live(p.id)) ?? [];
   const openEdits = home?.open_edits.filter((o) => live(o.edit.project_id)) ?? [];
+  // A browser copy of a VOD Home no longer lists (deleted from Drive) is removed, never left for good.
+  const listed = home && [...home.vods_ready, ...home.deletes_to_confirm].map((p) => p.id).join(",");
+  useEffect(() => {
+    if (listed != null) void sweepStaged(listed ? listed.split(",").map(Number) : []);
+  }, [listed]);
 
   return (
     <section className="space-y-6">
@@ -69,11 +76,22 @@ export function HomeView({ role, username }: { role: "admin" | "editor"; usernam
                       <span className="ml-auto flex items-center gap-2">
                         <OpenInDrive fileId={p.vod_file_id} />
                         {/* Not awaited: the link opens on this same click. */}
-                        <DownloadLink fileId={p.vod_file_id} disabled={!!pending} onClick={() => void recordDownload(p.id).then(refresh)} className={btn}>
-                          Download VOD
-                        </DownloadLink>
+                        {p.vod_size == null ? (
+                          <DownloadLink fileId={p.vod_file_id} disabled={!!pending} onClick={() => void recordDownload(p.id).then(refresh)} className={btn}>
+                            Download VOD
+                          </DownloadLink>
+                        ) : (
+                          <FastDownloadButton
+                            target={{ projectId: p.id, fileId: p.vod_file_id, name: p.vod_filename, size: p.vod_size }}
+                            disabled={!!pending}
+                            onClick={() => void recordDownload(p.id).then(refresh)}
+                            className={btn}
+                            label="Fast download"
+                          />
+                        )}
                       </span>
                     )}
+                    {p.vod_file_id && <FastDownloadProgress projectId={p.id} fileId={p.vod_file_id} />}
                   </li>
                 );
               })}
@@ -90,6 +108,11 @@ export function HomeView({ role, username }: { role: "admin" | "editor"; usernam
                   <button type="button" onClick={() => setDeleting(p)} className={`${btn} ml-auto border-rec! text-rec! hover:bg-rec! hover:text-ink!`}>
                     Confirm delete
                   </button>
+                  {/* a fast download that just finished moved it here: keep its row; Firefox's copy can be cleared */}
+                  {p.vod_file_id && <FastDownloadProgress projectId={p.id} fileId={p.vod_file_id} />}
+                  {p.vod_file_id && p.vod_size != null && (
+                    <StagedCopy target={{ projectId: p.id, fileId: p.vod_file_id, name: p.vod_filename, size: p.vod_size }} />
+                  )}
                 </li>
               ))}
             </ul>

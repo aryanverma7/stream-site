@@ -5,11 +5,11 @@ import { editorBackend } from "@/lib/testUtils";
 
 const vod = {
   id: 12, name: "Ranked grind", stream_date: "2026-10-27", kind: "vod", vod_status: "ready", vod_file_id: "FILE_vod",
-  vod_filename: "ranked.mp4", download_clicked_at: null, edit_count: 2, has_new: true, created_at: 50, reel_edit_id: null, duration_s: null,
+  vod_filename: "ranked.mp4", download_clicked_at: null, edit_count: 2, has_new: true, created_at: 50, reel_edit_id: null, duration_s: null, vod_size: 5000,
 };
 const tape = (id: number, created_at: number, reel: number, extra = {}) => ({
   id, name: `Tape ${id}`, kind: "tape", vod_status: "ready", created_at, reel_edit_id: reel, duration_s: 42, edit_count: 1, has_new: false,
-  vod_file_id: `FILE_c${id}`, vod_filename: `c${id}.mp4`, download_clicked_at: null, ...extra,
+  vod_file_id: `FILE_c${id}`, vod_filename: `c${id}.mp4`, download_clicked_at: null, vod_size: 900, ...extra,
 });
 const limbo = (target_id: number) => ({ id: 2, kind: "project", target_id, label: "x", requested_by: "aryan", delete_at: 1, remaining_seconds: 600, status: "pending" });
 const reel = (id: number, project_id: number, sources: number[]) => ({
@@ -66,13 +66,23 @@ describe("ProjectsView", () => {
     expect(getAllByRole("button", { name: "Uncombine" })).toHaveLength(1);
   });
 
+  it("offers Fast download when the size is known, and only the Drive link when it is not", async () => {
+    base({ "/projects": { projects: [vod, { ...vod, id: 13, name: "Old one", vod_size: null }] } });
+    const { findByText } = render(<ProjectsView role="editor" username="cutter" />);
+    const known = within((await findByText("Ranked grind")).closest("li") as HTMLElement);
+    const unknown = within((await findByText("Old one")).closest("li") as HTMLElement);
+    expect(known.getByRole("button", { name: "Fast download" })).toBeTruthy();
+    expect(unknown.queryByRole("button", { name: "Fast download" })).toBeNull();
+    expect(unknown.getByRole("link", { name: "Download VOD" })).toBeTruthy();
+  });
+
   it("downloads the VOD from a real new-tab link to Google, recording the click without waiting for it", async () => {
     const fetchMock = base({ "POST /projects/12/download": { drive_url: "https://drive.google.com/file/d/FILE_vod/view" } });
     const assign = vi.fn();
     vi.spyOn(window, "location", "get").mockReturnValue({ ...window.location, assign });
-    const { findByRole } = render(<ProjectsView role="editor" username="cutter" />);
+    const { findAllByRole } = render(<ProjectsView role="editor" username="cutter" />);
 
-    const link = await findByRole("link", { name: "Download VOD" });
+    const link = (await findAllByRole("link", { name: "Download from Drive" }))[0];
     const card = within(link.closest("li") as HTMLElement);
     expect(link.getAttribute("href")).toBe("https://drive.usercontent.google.com/download?id=FILE_vod&export=download");
     expect([link.getAttribute("target"), link.getAttribute("rel")]).toEqual(["_blank", "noopener noreferrer"]);
@@ -93,10 +103,10 @@ describe("ProjectsView", () => {
     });
     const { findAllByRole, getByLabelText, getByRole } = render(<ProjectsView role="editor" username="cutter" />);
     const [c3, c4] = (await findAllByRole("listitem")).slice(-2).map((li) => within(li));
-    expect(c3.getByRole("link", { name: "Download tape" }).getAttribute("href")).toBe("https://drive.usercontent.google.com/download?id=FILE_c3&export=download");
+    expect(c3.getByRole("link", { name: "Download from Drive" }).getAttribute("href")).toBe("https://drive.usercontent.google.com/download?id=FILE_c3&export=download");
     expect(c3.getByRole("link", { name: /Open in Drive/ }).getAttribute("href")).toBe("https://drive.google.com/file/d/FILE_c3/view");
     expect(c4.queryByRole("button", { name: "Delete tape file" })).toBeNull(); // not downloaded by the editor yet
-    fireEvent.click(c4.getByRole("link", { name: "Download tape" }));
+    fireEvent.click(c4.getByRole("link", { name: "Download from Drive" }));
     expect(fetchMock.mock.calls.some(([u, i]) => u === "/api/editor/projects/4/download" && i?.method === "POST")).toBe(true);
 
     fireEvent.click(c3.getByRole("button", { name: "Delete tape file" }));
@@ -120,7 +130,7 @@ describe("ProjectsView", () => {
     expect((getByLabelText("Select Tape 3") as HTMLInputElement).disabled).toBe(true);
     expect((getByLabelText("Select Tape 4") as HTMLInputElement).disabled).toBe(false);
     expect(queryByRole("button", { name: "Uncombine" })).toBeNull();
-    expect((c3.getByRole("button", { name: "Download tape" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((c3.getByRole("button", { name: "Download from Drive" }) as HTMLButtonElement).disabled).toBe(true);
     expect(c3.queryByRole("button", { name: "Delete tape file" })).toBeNull();
     expect(getAllByRole("button", { name: "Delete tape file" })).toHaveLength(1); // Tape 4's
   });
@@ -153,8 +163,8 @@ describe("ProjectsView", () => {
 
   it("hides Rename and the VOD delete from the editor before their download", async () => {
     base();
-    const { findByRole, queryByRole } = render(<ProjectsView role="editor" username="cutter" />);
-    await findByRole("link", { name: "Download VOD" });
+    const { findAllByRole, queryByRole } = render(<ProjectsView role="editor" username="cutter" />);
+    await findAllByRole("link", { name: "Download from Drive" });
     expect(queryByRole("button", { name: "Rename" })).toBeNull();
     expect(queryByRole("button", { name: "Delete VOD" })).toBeNull();
   });
@@ -187,12 +197,12 @@ describe("ProjectsView", () => {
 
     const badge = (await findByText("Deleting in 42 min")).closest("[role=status]") as HTMLElement;
     // vod_status is "deleting", so there is no Download to press at all.
-    expect(queryByRole("button", { name: "Download VOD" })).toBeNull();
+    expect(queryByRole("button", { name: "Download from Drive" })).toBeNull();
     expect(queryByRole("button", { name: "Delete VOD" })).toBeNull();
     fireEvent.click(within(badge).getByRole("button", { name: "Undo" }));
     await waitFor(() => expect(queryByText("Deleting in 42 min")).toBeNull());
     expect(fetchMock.mock.calls.some(([u]) => u === "/api/editor/deletions/9/undo")).toBe(true);
-    expect(await findByRole("link", { name: "Download VOD" })).toBeTruthy();
+    expect(await findByRole("link", { name: "Download from Drive" })).toBeTruthy();
     expect(queryByText("VOD deleting")).toBeNull();
   });
 
@@ -212,6 +222,6 @@ describe("ProjectsView", () => {
     base({ "/deletions": { pending: [{ id: 2, kind: "project", target_id: 12, label: "Ranked grind", requested_by: "aryan", delete_at: 1, remaining_seconds: 600, status: "pending" }] } });
     const { findByText, getByRole } = render(<ProjectsView role="admin" username="aryan" />);
     await findByText("Deleting in 10 min");
-    expect((getByRole("button", { name: "Download VOD" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((getByRole("button", { name: "Download from Drive" }) as HTMLButtonElement).disabled).toBe(true);
   });
 });
