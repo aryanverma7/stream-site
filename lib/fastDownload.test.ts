@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { CHUNK_BYTES, FatalMediaError, MediaGone, NotEnoughStorage, chunkName, type MediaLink } from "./opfsMedia";
 import * as range from "../public/editor/media-range.js";
-import { FastDownload, PARALLEL, PROGRESS_EVERY_MS, REFRESH_LEFT_MS, choosePath, fetchRange, linkSource, planRanges, saveFromStorage, stagedDir, sweepStaged, stagedSink, startFastDownload, type Sink } from "./fastDownload";
+import { FastDownload, PARALLEL, PROGRESS_EVERY_MS, REFRESH_LEFT_MS, choosePath, fetchRange, linkSource, planRanges, saveFromStorage, SWEEP_AFTER_MS, stagedDir, sweepStaged, stagedSink, startFastDownload, type Sink } from "./fastDownload";
 import { asFetchMock, fakeDir } from "./testUtils";
 
 const link = (token: string, expires_in = 3600): MediaLink => ({ url: "https://www.googleapis.com/drive/v3/files/F?alt=media", access_token: token, expires_in });
@@ -384,7 +384,20 @@ describe("sweepStaged", () => {
   it("removes staged copies of projects not kept, and nothing else", async () => {
     const root = fakeDir();
     for (const n of ["dl-1-A", "dl-2-B", "it-2-5-X"]) await root.getDirectoryHandle(n, { create: true });
-    await sweepStaged([1], root);
+    await sweepStaged([1], root, SWEEP_AFTER_MS + 1);
     expect([...root.dirs.keys()].sort()).toEqual(["dl-1-A", "it-2-5-X"]);
+  });
+  it("leaves a copy written in the last half hour (the browser may still be saving from it)", async () => {
+    const root = fakeDir();
+    const dir = await root.getDirectoryHandle("dl-2-B", { create: true });
+    const w = await (await dir.getFileHandle("c00000", { create: true })).createWritable();
+    await w.write(new Blob(["x"]));
+    await w.close();
+    const t = 5_000_000;
+    (dir as unknown as { stamp: number }).stamp = t; // fakeDir files report this as lastModified
+    await sweepStaged([], root, t + SWEEP_AFTER_MS - 1);
+    expect([...root.dirs.keys()]).toEqual(["dl-2-B"]);
+    await sweepStaged([], root, t + SWEEP_AFTER_MS + 1);
+    expect([...root.dirs.keys()]).toEqual([]);
   });
 });

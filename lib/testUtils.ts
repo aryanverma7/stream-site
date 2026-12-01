@@ -58,7 +58,7 @@ export function fakeDir(): FileSystemDirectoryHandle & { files: Map<string, numb
       }
       return {
         kind: "file",
-        getFile: async () => ({ size: files.get(name) }),
+        getFile: async () => ({ size: files.get(name), lastModified: (dir as { stamp?: number }).stamp ?? 0 }),
         createWritable: async () => {
           let len = 0;
           return {

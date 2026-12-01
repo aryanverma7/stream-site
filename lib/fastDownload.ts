@@ -258,17 +258,31 @@ export async function clearStaged(t: Target, root?: FileSystemDirectoryHandle): 
 
 /**
  * Removes staged copies of files Home no longer lists (deleted from Drive, or long done), so a
- * whole VOD never sits in the browser's storage for good. `keep` are the projects Home shows.
+ * whole VOD never sits in the browser's storage for good. `keep` are the projects Home shows; a
+ * folder written to in the last SWEEP_AFTER_MS is left (the browser may still be saving from it).
  * ponytail: a half-done download of a file Home does not list loses its resume; it re-downloads.
  */
-export async function sweepStaged(keep: number[], root?: FileSystemDirectoryHandle): Promise<void> {
+export const SWEEP_AFTER_MS = 30 * 60_000;
+
+/** Newest write in a staged folder (0 when it holds nothing readable). */
+async function lastWrite(dir: FileSystemDirectoryHandle): Promise<number> {
+  let newest = 0;
+  for await (const [name, h] of (dir as unknown as { entries(): AsyncIterable<[string, FileSystemHandle]> }).entries())
+    if (h.kind === "file") newest = Math.max(newest, (await (await dir.getFileHandle(name)).getFile()).lastModified || 0);
+  return newest;
+}
+
+export async function sweepStaged(keep: number[], root?: FileSystemDirectoryHandle, now = Date.now()): Promise<void> {
   try {
     const r = root ?? (await navigator.storage.getDirectory());
     const kept = new Set(keep);
     const busy = new Set([...active.values()].map((d) => d.target.projectId));
     for await (const [name] of (r as unknown as { entries(): AsyncIterable<[string, unknown]> }).entries()) {
       const m = /^dl-(\d+)-/.exec(name);
-      if (m && !kept.has(Number(m[1])) && !busy.has(Number(m[1]))) await r.removeEntry(name, { recursive: true }).catch(() => {});
+      if (!m || kept.has(Number(m[1])) || busy.has(Number(m[1]))) continue;
+      // a save the browser may still be reading from (or a resume in progress) is left alone
+      if (now - (await lastWrite(await r.getDirectoryHandle(name))) < SWEEP_AFTER_MS) continue;
+      await r.removeEntry(name, { recursive: true }).catch(() => {});
     }
   } catch {
     // no storage: nothing to sweep
