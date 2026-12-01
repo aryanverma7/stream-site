@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { CHUNK_BYTES, FatalMediaError, MediaGone, NotEnoughStorage, chunkName, type MediaLink } from "./opfsMedia";
 import * as range from "../public/editor/media-range.js";
-import { FastDownload, PARALLEL, REFRESH_LEFT_MS, choosePath, fetchRange, linkSource, planRanges, saveFromStorage, stagedDir, stagedSink, startFastDownload, type Sink } from "./fastDownload";
+import { FastDownload, PARALLEL, PROGRESS_EVERY_MS, REFRESH_LEFT_MS, choosePath, fetchRange, linkSource, planRanges, saveFromStorage, stagedDir, stagedSink, startFastDownload, type Sink } from "./fastDownload";
 import { asFetchMock, fakeDir } from "./testUtils";
 
 const link = (token: string, expires_in = 3600): MediaLink => ({ url: "https://www.googleapis.com/drive/v3/files/F?alt=media", access_token: token, expires_in });
@@ -185,17 +185,27 @@ describe("FastDownload", () => {
     expect(d.calls).toHaveLength(1); // only the new run fetched
     expect(written.size).toBe(1);
   });
-  it("Close on a staged download clears the browser copy before it reports closed; a direct one keeps its file", async () => {
+  it("Close only hides the row: a staged download's chunks stay (the browser may still be saving from them)", () => {
     const { sink } = memorySink(10);
-    const order: string[] = [];
-    sink.cancel = vi.fn(async () => void order.push("cleared"));
-    const staged = new FastDownload(target(10), { ...sink, path: "staged" }, { getLink: async () => link("t") });
-    await staged.dismiss().then(() => order.push("closed"));
-    expect(order).toEqual(["cleared", "closed"]);
-    const direct = new FastDownload(target(10), sink, { getLink: async () => link("t") });
-    (sink.cancel as ReturnType<typeof vi.fn>).mockClear();
-    await direct.dismiss();
+    new FastDownload(target(10), { ...sink, path: "staged" }, { getLink: async () => link("t") }).dismiss();
+    new FastDownload(target(10), sink, { getLink: async () => link("t") }).dismiss();
     expect(sink.cancel).not.toHaveBeenCalled();
+  });
+  it("progress reaches listeners at most every PROGRESS_EVERY_MS; status changes always do", async () => {
+    const size = 11 * CHUNK_BYTES;
+    const count = async (now: () => number) => {
+      fakeDrive();
+      const dl = new FastDownload(target(size), memorySink(size).sink, { getLink: async () => link("t"), now });
+      const f = vi.fn();
+      dl.subscribe(f);
+      await dl.run();
+      expect(dl.state).toMatchObject({ status: "done", done: size });
+      return f.mock.calls.length;
+    };
+    // a frozen clock: 11 chunks of bytes, none shown; running, starting count, saving and done are
+    expect(await count(() => 1000)).toBe(4);
+    let t = 0;
+    expect(await count(() => (t += PROGRESS_EVERY_MS))).toBe(4 + 11);
   });
   it("counts as downloaded (onDone) only once saved, never on a failure", async () => {
     fakeDrive();
@@ -318,6 +328,38 @@ describe("startFastDownload", () => {
       close();
       await expect(a).rejects.toThrow("closed");
       expect(picker).toHaveBeenCalledTimes(1);
+    } finally {
+      delete (window as unknown as { showSaveFilePicker?: unknown }).showSaveFilePicker;
+    }
+  });
+});
+
+describe("direct path", () => {
+  it("a failed write aborts the picked file, and Retry starts over with a new save picker", async () => {
+    fakeDrive();
+    const aborts: number[] = [];
+    let picks = 0;
+    const picker = vi.fn(async () => {
+      const n = ++picks;
+      return {
+        createWritable: async () => ({
+          write: async () => { if (n === 1) throw new DOMException("disk full", "QuotaExceededError"); },
+          close: async () => {},
+          abort: async () => void aborts.push(n),
+        }),
+      };
+    });
+    (window as unknown as { showSaveFilePicker: unknown }).showSaveFilePicker = picker;
+    try {
+      const t = { projectId: 2, fileId: "D", name: "v.mp4", size: 10 };
+      const first = await startFastDownload(t, { getLink: async () => link("t") });
+      await vi.waitFor(() => expect(first.state.status).toBe("error"));
+      expect(aborts).toEqual([1]);
+      const second = (await first.retry()) as FastDownload;
+      expect(second).not.toBe(first);
+      expect(picker).toHaveBeenCalledTimes(2);
+      await vi.waitFor(() => expect(second.state.status).toBe("done"));
+      second.dismiss();
     } finally {
       delete (window as unknown as { showSaveFilePicker?: unknown }).showSaveFilePicker;
     }

@@ -3,7 +3,8 @@
  * parallel 32 MiB ranges from the mock Drive. Chromium takes the direct path
  * (showSaveFilePicker, stubbed with an OPFS file so the test can read it
  * back); Firefox has no picker and takes the staged path (OPFS chunks, then
- * one Blob of them saved as a real browser download; Close clears the chunks).
+ * one Blob of them handed to the browser's download manager; the chunks stay
+ * after Close, since nothing says when the browser finished writing).
  * Either way the saved bytes must hash the same as the source.
  */
 import { test as base, expect, type Page } from "@playwright/test";
@@ -59,7 +60,7 @@ test("Fast download saves the whole VOD, byte for byte", async ({ page, backend,
   await expect(progress.getByText(/MB\/s/)).toBeVisible();
   expect(backend.log).not.toContain("POST /api/editor/projects/1/download"); // recorded only once saved
   if (browserName === "chromium") await page.screenshot({ path: path.join(__dirname, "..", "screenshots", "fast-download-progress.png") });
-  await expect(progress.getByText(browserName === "chromium" ? "Saved." : /^Saved to your Downloads/)).toBeVisible({ timeout: 60_000 });
+  await expect(progress.getByText(browserName === "chromium" ? "Saved." : "Handed to your browser: check Downloads.")).toBeVisible({ timeout: 60_000 });
 
   // every range once, all with the token in the header, six at most at once
   const ranges = drive.log.filter((r) => r.id === "vod-" + VOD.fileId);
@@ -80,9 +81,9 @@ test("Fast download saves the whole VOD, byte for byte", async ({ page, backend,
     const download = await downloading!;
     expect(download.suggestedFilename()).toBe(VOD.filename);
     expect(sha256(readFileSync(await download.path()))).toBe(source);
-    // the browser copy stays until the row is closed (the save reads straight from it)
-    expect(await opfs(page)).not.toEqual([]);
+    // Close only hides the row: the chunks stay until cleared (the browser may still be reading them)
     await progress.getByRole("button", { name: "Close" }).click();
-    await expect.poll(() => opfs(page)).toEqual([]);
+    await expect(progress).toBeHidden();
+    expect(await opfs(page)).toEqual(["dl-1-vod-bigfile"]);
   }
 });

@@ -44,7 +44,7 @@ export function FastDownloadButton({ target, disabled, onClick, className, label
   return (
     <>
       <button type="button" disabled={disabled || !!d} onClick={start} className={className}>
-        {leftover ? `Resume ${label.toLowerCase()}` : label}
+        {leftover === size ? "Save again" : leftover ? `Resume ${label.toLowerCase()}` : label}
       </button>
       {leftover > 0 && !d && (
         <button type="button" onClick={() => void clearStaged(target).then(() => setLeftover(0))} className={small}>
@@ -82,7 +82,7 @@ export function FastDownloadProgress({ projectId, fileId }: { projectId: number;
         {status === "running" && bytesPerSec > 0 && <span>{(bytesPerSec / 1024 ** 2).toFixed(1)} MB/s · {left(d.secondsLeft)}</span>}
         {status === "paused" && <span>Paused</span>}
         {status === "saving" && <span>{path === "direct" ? "Finishing the file…" : "Saving…"}</span>}
-        {status === "done" && <span>{path === "direct" ? "Saved." : "Saved to your Downloads. Close this once the browser has finished saving it."}</span>}
+        {status === "done" && <span>{path === "direct" ? "Saved." : "Handed to your browser: check Downloads."}</span>}
         {status === "running" && path === "direct" && <span>Keep this tab open until it finishes.</span>}
         {status === "error" && (
           <span role="alert" className="text-rec">
@@ -96,7 +96,7 @@ export function FastDownloadProgress({ projectId, fileId }: { projectId: number;
             </button>
           )}
           {(status === "paused" || status === "error") && (
-            <button type="button" onClick={() => void d.run()} className={btn}>
+            <button type="button" onClick={() => void (status === "paused" ? d.run() : d.retry()).catch(() => {})} className={btn}>
               {status === "paused" ? "Resume" : "Retry"}
             </button>
           )}
@@ -106,7 +106,7 @@ export function FastDownloadProgress({ projectId, fileId }: { projectId: number;
             </button>
           )}
           {status === "done" && (
-            <button type="button" onClick={() => void d.dismiss()} className={btn}>
+            <button type="button" onClick={() => d.dismiss()} className={btn}>
               Close
             </button>
           )}

@@ -8,7 +8,9 @@
  * - staged (Firefox, Safari): each range is a chunk file in OPFS
  *   (`dl-<projectId>-<fileId>`, present only at exact size, so a closed tab
  *   resumes); once all are there they are saved as one Blob of the chunk Files
- *   through an <a download> (saveFromStorage), and Close deletes the folder.
+ *   through an <a download> (saveFromStorage). The chunks stay (we cannot know
+ *   when the browser finished writing the file): the person frees them with
+ *   Clear, or saves again from them.
  *
  * The access token only ever travels in an Authorization header.
  */
@@ -35,6 +37,8 @@ export const TRIES = 3;
 export const REFRESH_LEFT_MS = 2 * 60 * 1000;
 const PERSIST_WAIT_MS = 30_000;
 const SPEED_WINDOW_MS = 5000;
+/** Progress (bytes) reaches the UI at most this often; status changes always do. */
+export const PROGRESS_EVERY_MS = 250;
 
 export type Target = { projectId: number; fileId: string; name: string; size: number };
 export type Path = "direct" | "staged";
@@ -154,6 +158,8 @@ export type Sink = {
   write(index: number, blob: Blob): Promise<void>;
   finish(): Promise<void>;
   cancel(): Promise<void>;
+  /** Set once a write or close on the picked file failed: that writable is dead, a retry needs a new file. */
+  broken?: boolean;
 };
 
 type PickerWindow = { showSaveFilePicker(o: { suggestedName: string }): Promise<FileSystemFileHandle> };
@@ -163,16 +169,24 @@ export async function directSink(t: Target, w: PickerWindow): Promise<Sink> {
   const handle = await w.showSaveFilePicker({ suggestedName: t.name });
   const out = (await handle.createWritable()) as unknown as Writable;
   const have = new Set<number>();
-  return {
+  const sink: Sink = {
     path: "direct",
     missing: async () => planRanges(t.size).flatMap((r) => (have.has(r.index) ? [] : [r.index])),
     async write(i, data) {
-      await out.write({ type: "write", position: i * CHUNK_BYTES, data });
+      await guard(out.write({ type: "write", position: i * CHUNK_BYTES, data }));
       have.add(i);
     },
-    finish: () => out.close(),
+    finish: () => guard(out.close()),
     cancel: () => out.abort().catch(() => {}),
   };
+  // a failed write or close leaves the stream errored: abort it and make the next try pick a new file
+  const guard = (p: Promise<void>) =>
+    p.catch(async (e) => {
+      sink.broken = true;
+      await out.abort().catch(() => {});
+      throw e;
+    });
+  return sink;
 }
 
 type StorageLike = { estimate(): Promise<StorageEstimate>; persist?(): Promise<boolean>; persisted?(): Promise<boolean> };
@@ -235,7 +249,8 @@ export async function clearStaged(t: Target, root?: FileSystemDirectoryHandle): 
  * Saves the finished chunks as one file: a Blob made of the chunk Files is only a list of
  * references to them on disk (nothing is copied into memory), and the browser's own download
  * manager writes it out. No service worker in between, so nothing can stop it half way
- * through a long save. The chunks stay until the person closes the row (Close clears them).
+ * through a long save. Nothing tells us when the browser has finished writing it, so the
+ * chunks stay until the person clears them (Clear on the download button).
  */
 export async function saveFromStorage(t: Target, dir: FileSystemDirectoryHandle): Promise<void> {
   const files: File[] = [];
@@ -274,12 +289,15 @@ export class FastDownload {
   private now: () => number;
   private sleep: (ms: number) => Promise<void>;
   private onDone?: () => void;
+  private deps: Deps;
+  private lastNotify = -Infinity;
 
   constructor(readonly target: Target, private sink: Sink, deps: Deps = {}) {
     this.now = deps.now ?? Date.now;
     this.sleep = deps.sleep ?? realSleep;
     this.getLink = deps.getLink ?? linkSource(target.projectId, this.now);
     this.onDone = deps.onDone;
+    this.deps = deps;
     this.state = { status: "running", path: sink.path, done: 0, total: target.size, bytesPerSec: 0, error: null };
   }
 
@@ -288,8 +306,10 @@ export class FastDownload {
     return () => void this.listeners.delete(f);
   };
 
-  private set(patch: Partial<State>) {
+  private set(patch: Partial<State>, quiet = false) {
     this.state = { ...this.state, ...patch };
+    if (quiet) return;
+    this.lastNotify = this.now();
     this.listeners.forEach((f) => f());
   }
 
@@ -299,7 +319,7 @@ export class FastDownload {
     this.samples.push([t, done]);
     while (this.samples.length > 2 && t - this.samples[0][0] > SPEED_WINDOW_MS) this.samples.shift();
     const [t0, d0] = this.samples[0];
-    this.set({ done, bytesPerSec: t > t0 ? ((done - d0) * 1000) / (t - t0) : 0 });
+    this.set({ done, bytesPerSec: t > t0 ? ((done - d0) * 1000) / (t - t0) : 0 }, t - this.lastNotify < PROGRESS_EVERY_MS);
   }
 
   /** Seconds left at the current speed; null before there is one. */
@@ -345,6 +365,13 @@ export class FastDownload {
     }
   }
 
+  /** Retry after an error: a direct download whose file broke starts over with a new save picker (call it inside the click). */
+  retry(): Promise<unknown> {
+    if (!this.sink.broken) return this.run();
+    forget(this.target);
+    return startFastDownload(this.target, this.deps);
+  }
+
   pause() {
     if (this.state.status !== "running") return;
     this.set({ status: "paused", bytesPerSec: 0 });
@@ -358,9 +385,8 @@ export class FastDownload {
     forget(this.target);
   }
 
-  /** Closes the finished row; a staged download's browser copy goes too (the saved file is in Downloads). */
-  async dismiss() {
-    if (this.sink.path === "staged") await this.sink.cancel();
+  /** Closes the finished row. A staged download's chunks stay: the browser may still be reading them. */
+  dismiss() {
     forget(this.target);
   }
 }
