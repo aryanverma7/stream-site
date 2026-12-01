@@ -71,7 +71,9 @@ export function FastDownloadProgress({ projectId, fileId }: { projectId: number;
   const btn = "text-xs text-phosphor underline";
   return (
     <div role="status" aria-label="Fast download" className="basis-full space-y-1">
-      <progress value={done} max={total || 1} className="h-2 w-full" />
+      <div role="progressbar" aria-valuemin={0} aria-valuemax={total || 1} aria-valuenow={done} className="h-2 w-full bg-white/20">
+        <div className="h-full bg-[#e60012]" style={{ width: `${total ? Math.min(100, (done / total) * 100) : 0}%` }} />
+      </div>
       <div className="flex flex-wrap items-center gap-3 text-xs text-dim">
         <span className="osd">
           {gbOrMb(done)} / {gbOrMb(total)} ({pct}%)
