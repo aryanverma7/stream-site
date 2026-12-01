@@ -107,6 +107,7 @@ export function QuotaWeekCard({ week, endsAt, link = false }: { week: QuotaWeek;
 
 const DEFAULT_MINUTES = { short: 1, video: 10 } as const;
 const newItem = (kind: QuotaItem["kind"] = "short"): QuotaItem => ({ kind, game: null, count: kind === "short" ? 14 : 2, minutes: DEFAULT_MINUTES[kind] });
+const cleanItems = (items: QuotaItem[]) => items.map((i) => ({ ...i, game: i.game?.trim() || null }));
 const minutesOf = (items: QuotaItem[]) => Math.round(items.reduce((s, i) => s + i.count * i.minutes, 0) * 10) / 10;
 
 /** Item rows shared by the new-format and default forms; games come from the page's one datalist. */
@@ -136,11 +137,11 @@ function ItemRows({ items, onChange }: { items: QuotaItem[]; onChange: (items: Q
           </label>
           <label className="space-y-1 text-xs text-dim">
             <span className="label block">Count</span>
-            <input type="number" min={0} max={100} value={it.count} onChange={(e) => set(n, { count: Number(e.target.value) })} className={`${field} w-20`} />
+            <input type="number" required min={0} max={100} step={1} value={it.count} onChange={(e) => set(n, { count: Number(e.target.value) })} className={`${field} w-20`} />
           </label>
           <label className="space-y-1 text-xs text-dim">
             <span className="label block">Minutes each</span>
-            <input type="number" min={0.1} max={120} step={0.1} value={it.minutes} onChange={(e) => set(n, { minutes: Number(e.target.value) })} className={`${field} w-20`} />
+            <input type="number" required min={0.1} max={120} step={0.1} value={it.minutes} onChange={(e) => set(n, { minutes: Number(e.target.value) })} className={`${field} w-20`} />
           </label>
           {items.length > 1 && (
             <button type="button" className={btn} onClick={() => onChange(items.filter((_, i) => i !== n))}>
@@ -188,7 +189,7 @@ function NewFormatForm({ run, onCreate }: { run: Run; onCreate: (f: NewFormat) =
       className="space-y-3"
       onSubmit={async (e) => {
         e.preventDefault();
-        const ok = await run(() => onCreate({ name: name.trim(), items, start_date: start, end_date: endDate(period, start, until) }), "Format saved.");
+        const ok = await run(() => onCreate({ name: name.trim(), items: cleanItems(items), start_date: start, end_date: endDate(period, start, until) }), "Format saved.");
         if (ok) {
           setName("");
           setItems([newItem()]);
@@ -231,17 +232,23 @@ function DefaultForm({ initial, run, onSave }: { initial: { name: string; items:
   return (
     <details>
       <summary className="label cursor-pointer text-sm">Default format</summary>
-      <div className="mt-3 space-y-3">
+      <form
+        className="mt-3 space-y-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void run(() => onSave({ name: name.trim(), items: cleanItems(items) }), "Default saved.");
+        }}
+      >
         <p className="text-sm text-dim">Applies whenever no other format does.</p>
         <label className="block space-y-1 text-xs text-dim">
           <span className="label block">Name</span>
-          <input maxLength={60} value={name} onChange={(e) => setName(e.target.value)} className={`${field} w-64`} />
+          <input required maxLength={60} value={name} onChange={(e) => setName(e.target.value)} className={`${field} w-64`} />
         </label>
         <ItemRows items={items} onChange={setItems} />
-        <button type="button" className={btn} onClick={() => run(() => onSave({ name: name.trim(), items }), "Default saved.")}>
+        <button type="submit" className={btn}>
           Save default
         </button>
-      </div>
+      </form>
     </details>
   );
 }
@@ -250,11 +257,9 @@ const itemsText = (items: QuotaItem[]) => items.map((i) => itemLabel(i, i.count)
 const periodText = (f: QuotaFormat) => `${dayLabel(f.start_date)} ${f.end_date ? `until ${dayLabel(f.end_date)}` : "until you stop it"}`;
 
 /** The streamer's formats: what applies now (with Stop), upcoming, past, a new one, and the default. */
-function Formats({ quota, games, start, onStart, createFormat, stopFormat, deleteFormat, setDefault }: {
+function Formats({ quota, games, createFormat, stopFormat, deleteFormat, setDefault }: {
   quota: Quota & { formats: QuotaFormat[] };
   games: string[];
-  start: string;
-  onStart: (w: string) => Promise<void>;
   createFormat: (f: NewFormat) => Promise<void>;
   stopFormat: (id: number, date: string) => Promise<void>;
   deleteFormat: (id: number) => Promise<void>;
@@ -262,7 +267,6 @@ function Formats({ quota, games, start, onStart, createFormat, stopFormat, delet
 }) {
   const now = today();
   const [stopOn, setStopOn] = useState(now);
-  const [week, setWeek] = useState(start);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const run: Run = async (f, ok) => {
     setMsg(null);
@@ -344,16 +348,38 @@ function Formats({ quota, games, start, onStart, createFormat, stopFormat, delet
       )}
       <NewFormatForm run={run} onCreate={createFormat} />
       <DefaultForm key={JSON.stringify(def)} initial={def} run={run} onSave={setDefault} />
-      <div className="flex flex-wrap items-end gap-2">
-        <label className="space-y-1 text-xs text-dim">
-          <span className="label block">Tracking starts (a Monday)</span>
-          <input type="date" value={week} onChange={(e) => setWeek(e.target.value)} className={field} />
-        </label>
-        <button type="button" className={btn} onClick={() => run(() => onStart(week), "Start week saved.")}>
-          Save start
-        </button>
-      </div>
     </section>
+  );
+}
+
+/** The streamer's start-week setting; works with or without formats. */
+function StartWeek({ start, onSave }: { start: string; onSave: (w: string) => Promise<void> }) {
+  const [week, setWeek] = useState(start);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  return (
+    <div className="flex flex-wrap items-end gap-2">
+      <label className="space-y-1 text-xs text-dim">
+        <span className="label block">Tracking starts (a Monday)</span>
+        <input type="date" value={week} onChange={(e) => setWeek(e.target.value)} className={field} />
+      </label>
+      <button
+        type="button"
+        className={btn}
+        onClick={() =>
+          onSave(week).then(
+            () => setMsg({ ok: true, text: "Start week saved." }),
+            (e: Error) => setMsg({ ok: false, text: e.message }),
+          )
+        }
+      >
+        Save start
+      </button>
+      {msg && (
+        <p role={msg.ok ? "status" : "alert"} className={`text-sm ${msg.ok ? "text-signal" : "text-rec"}`}>
+          {msg.text}
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -406,13 +432,11 @@ export function QuotaView({ role }: { role: "admin" | "editor" }) {
             Final version was uploaded.
             {past.length > 0 && ` ${missed} of ${past.length} past week${past.length === 1 ? "" : "s"} missed.`}
           </p>
+          {isAdmin && <StartWeek key={quota.start_week} start={quota.start_week} onSave={setStart} />}
           {isAdmin && quota.formats && (
             <Formats
-              key={quota.start_week}
               quota={quota as Quota & { formats: QuotaFormat[] }}
               games={games}
-              start={quota.start_week}
-              onStart={setStart}
               createFormat={createFormat}
               stopFormat={stopFormat}
               deleteFormat={deleteFormat}

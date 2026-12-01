@@ -79,6 +79,16 @@ describe("quota", () => {
     expect(queryByRole("region", { name: "Formats" })).toBeNull();
   });
 
+  it("an older backend without formats still lets the streamer set the start week", async () => {
+    const mock = editorBackend({ "/quota": quota, "PUT /quota/start": quota });
+    const { findByLabelText, getByText, findByText } = render(<QuotaView role="admin" />);
+    fireEvent.change(await findByLabelText("Tracking starts (a Monday)"), { target: { value: "2026-11-16" } });
+    fireEvent.click(getByText("Save start"));
+    expect(await findByText("Start week saved.")).toBeTruthy();
+    const put = mock.mock.calls.find(([u]) => u === "/api/editor/quota/start")!;
+    expect(JSON.parse(String(put[1]!.body))).toEqual({ week: "2026-11-16" });
+  });
+
   const gta = { kind: "short" as const, game: "GTA", count: 21, minutes: 1 };
   const formatsQuota = {
     ...quota,
@@ -93,8 +103,8 @@ describe("quota", () => {
     ["Until I stop it", null],
   ] as const)("the new-format form posts the right end_date for %s", async (chip, days) => {
     const mock = editorBackend({ "/quota": formatsQuota, "POST /quota/formats": { id: 8 }, "/games": ["GTA", "Deadlock"] });
-    const { findByLabelText, getByText, getAllByLabelText, getByLabelText } = render(<QuotaView role="admin" />);
-    fireEvent.change(await findByLabelText("Name", { selector: "form input" }), { target: { value: "Deadlock week" } });
+    const { findAllByLabelText, getByText, getAllByLabelText, getByLabelText } = render(<QuotaView role="admin" />);
+    fireEvent.change((await findAllByLabelText("Name"))[0], { target: { value: "Deadlock week" } });
     fireEvent.change(getAllByLabelText("Game")[0], { target: { value: "Deadlock" } });
     fireEvent.click(getByText(chip));
     const start = today();
@@ -108,6 +118,28 @@ describe("quota", () => {
       start_date: start,
       end_date: days === null ? null : addDays(start, days),
     });
+  });
+
+  it("Save default is a checked form and sends trimmed games", async () => {
+    const mock = editorBackend({ "/quota": formatsQuota, "PUT /quota/default": {} });
+    const { findByText, getByText } = render(<QuotaView role="admin" />);
+    const form = (await findByText("Save default")).closest("form")!;
+    const inputs = form.querySelectorAll("input");
+    const [name, game, count] = [inputs[0], inputs[1], inputs[2]];
+    const saves = () => mock.mock.calls.filter(([u]) => u === "/api/editor/quota/default");
+
+    fireEvent.change(name, { target: { value: "" } });
+    fireEvent.click(getByText("Save default"));
+    fireEvent.change(name, { target: { value: "Normal" } });
+    fireEvent.change(count, { target: { value: "1.5" } });
+    fireEvent.click(getByText("Save default"));
+    expect(saves()).toHaveLength(0); // the browser refuses both
+
+    fireEvent.change(count, { target: { value: "14" } });
+    fireEvent.change(game, { target: { value: " GTA " } });
+    fireEvent.click(getByText("Save default"));
+    await waitFor(() => expect(saves()).toHaveLength(1));
+    expect(JSON.parse(String(saves()[0][1]!.body)).items[0]).toEqual({ kind: "short", game: "GTA", count: 14, minutes: 1 });
   });
 
   it("shows the current format and Stop today posts today", async () => {
