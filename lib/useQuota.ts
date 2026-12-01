@@ -133,6 +133,8 @@ export function useQuota() {
     [refresh],
   );
   const createFormat = useCallback((f: NewFormat) => send("/quota/formats", "POST", f), [send]);
+  /** Stop *on* `date`: the backend (editor_quota.stop_format) sets end_date = date - 1, so `date` itself is already
+   * back on the default. "Stop today" therefore sends today. Stopping on or before the start deletes the format. */
   const stopFormat = useCallback((id: number, date: string) => send(`/quota/formats/${id}/stop`, "POST", { date }), [send]);
   const deleteFormat = useCallback((id: number) => send(`/quota/formats/${id}`, "DELETE"), [send]);
   const setDefault = useCallback((d: { name: string; items: QuotaItem[] }) => send("/quota/default", "PUT", d), [send]);
