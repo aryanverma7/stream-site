@@ -386,19 +386,29 @@ function forget(t: Target) {
  * picker needs the user gesture. Rejects with an AbortError when the person
  * closes the picker.
  */
-export async function startFastDownload(t: Target, deps: Deps = {}): Promise<FastDownload> {
-  const existing = active.get(keyOf(t));
-  if (existing) return existing;
-  const sink = choosePath(window) === "direct"
-    ? await directSink(t, window as unknown as PickerWindow)
-    : await stagedSink(t, await navigator.storage.getDirectory(), navigator.storage, saveFromWorker);
-  const d = new FastDownload(t, sink, deps);
-  d.subscribe(changed);
-  active.set(keyOf(t), d);
-  changed();
-  void d.run();
-  return d;
+export function startFastDownload(t: Target, deps: Deps = {}): Promise<FastDownload> {
+  const key = keyOf(t);
+  const existing = active.get(key);
+  if (existing) return Promise.resolve(existing);
+  // A second click while the picker or storage is still opening gets the same start, never a second download.
+  const pending = starting.get(key);
+  if (pending) return pending;
+  const p = (async () => {
+    const sink = choosePath(window) === "direct"
+      ? await directSink(t, window as unknown as PickerWindow)
+      : await stagedSink(t, await navigator.storage.getDirectory(), navigator.storage, saveFromWorker);
+    const d = new FastDownload(t, sink, deps);
+    d.subscribe(changed);
+    active.set(key, d);
+    changed();
+    void d.run();
+    return d;
+  })();
+  starting.set(key, p);
+  void p.then(() => starting.delete(key), () => starting.delete(key));
+  return p;
 }
+const starting = new Map<string, Promise<FastDownload>>();
 
 const subscribeStore = (f: () => void) => {
   storeListeners.add(f);

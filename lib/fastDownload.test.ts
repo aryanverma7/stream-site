@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { CHUNK_BYTES, FatalMediaError, MediaGone, NotEnoughStorage, chunkName, type MediaLink } from "./opfsMedia";
 import * as range from "../public/editor/media-range.js";
-import { FastDownload, PARALLEL, REFRESH_LEFT_MS, choosePath, fetchRange, linkSource, planRanges, saveFromWorker, stagedDir, stagedSink, type Sink } from "./fastDownload";
+import { FastDownload, PARALLEL, REFRESH_LEFT_MS, choosePath, fetchRange, linkSource, planRanges, saveFromWorker, stagedDir, stagedSink, startFastDownload, type Sink } from "./fastDownload";
 import { asFetchMock, fakeDir } from "./testUtils";
 
 const link = (token: string, expires_in = 3600): MediaLink => ({ url: "https://www.googleapis.com/drive/v3/files/F?alt=media", access_token: token, expires_in });
@@ -259,5 +259,24 @@ describe("stagedSink", () => {
     expect(root.dirs.has(stagedDir(7, "F"))).toBe(true);
     await sink.cancel();
     expect(root.dirs.has(stagedDir(7, "F"))).toBe(false);
+  });
+});
+
+describe("startFastDownload", () => {
+  it("a double click while the save picker is open starts one download, not two", async () => {
+    let close!: () => void;
+    const picker = vi.fn(() => new Promise((_r, rej) => (close = () => rej(new DOMException("closed", "AbortError")))));
+    (window as unknown as { showSaveFilePicker: unknown }).showSaveFilePicker = picker;
+    try {
+      const t = { projectId: 1, fileId: "F", name: "v.mp4", size: 10 };
+      const a = startFastDownload(t);
+      const b = startFastDownload(t);
+      expect(b).toBe(a);
+      close();
+      await expect(a).rejects.toThrow("closed");
+      expect(picker).toHaveBeenCalledTimes(1);
+    } finally {
+      delete (window as unknown as { showSaveFilePicker?: unknown }).showSaveFilePicker;
+    }
   });
 });
