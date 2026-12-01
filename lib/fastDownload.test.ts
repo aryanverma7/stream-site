@@ -166,6 +166,26 @@ describe("FastDownload", () => {
     expect(d.calls.map((c) => c.range)).toEqual([`bytes=${CHUNK_BYTES}-${2 * CHUNK_BYTES - 1}`]);
     expect(dl.state.status).toBe("done");
   });
+  it("a pause during prepare, then Resume: the old run never reports over the new one or writes", async () => {
+    const size = CHUNK_BYTES;
+    const { sink, written } = memorySink(size);
+    let release!: () => void;
+    const slow = new Promise<void>((r) => (release = r));
+    let first = true;
+    sink.prepare = vi.fn(async () => { if (first) { first = false; await slow; } });
+    const d = fakeDrive();
+    const dl = new FastDownload(target(size), sink, { getLink: async () => link("t") });
+    const old = dl.run();
+    await vi.waitFor(() => expect(sink.prepare).toHaveBeenCalled());
+    dl.pause();
+    const fresh = dl.run();
+    await fresh;
+    release();
+    await old;
+    expect(dl.state).toMatchObject({ status: "done", error: null });
+    expect(d.calls).toHaveLength(1); // only the new run fetched
+    expect(written.size).toBe(1);
+  });
   it("a fatal range stops the whole download with its message", async () => {
     fakeDrive([{ status: 404 }]);
     const { sink } = memorySink(CHUNK_BYTES);

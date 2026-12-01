@@ -324,6 +324,7 @@ export class FastDownload {
       const need = missing.reduce((s, i) => s + chunkLength(this.target.size, i), 0);
       this.set({ done: this.target.size - need });
       await this.sink.prepare?.(need);
+      ctl.signal.throwIfAborted(); // paused (or replaced) while preparing
       await pool(missing, PARALLEL, async (i) => {
         try {
           const r = planRanges(this.target.size)[i];
@@ -339,7 +340,8 @@ export class FastDownload {
       await this.sink.finish();
       this.set({ status: "done", bytesPerSec: 0 });
     } catch (e) {
-      if (this.state.status === "paused") return;
+      // A paused run, or an older run ending after a newer one started, must not report over it.
+      if (ctl !== this.ctl || this.state.status === "paused") return;
       this.set({ status: "error", bytesPerSec: 0, error: e instanceof Error ? e.message : "Download failed" });
     } finally {
       window.removeEventListener("beforeunload", warn);
