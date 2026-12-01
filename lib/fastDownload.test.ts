@@ -211,6 +211,28 @@ describe("FastDownload", () => {
     await new FastDownload(target(10), memorySink(10).sink, { getLink: async () => link("t"), onDone: failed }).run();
     expect(failed).not.toHaveBeenCalled();
   });
+  it("a pause during the last write never saves; the resumed run saves once", async () => {
+    fakeDrive();
+    const { sink, written } = memorySink(10);
+    let release!: () => void;
+    const slow = new Promise<void>((r) => (release = r));
+    let first = true;
+    sink.write = async (i, b) => {
+      if (first) { first = false; await slow; }
+      written.set(i, b.size);
+    };
+    const onDone = vi.fn();
+    const dl = new FastDownload(target(10), sink, { getLink: async () => link("t"), onDone });
+    const old = dl.run();
+    await vi.waitFor(() => expect(first).toBe(false));
+    dl.pause();
+    release();
+    await old;
+    expect(sink.finish).not.toHaveBeenCalled();
+    await dl.run();
+    expect(sink.finish).toHaveBeenCalledTimes(1);
+    expect(onDone).toHaveBeenCalledTimes(1);
+  });
   it("a fatal range stops the whole download with its message", async () => {
     fakeDrive([{ status: 404 }]);
     const { sink } = memorySink(CHUNK_BYTES);

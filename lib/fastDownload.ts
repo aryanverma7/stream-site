@@ -331,6 +331,7 @@ export class FastDownload {
           throw e;
         }
       });
+      ctl.signal.throwIfAborted(); // paused or replaced during the last write: the newer run saves
       this.set({ status: "saving" });
       await this.sink.finish();
       this.set({ status: "done", bytesPerSec: 0 });
