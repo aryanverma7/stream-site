@@ -288,6 +288,16 @@ describe("saveFromStorage", () => {
     click.mockRestore();
     create.mockRestore();
   });
+  it("marks the folder as just written, so Clear and the sweep leave it while the browser saves (Save again too)", async () => {
+    const dir = (await fakeDir().getDirectoryHandle("x", { create: true })) as ReturnType<typeof fakeDir>;
+    dir.files.set(chunkName(0), 10);
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    const create = vi.spyOn(URL, "createObjectURL").mockImplementation(() => "blob:x");
+    await saveFromStorage(target(10), dir);
+    expect(dir.files.has("saved")).toBe(true);
+    click.mockRestore();
+    create.mockRestore();
+  });
 });
 
 describe("stagedSink", () => {

@@ -306,6 +306,8 @@ export async function sweepStaged(keep: number[], root?: FileSystemDirectoryHand
  * through a long save. Nothing tells us when the browser has finished writing it, so the
  * chunks stay until the person clears them (Clear on the download button).
  */
+const SAVED_MARK = "saved";
+
 export async function saveFromStorage(t: Target, dir: FileSystemDirectoryHandle): Promise<void> {
   const files: File[] = [];
   for (let i = 0; i < chunkCount(t.size); i++) {
@@ -322,6 +324,16 @@ export async function saveFromStorage(t: Target, dir: FileSystemDirectoryHandle)
   document.body.append(a);
   a.click();
   a.remove();
+  // a fresh write in the folder: Clear and the sweep go by the newest write, and the browser may
+  // be saving from these chunks for a while (a Save again on an old copy too)
+  await dir
+    .getFileHandle(SAVED_MARK, { create: true })
+    .then(async (h) => {
+      const w = await h.createWritable();
+      await w.write(new Blob([String(Date.now())]));
+      await w.close();
+    })
+    .catch(() => {});
   // the download manager holds its own reference once started; revoking only frees the URL
   setTimeout(() => URL.revokeObjectURL(url), 10 * 60_000);
 }
