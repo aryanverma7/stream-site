@@ -46,10 +46,10 @@ function load({ onDisk = [], fetch, linkTimeout = false, staged = false }: Opts 
   vm.runInContext(readFileSync(join(dir, "media-sw.js"), "utf8"), ctx);
   ctx.CHUNK_BYTES = 4;
   const message = (data: unknown, waitUntil?: (p: Promise<unknown>) => void) => listeners.get("message")!({ data, waitUntil });
-  const get = (range: string | null, url = "https://site/editor/media/7") => {
+  const get = (range: string | null, url = "https://site/editor/media/7", method = "GET") => {
     let answer: Promise<Response> | undefined;
     listeners.get("fetch")!({
-      request: { url, headers: { get: () => range } },
+      request: { url, method, headers: { get: () => range } },
       clientId: "c1",
       respondWith: (p: Promise<Response>) => (answer = p),
     });
@@ -181,6 +181,14 @@ describe("media-sw.js fast download route", () => {
     expect(sw.removeEntry).not.toHaveBeenCalled();
     expect(await res.text()).toBe(FILE);
     expect(sw.removeEntry).toHaveBeenCalledWith("dl-1-F", { recursive: true });
+  });
+
+  it("answers HEAD with the headers only and keeps the folder", async () => {
+    const sw = load({ onDisk: [0, 1, 2], staged: true });
+    const res = await sw.get(null, url, "HEAD");
+    expect([res.status, res.headers.get("Content-Length"), await res.text()]).toEqual([200, "10", ""]);
+    expect(sw.removeEntry).not.toHaveBeenCalled();
+    expect((await load({ onDisk: [0, 2], staged: true }).get(null, url, "HEAD")).status).toBe(409);
   });
 
   it("refuses an unfinished download, a missing one and a bad link", async () => {

@@ -173,7 +173,7 @@ export async function startBackend(outDir: string, drive: Drive, fixtures: Fixtu
     reel_edit_id: f.kind === "tape" ? f.editId : null,
   });
 
-  function api(method: string, p: string, body: { project_id?: number }): unknown {
+  function api(method: string, p: string): unknown {
     const n = (re: RegExp) => {
       const m = re.exec(p);
       return m ? Number(m[1]) : null;
@@ -206,19 +206,9 @@ export async function startBackend(outDir: string, drive: Drive, fixtures: Fixtu
     log.push(`${req.method} ${p}`);
     res.setHeader("X-Content-Type-Options", "nosniff");
     if (p.startsWith("/api/editor/")) {
-      let raw = "";
-      req.on("data", (b) => (raw += b));
-      return req.on("end", () => {
-        let sent = {};
-        try {
-          sent = JSON.parse(raw || "{}");
-        } catch {
-          /* not JSON */
-        }
-        const body = api(req.method ?? "GET", p.slice("/api/editor".length), sent);
-        res.writeHead(body === undefined ? 404 : 200, { "Content-Type": "application/json" });
-        res.end(JSON.stringify(body ?? { error: `mock backend has no ${req.method} ${p}` }));
-      });
+      const body = api(req.method ?? "GET", p.slice("/api/editor".length));
+      res.writeHead(body === undefined ? 404 : 200, { "Content-Type": "application/json" });
+      return res.end(JSON.stringify(body ?? { error: `mock backend has no ${req.method} ${p}` }));
     }
     if (p.startsWith("/api/")) return res.writeHead(404, { "Content-Type": "application/json" }).end("{}");
     const file = resolveWithin(outDir, p);

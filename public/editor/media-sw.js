@@ -171,7 +171,7 @@ async function serve(id, rangeHeader, clientId) {
  * dl-<projectId>-<fileId> in order, as an attachment. The folder is deleted
  * once the last byte has been read, so the saved file is the only copy left.
  */
-async function serveDownload(projectId, fileId, name, size) {
+async function serveDownload(projectId, fileId, name, size, head) {
   if (!name || !/^\d+$/.test(size || "")) return new Response("Bad download link", { status: 400 });
   size = Number(size);
   var root, dir;
@@ -191,6 +191,9 @@ async function serveDownload(projectId, fileId, name, size) {
     }
     if (!ok) return new Response("This download is not finished", { status: 409 });
   }
+  var headers = { "Content-Type": "application/octet-stream", "Content-Length": String(size), "Content-Disposition": attachment(name) };
+  // HEAD: the page checks the download is ready before starting it
+  if (head) return new Response(null, { status: 200, headers: headers });
   var next = 0;
   var reader = null;
   var body = new ReadableStream({
@@ -212,17 +215,14 @@ async function serveDownload(projectId, fileId, name, size) {
       if (reader) return reader.cancel().catch(function () {});
     },
   });
-  return new Response(body, {
-    status: 200,
-    headers: { "Content-Type": "application/octet-stream", "Content-Length": String(size), "Content-Disposition": attachment(name) },
-  });
+  return new Response(body, { status: 200, headers: headers });
 }
 
 self.addEventListener("fetch", function (e) {
   var url = new URL(e.request.url);
   if (url.origin !== self.location.origin) return; // everything else goes to the network untouched
   var dl = /^\/editor\/download\/(\d+)\/([^/]+)$/.exec(url.pathname);
-  if (dl) return e.respondWith(serveDownload(dl[1], decodeURIComponent(dl[2]), url.searchParams.get("name"), url.searchParams.get("size")));
+  if (dl) return e.respondWith(serveDownload(dl[1], decodeURIComponent(dl[2]), url.searchParams.get("name"), url.searchParams.get("size"), e.request.method === "HEAD"));
   var match = /^\/editor\/media\/(\d+)$/.exec(url.pathname);
   if (!match) return;
   e.respondWith(serve(match[1], e.request.headers.get("Range"), e.clientId));

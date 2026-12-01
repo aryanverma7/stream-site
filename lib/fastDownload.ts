@@ -235,11 +235,29 @@ export async function clearStaged(t: Target, root?: FileSystemDirectoryHandle): 
 }
 
 /** Hands the finished chunks to the service worker, which streams them out as an attachment. */
-export async function saveFromWorker(t: Target): Promise<void> {
-  const sw = navigator.serviceWorker;
+export async function saveFromWorker(t: Target, sw: ServiceWorkerContainer | undefined = navigator.serviceWorker, sleep = realSleep): Promise<void> {
   if (!sw) throw new FatalMediaError("This browser can't save from its storage; use Download from Drive");
-  await sw.register("/editor/media-sw.js", { scope: "/editor" });
-  await sw.ready;
+  const reg = await sw.register("/editor/media-sw.js", { scope: "/editor" });
+  // an older worker without the download route may still be in charge: wait for the new one to take the page
+  const settled = (async () => {
+    const next = reg.installing ?? reg.waiting;
+    if (next && next.state !== "activated")
+      await new Promise<void>((res) => next.addEventListener("statechange", () => (next.state === "activated" || next.state === "redundant") && res()));
+    const active = (await sw.ready).active;
+    if (sw.controller !== active)
+      await new Promise<void>((res) => {
+        sw.addEventListener("controllerchange", () => res(), { once: true });
+        active?.postMessage({ type: "claim" }); // a shift+reload leaves the page uncontrolled
+      });
+  })();
+  await Promise.race([settled, sleep(10_000)]); // the check below tells whether it worked
+  const res = await fetch(downloadUrl(t), { method: "HEAD" }).catch(() => null);
+  if (!res?.ok || res.headers.get("Content-Length") !== String(t.size))
+    throw new FatalMediaError(
+      res?.status === 409 ? "The download is not complete in the browser's storage. Press Fast download again to finish it."
+        : res?.status === 404 ? "The downloaded file is no longer in the browser's storage. Press Fast download again."
+        : "The browser could not hand over the file. Reload the page and press Fast download again; what is already downloaded is kept.",
+    );
   const frame = document.createElement("iframe");
   frame.hidden = true;
   frame.src = downloadUrl(t);
