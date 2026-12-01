@@ -57,6 +57,7 @@ test("Fast download saves the whole VOD, byte for byte", async ({ page, backend,
 
   const progress = page.getByRole("status", { name: "Fast download" });
   await expect(progress.getByText(/MB\/s/)).toBeVisible();
+  expect(backend.log).not.toContain("POST /api/editor/projects/1/download"); // recorded only once saved
   if (browserName === "chromium") await page.screenshot({ path: path.join(__dirname, "..", "screenshots", "fast-download-progress.png") });
   await expect(progress.getByText(browserName === "chromium" ? "Saved." : /^Saved to your Downloads/)).toBeVisible({ timeout: 60_000 });
 

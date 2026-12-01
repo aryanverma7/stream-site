@@ -17,7 +17,8 @@ const small = "text-xs text-dim hover:text-phosphor underline disabled:opacity-4
 /**
  * "Fast download" (parallel ranges from Drive, lib/fastDownload.ts) as the
  * main button, with Google's own download as a small fallback. `onClick`
- * records the click (it unlocks the editor's delete) before anything else.
+ * records the download (it unlocks the editor's delete): on the Drive link's
+ * click, and for a fast download only once the file is saved.
  */
 export function FastDownloadButton({ target, disabled, onClick, className, label }: { target: Target; disabled: boolean; onClick: () => void; className: string; label: string }) {
   const d = useFastDownload(target.projectId, target.fileId);
@@ -33,9 +34,9 @@ export function FastDownloadButton({ target, disabled, onClick, className, label
   }, [d, projectId, fileId, name, size]);
 
   const start = () => {
-    onClick();
     setError(null);
-    startFastDownload(target).catch((e) => {
+    // counted as downloaded only once saved (onClick records it), so Home keeps the row and its progress meanwhile
+    startFastDownload(target, { onDone: onClick }).catch((e) => {
       if (!(e instanceof DOMException && e.name === "AbortError")) setError(e instanceof Error ? e.message : "Could not start the download");
     });
   };

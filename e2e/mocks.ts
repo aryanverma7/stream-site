@@ -158,6 +158,7 @@ export async function startBackend(outDir: string, drive: Drive, fixtures: Fixtu
     source_project_ids: f.kind === "tape" ? [f.projectId] : [],
     created_at: 1_700_000_000,
   });
+  const downloaded = new Set<number>();
   const project = (f: Fixture) => ({
     id: f.projectId,
     name: f.kind === "tape" ? "Test tape" : "Test VOD",
@@ -185,9 +186,14 @@ export async function startBackend(outDir: string, drive: Drive, fixtures: Fixtu
     if (p === "/notifications") return { items: [], unseen: 0 };
     if (p === "/drive/space") return { limit: null, free: null };
     if (p === "/deletions") return { pending: [] };
-    // Home lists every VOD fixture as ready to download (the fast download's page)
-    if (p === "/home") return { vods_ready: fixtures.filter((f) => f.kind === "vod").map(project), deletes_to_confirm: [], open_edits: [], notices: [] };
-    if (method === "POST" && /^\/projects\/\d+\/download$/.test(p)) return { ok: true };
+    // Home lists every VOD fixture as ready to download (the fast download's page); like the real
+    // backend, one whose download was recorded moves to "Downloaded - delete from Drive?"
+    if (p === "/home") {
+      const vods = fixtures.filter((f) => f.kind === "vod");
+      return { vods_ready: vods.filter((f) => !downloaded.has(f.projectId)).map(project), deletes_to_confirm: vods.filter((f) => downloaded.has(f.projectId)).map(project), open_edits: [], notices: [] };
+    }
+    const recorded = method === "POST" && p.match(/^\/projects\/(\d+)\/download$/);
+    if (recorded) return downloaded.add(Number(recorded[1])), { ok: true };
     // the fast download's link to a project's own file (vod_file_id, "vod-" + fileId)
     const vodLink = fixtures.find((f) => p === `/projects/${f.projectId}/media-link`);
     if (method === "GET" && vodLink) return { url: drive.url("vod-" + vodLink.fileId), access_token: TOKEN, expires_in: 3600 };

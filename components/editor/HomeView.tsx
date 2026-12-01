@@ -102,6 +102,8 @@ export function HomeView({ role, username }: { role: "admin" | "editor"; usernam
                   <button type="button" onClick={() => setDeleting(p)} className={`${btn} ml-auto border-rec! text-rec! hover:bg-rec! hover:text-ink!`}>
                     Confirm delete
                   </button>
+                  {/* a fast download that just finished moved it here: keep its row (Close clears Firefox's copy) */}
+                  {p.vod_file_id && <FastDownloadProgress projectId={p.id} fileId={p.vod_file_id} />}
                 </li>
               ))}
             </ul>

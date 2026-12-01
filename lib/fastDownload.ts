@@ -262,7 +262,8 @@ const realSleep = (ms: number) => new Promise<void>((res) => setTimeout(res, ms)
 export type Status = "running" | "paused" | "saving" | "done" | "error";
 export type State = { status: Status; path: Path; done: number; total: number; bytesPerSec: number; error: string | null };
 
-type Deps = { getLink?: (failed?: string) => Promise<MediaLink>; now?: () => number; sleep?: (ms: number) => Promise<void> };
+/** onDone runs once the file is saved: that is when it counts as downloaded (it unlocks the editor's delete). */
+type Deps = { getLink?: (failed?: string) => Promise<MediaLink>; now?: () => number; sleep?: (ms: number) => Promise<void>; onDone?: () => void };
 
 export class FastDownload {
   state: State;
@@ -272,11 +273,13 @@ export class FastDownload {
   private getLink: (failed?: string) => Promise<MediaLink>;
   private now: () => number;
   private sleep: (ms: number) => Promise<void>;
+  private onDone?: () => void;
 
   constructor(readonly target: Target, private sink: Sink, deps: Deps = {}) {
     this.now = deps.now ?? Date.now;
     this.sleep = deps.sleep ?? realSleep;
     this.getLink = deps.getLink ?? linkSource(target.projectId, this.now);
+    this.onDone = deps.onDone;
     this.state = { status: "running", path: sink.path, done: 0, total: target.size, bytesPerSec: 0, error: null };
   }
 
@@ -331,6 +334,7 @@ export class FastDownload {
       this.set({ status: "saving" });
       await this.sink.finish();
       this.set({ status: "done", bytesPerSec: 0 });
+      this.onDone?.();
     } catch (e) {
       // A paused run, or an older run ending after a newer one started, must not report over it.
       if (ctl !== this.ctl || this.state.status === "paused") return;

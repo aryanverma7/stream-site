@@ -197,6 +197,20 @@ describe("FastDownload", () => {
     await direct.dismiss();
     expect(sink.cancel).not.toHaveBeenCalled();
   });
+  it("counts as downloaded (onDone) only once saved, never on a failure", async () => {
+    fakeDrive();
+    const ok = memorySink(10);
+    const onDone = vi.fn();
+    const good = new FastDownload(target(10), ok.sink, { getLink: async () => link("t"), onDone });
+    const run = good.run();
+    expect(onDone).not.toHaveBeenCalled();
+    await run;
+    expect(onDone).toHaveBeenCalledTimes(1);
+    fakeDrive([{ status: 404 }]);
+    const failed = vi.fn();
+    await new FastDownload(target(10), memorySink(10).sink, { getLink: async () => link("t"), onDone: failed }).run();
+    expect(failed).not.toHaveBeenCalled();
+  });
   it("a fatal range stops the whole download with its message", async () => {
     fakeDrive([{ status: 404 }]);
     const { sink } = memorySink(CHUNK_BYTES);
