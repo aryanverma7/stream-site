@@ -391,15 +391,24 @@ describe("direct path", () => {
 
 
 describe("sweepStaged", () => {
-  it("removes staged copies of projects not kept, and nothing else", async () => {
+  const saved = async (root: ReturnType<typeof fakeDir>, n: string) =>
+    ((await root.getDirectoryHandle(n, { create: true })) as ReturnType<typeof fakeDir>).files.set("saved", 1);
+  it("removes saved staged copies of projects not kept, and nothing else", async () => {
     const root = fakeDir();
-    for (const n of ["dl-1-A", "dl-2-B", "it-2-5-X"]) await root.getDirectoryHandle(n, { create: true });
+    for (const n of ["dl-1-A", "dl-2-B", "it-2-5-X"]) await saved(root, n);
     await sweepStaged([1], root, SWEEP_AFTER_MS + 1);
     expect([...root.dirs.keys()].sort()).toEqual(["dl-1-A", "it-2-5-X"]);
+  });
+  it("never touches a half-done download (it may be paused in another tab)", async () => {
+    const root = fakeDir();
+    ((await root.getDirectoryHandle("dl-2-B", { create: true })) as ReturnType<typeof fakeDir>).files.set("c00000", 5);
+    await sweepStaged([], root, SWEEP_AFTER_MS + 1);
+    expect([...root.dirs.keys()]).toEqual(["dl-2-B"]);
   });
   it("leaves a copy written in the last half hour (the browser may still be saving from it)", async () => {
     const root = fakeDir();
     const dir = await root.getDirectoryHandle("dl-2-B", { create: true });
+    await saved(root, "dl-2-B");
     const w = await (await dir.getFileHandle("c00000", { create: true })).createWritable();
     await w.write(new Blob(["x"]));
     await w.close();

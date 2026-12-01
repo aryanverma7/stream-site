@@ -267,12 +267,16 @@ export async function clearStaged(t: Target, root?: FileSystemDirectoryHandle): 
 }
 
 /**
- * Removes staged copies of files Home no longer lists (deleted from Drive, or long done), so a
+ * Removes saved staged copies of files Home no longer lists (deleted from Drive, or long done), so a
  * whole VOD never sits in the browser's storage for good. `keep` are the projects Home shows; a
  * folder written to in the last SWEEP_AFTER_MS is left (the browser may still be saving from it).
- * ponytail: a half-done download of a file Home does not list loses its resume; it re-downloads.
+ * Only a folder that was saved (holds SAVED_MARK) is swept: a half-done download, maybe paused in
+ * another tab, is never touched. ponytail: an abandoned half-done copy stays until its Clear button.
  */
 export const SWEEP_AFTER_MS = 30 * 60_000;
+
+/** Written into a staged folder when it is handed to the browser to save. */
+const SAVED_MARK = "saved";
 
 /** Newest write in a staged folder (0 when it holds nothing readable). */
 async function lastWrite(dir: FileSystemDirectoryHandle): Promise<number> {
@@ -290,8 +294,10 @@ export async function sweepStaged(keep: number[], root?: FileSystemDirectoryHand
     for await (const [name] of (r as unknown as { entries(): AsyncIterable<[string, unknown]> }).entries()) {
       const m = /^dl-(\d+)-/.exec(name);
       if (!m || kept.has(Number(m[1])) || busy.has(Number(m[1]))) continue;
+      const dir = await r.getDirectoryHandle(name);
+      if (!(await dir.getFileHandle(SAVED_MARK).then(() => true, () => false))) continue;
       // a save the browser may still be reading from (or a resume in progress) is left alone
-      if (now - (await lastWrite(await r.getDirectoryHandle(name))) < SWEEP_AFTER_MS) continue;
+      if (now - (await lastWrite(dir)) < SWEEP_AFTER_MS) continue;
       await r.removeEntry(name, { recursive: true }).catch(() => {});
     }
   } catch {
@@ -306,8 +312,6 @@ export async function sweepStaged(keep: number[], root?: FileSystemDirectoryHand
  * through a long save. Nothing tells us when the browser has finished writing it, so the
  * chunks stay until the person clears them (Clear on the download button).
  */
-const SAVED_MARK = "saved";
-
 export async function saveFromStorage(t: Target, dir: FileSystemDirectoryHandle): Promise<void> {
   const files: File[] = [];
   for (let i = 0; i < chunkCount(t.size); i++) {
