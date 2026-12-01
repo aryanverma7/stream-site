@@ -64,7 +64,7 @@ test("Fast download saves the whole VOD, byte for byte", async ({ page, backend,
   const ranges = drive.log.filter((r) => r.id === "vod-" + VOD.fileId);
   expect(ranges.map((r) => r.start).sort((a, b) => a - b)).toEqual([0, CHUNK, 2 * CHUNK]);
   expect(ranges.every((r) => r.auth && r.status === 206)).toBe(true);
-  expect(backend.log).toContain("POST /api/editor/media-link");
+  expect(backend.log).toContain("GET /api/editor/projects/1/media-link");
   expect(backend.log).toContain("POST /api/editor/projects/1/download");
 
   if (browserName === "chromium") {

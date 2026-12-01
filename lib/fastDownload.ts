@@ -66,7 +66,7 @@ export async function pool<T>(items: T[], limit: number, work: (t: T) => Promise
  * `failed` is the token Drive refused: a new link is fetched only if it is
  * still the current one, so six parallel 401s make one backend call.
  */
-export function linkSource(projectId: number, now: () => number = Date.now, fetchLink = () => editorApi<MediaLink>("/media-link", { method: "POST", body: { project_id: projectId } })) {
+export function linkSource(projectId: number, now: () => number = Date.now, fetchLink = () => editorApi<MediaLink>(`/projects/${projectId}/media-link`)) {
   let link: MediaLink | null = null;
   let expiresAt = 0;
   let pending: Promise<MediaLink> | null = null;

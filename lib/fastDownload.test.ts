@@ -86,11 +86,11 @@ describe("linkSource", () => {
     expect([a.access_token, b.access_token, fetchLink.mock.calls.length]).toEqual(["t2", "t2", 2]);
     expect((await get("t1")).access_token).toBe("t2"); // a late 401 on the old token
   });
-  it("posts project_id to /media-link and maps a 404 to MediaGone", async () => {
+  it("asks GET /projects/{id}/media-link and maps a 404 to MediaGone", async () => {
     const mock = vi.fn(async () => ({ ok: false, status: 404, json: async () => ({ error: "This file is no longer on Drive" }) }));
     global.fetch = asFetchMock(mock);
     await expect(linkSource(7)()).rejects.toBeInstanceOf(MediaGone);
-    expect(mock).toHaveBeenCalledWith("/api/editor/media-link", expect.objectContaining({ method: "POST", body: JSON.stringify({ project_id: 7 }) }));
+    expect((mock.mock.calls[0] as unknown[])[0]).toBe("/api/editor/projects/7/media-link");
   });
 });
 

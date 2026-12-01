@@ -189,8 +189,8 @@ export async function startBackend(outDir: string, drive: Drive, fixtures: Fixtu
     if (p === "/home") return { vods_ready: fixtures.filter((f) => f.kind === "vod").map(project), deletes_to_confirm: [], open_edits: [], notices: [] };
     if (method === "POST" && /^\/projects\/\d+\/download$/.test(p)) return { ok: true };
     // the fast download's link to a project's own file (vod_file_id, "vod-" + fileId)
-    const byBody = fixtures.find((f) => f.projectId === body.project_id);
-    if (method === "POST" && p === "/media-link" && byBody) return { url: drive.url("vod-" + byBody.fileId), access_token: TOKEN, expires_in: 3600 };
+    const vodLink = fixtures.find((f) => p === `/projects/${f.projectId}/media-link`);
+    if (method === "GET" && vodLink) return { url: drive.url("vod-" + vodLink.fileId), access_token: TOKEN, expires_in: 3600 };
     if (method === "GET" && byIt && /^\/iterations\/\d+$/.test(p)) return { iteration: iteration(byIt), position_s: null, comments: [] };
     if (byIt && p.endsWith("/media-link")) return { url: drive.url(byIt.fileId), access_token: TOKEN, expires_in: 3600 };
     if (byIt && p.endsWith("/seen")) return { previous_seen_at: null };
