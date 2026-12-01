@@ -1,0 +1,211 @@
+import { describe, expect, it, vi } from "vitest";
+import { CHUNK_BYTES, FatalMediaError, MediaGone, NotEnoughStorage, chunkName, type MediaLink } from "./opfsMedia";
+import * as range from "../public/editor/media-range.js";
+import { FastDownload, PARALLEL, REFRESH_LEFT_MS, choosePath, fetchRange, linkSource, planRanges, stagedDir, stagedSink, type Sink } from "./fastDownload";
+import { asFetchMock, fakeDir } from "./testUtils";
+
+const link = (token: string, expires_in = 3600): MediaLink => ({ url: "https://www.googleapis.com/drive/v3/files/F?alt=media", access_token: token, expires_in });
+type Res = { status: number; size?: number; json?: unknown };
+const res = (r: Res) => ({ status: r.status, blob: async () => ({ size: r.size ?? 0 }), json: async () => r.json ?? {} });
+
+/** Drive answering each Range with that many bytes unless `script` says otherwise; tracks requests in flight. */
+function fakeDrive(script: Res[] = [], hold?: Promise<void>) {
+  const calls: { range: string; auth: string }[] = [];
+  let inFlight = 0;
+  let maxInFlight = 0;
+  global.fetch = asFetchMock(
+    vi.fn(async (_u: string, init: { headers: Record<string, string> }) => {
+      calls.push({ range: init.headers.Range, auth: init.headers.Authorization });
+      maxInFlight = Math.max(maxInFlight, ++inFlight);
+      await (hold ?? Promise.resolve());
+      inFlight--;
+      const s = script.shift();
+      if (s) return res(s);
+      const [a, b] = init.headers.Range.replace("bytes=", "").split("-").map(Number);
+      return res({ status: 206, size: b - a + 1 });
+    }),
+  );
+  return { calls, max: () => maxInFlight };
+}
+
+const opts = (over = {}) => ({ getLink: async () => link("t"), size: 3 * CHUNK_BYTES, signal: new AbortController().signal, sleep: async () => {}, onBytes: () => {}, ...over });
+const target = (size: number) => ({ projectId: 7, fileId: "F", name: "vod.mkv", size });
+
+/** A sink recording writes in memory (like the direct path). */
+function memorySink(size: number) {
+  const written = new Map<number, number>();
+  const sink: Sink = {
+    path: "direct",
+    missing: async () => planRanges(size).flatMap((r) => (written.has(r.index) ? [] : [r.index])),
+    write: async (i, b) => void written.set(i, b.size),
+    finish: vi.fn(async () => {}),
+    cancel: vi.fn(async () => {}),
+  };
+  return { sink, written };
+}
+
+describe("planRanges", () => {
+  it("cuts 32 MiB ranges with a shorter last one", () => {
+    expect(planRanges(2 * CHUNK_BYTES + 5)).toEqual([
+      { index: 0, start: 0, end: CHUNK_BYTES - 1 },
+      { index: 1, start: CHUNK_BYTES, end: 2 * CHUNK_BYTES - 1 },
+      { index: 2, start: 2 * CHUNK_BYTES, end: 2 * CHUNK_BYTES + 4 },
+    ]);
+  });
+  it("a 1-byte file is one range of one byte", () => expect(planRanges(1)).toEqual([{ index: 0, start: 0, end: 0 }]));
+  it("an exact multiple has no empty tail", () => expect(planRanges(2 * CHUNK_BYTES).map((r) => r.end)).toEqual([CHUNK_BYTES - 1, 2 * CHUNK_BYTES - 1]));
+});
+
+it("picks the path by feature detection", () => {
+  expect(choosePath({ showSaveFilePicker() {} })).toBe("direct");
+  expect(choosePath({})).toBe("staged");
+});
+
+it("stagedDir agrees with the service worker's downloadDir", () => expect(range.downloadDir(7, "F_x-1")).toBe(stagedDir(7, "F_x-1")));
+
+describe("linkSource", () => {
+  it("asks for the project's link, reuses it, and replaces it when under two minutes remain", async () => {
+    let t = 0;
+    const fetchLink = vi.fn(async () => link("t" + fetchLink.mock.calls.length, 600));
+    const get = linkSource(7, () => t, fetchLink);
+    expect((await get()).access_token).toBe("t1");
+    t = (600 * 1000 - REFRESH_LEFT_MS) - 1;
+    expect((await get()).access_token).toBe("t1");
+    t += 2;
+    expect((await get()).access_token).toBe("t2");
+  });
+  it("refreshes once for many 401s on the same token", async () => {
+    const fetchLink = vi.fn(async () => link("t" + fetchLink.mock.calls.length));
+    const get = linkSource(7, () => 0, fetchLink);
+    await get();
+    const [a, b] = await Promise.all([get("t1"), get("t1")]);
+    expect([a.access_token, b.access_token, fetchLink.mock.calls.length]).toEqual(["t2", "t2", 2]);
+    expect((await get("t1")).access_token).toBe("t2"); // a late 401 on the old token
+  });
+  it("posts project_id to /media-link and maps a 404 to MediaGone", async () => {
+    const mock = vi.fn(async () => ({ ok: false, status: 404, json: async () => ({ error: "This file is no longer on Drive" }) }));
+    global.fetch = asFetchMock(mock);
+    await expect(linkSource(7)()).rejects.toBeInstanceOf(MediaGone);
+    expect(mock).toHaveBeenCalledWith("/api/editor/media-link", expect.objectContaining({ method: "POST", body: JSON.stringify({ project_id: 7 }) }));
+  });
+});
+
+describe("fetchRange", () => {
+  const r = { index: 1, start: CHUNK_BYTES, end: 2 * CHUNK_BYTES - 1 };
+  it("gets a new link on a 401 and retries with it", async () => {
+    const d = fakeDrive([{ status: 401 }]);
+    const getLink = vi.fn(async (failed?: string) => link(failed ? "t2" : "t1"));
+    expect((await fetchRange(r, opts({ getLink }))).size).toBe(CHUNK_BYTES);
+    expect(d.calls.map((c) => c.auth)).toEqual(["Bearer t1", "Bearer t2"]);
+    expect(getLink).toHaveBeenLastCalledWith("t1");
+  });
+  it("a second 401 in a row is fatal", async () => {
+    fakeDrive([{ status: 401 }, { status: 401 }]);
+    await expect(fetchRange(r, opts())).rejects.toBeInstanceOf(FatalMediaError);
+  });
+  it("retries with backoff, then a 404 is MediaGone", async () => {
+    fakeDrive([{ status: 500 }, { status: 503 }, { status: 404 }]);
+    const sleep = vi.fn(async () => {});
+    await expect(fetchRange(r, opts({ sleep }))).rejects.toBeInstanceOf(MediaGone);
+    expect(sleep.mock.calls).toEqual([[2000], [4000]]);
+  });
+  it("gives up after three tries", async () => {
+    const d = fakeDrive([{ status: 500 }, { status: 500 }, { status: 500 }, { status: 206 }]);
+    await expect(fetchRange(r, opts())).rejects.toThrow("Drive error 500");
+    expect(d.calls).toHaveLength(3);
+  });
+  it("a 403 without a rate-limit reason is MediaGone; a rate limit is retried", async () => {
+    fakeDrive([{ status: 403 }]);
+    await expect(fetchRange(r, opts())).rejects.toBeInstanceOf(MediaGone);
+    fakeDrive([{ status: 403, json: { error: { errors: [{ reason: "rateLimitExceeded" }] } } }]);
+    expect((await fetchRange(r, opts())).size).toBe(CHUNK_BYTES);
+  });
+  it("takes back the bytes of a short chunk", async () => {
+    fakeDrive([{ status: 206, size: 5 }]);
+    const counted: number[] = [];
+    await fetchRange(r, opts({ onBytes: (n: number) => counted.push(n) }));
+    expect(counted).toEqual([5, -5, CHUNK_BYTES]);
+  });
+});
+
+describe("FastDownload", () => {
+  it("runs at most six ranges at once and finishes", async () => {
+    let go!: () => void;
+    const d = fakeDrive([], new Promise<void>((r) => (go = r)));
+    const size = 10 * CHUNK_BYTES + 1;
+    const { sink, written } = memorySink(size);
+    const dl = new FastDownload(target(size), sink, { getLink: async () => link("t") });
+    const run = dl.run();
+    await vi.waitFor(() => expect(d.calls.length).toBe(PARALLEL));
+    go();
+    await run;
+    expect(d.max()).toBe(PARALLEL);
+    expect(written.size).toBe(11);
+    expect(sink.finish).toHaveBeenCalled();
+    expect(dl.state).toMatchObject({ status: "done", done: size, total: size });
+  });
+  it("pause aborts what is in flight; run again fetches only what is missing", async () => {
+    const size = 2 * CHUNK_BYTES;
+    const { sink, written } = memorySink(size);
+    written.set(0, CHUNK_BYTES);
+    global.fetch = asFetchMock(
+      vi.fn((_u: string, init: { signal: AbortSignal }) => new Promise((_r, rej) => init.signal.addEventListener("abort", () => rej(init.signal.reason)))),
+    );
+    const dl = new FastDownload(target(size), sink, { getLink: async () => link("t") });
+    const first = dl.run();
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalled());
+    dl.pause();
+    await first;
+    expect(dl.state).toMatchObject({ status: "paused", done: CHUNK_BYTES });
+    const d = fakeDrive();
+    await dl.run();
+    expect(d.calls.map((c) => c.range)).toEqual([`bytes=${CHUNK_BYTES}-${2 * CHUNK_BYTES - 1}`]);
+    expect(dl.state.status).toBe("done");
+  });
+  it("a fatal range stops the whole download with its message", async () => {
+    fakeDrive([{ status: 404 }]);
+    const { sink } = memorySink(CHUNK_BYTES);
+    const dl = new FastDownload(target(CHUNK_BYTES), sink, { getLink: async () => link("t") });
+    await dl.run();
+    expect(dl.state).toMatchObject({ status: "error", error: "This file is no longer on Drive" });
+    expect(sink.finish).not.toHaveBeenCalled();
+  });
+});
+
+describe("stagedSink", () => {
+  const storage = (free: number, persist = true) => ({ estimate: async () => ({ quota: free, usage: 0 }), persisted: async () => false, persist: vi.fn(async () => persist) });
+
+  it("resumes: only chunks not already at full size are fetched", async () => {
+    const size = 2 * CHUNK_BYTES + 10;
+    const root = fakeDir();
+    const dir = (await root.getDirectoryHandle(stagedDir(7, "F"), { create: true })) as ReturnType<typeof fakeDir>;
+    dir.files.set(chunkName(0), CHUNK_BYTES);
+    dir.files.set(chunkName(2), 3); // cut off: missing
+    const save = vi.fn(async () => {});
+    const st = storage(1e12);
+    const sink = await stagedSink(target(size), root, st, save);
+    const d = fakeDrive();
+    const dl = new FastDownload(target(size), sink, { getLink: async () => link("t") });
+    await dl.run();
+    expect(d.calls.map((c) => c.range)).toEqual([`bytes=${CHUNK_BYTES}-${2 * CHUNK_BYTES - 1}`, `bytes=${2 * CHUNK_BYTES}-${size - 1}`]);
+    expect([...dir.files]).toEqual([[chunkName(0), CHUNK_BYTES], [chunkName(2), 10], [chunkName(1), CHUNK_BYTES]]);
+    expect(st.persist).toHaveBeenCalled();
+    expect(save).toHaveBeenCalledWith(target(size));
+    expect(dl.state.status).toBe("done");
+  });
+
+  it("refuses up front when the file will not fit, explaining a refused persist", async () => {
+    const sink = await stagedSink(target(CHUNK_BYTES), fakeDir(), storage(100, false), async () => {});
+    const err = await sink.prepare!(CHUNK_BYTES).catch((e) => e);
+    expect(err).toBeInstanceOf(NotEnoughStorage);
+    expect(err.message).toContain("did not allow this site to keep a large file");
+  });
+
+  it("cancel deletes the staged folder", async () => {
+    const root = fakeDir();
+    const sink = await stagedSink(target(1), root, storage(1e12), async () => {});
+    expect(root.dirs.has(stagedDir(7, "F"))).toBe(true);
+    await sink.cancel();
+    expect(root.dirs.has(stagedDir(7, "F"))).toBe(false);
+  });
+});

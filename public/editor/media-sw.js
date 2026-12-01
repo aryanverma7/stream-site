@@ -1,7 +1,8 @@
 /*
  * Plays a version to the <video> element from /editor/media/<iterationId>:
  * chunks already in OPFS come from disk, the rest are ranged fetches from
- * Drive. It never writes to OPFS (only the page's download does) and logs
+ * Drive. It never writes to OPFS (only the page's download does; it only
+ * deletes a fast download's folder once that has been saved) and logs
  * nothing, so the access token never reaches a log. The page tells it about
  * each version with a "media" message (its link may be null when every chunk
  * is on disk); when it has no info, or needs Drive without a fresh token, it
@@ -165,9 +166,64 @@ async function serve(id, rangeHeader, clientId) {
   });
 }
 
+/**
+ * A finished fast download (lib/fastDownload.ts, staged path): every chunk of
+ * dl-<projectId>-<fileId> in order, as an attachment. The folder is deleted
+ * once the last byte has been read, so the saved file is the only copy left.
+ */
+async function serveDownload(projectId, fileId, name, size) {
+  if (!name || !/^\d+$/.test(size || "")) return new Response("Bad download link", { status: 400 });
+  size = Number(size);
+  var root, dir;
+  try {
+    root = await navigator.storage.getDirectory();
+    dir = await root.getDirectoryHandle(downloadDir(projectId, fileId));
+  } catch {
+    return new Response("This download is no longer in the browser", { status: 404 });
+  }
+  var count = Math.ceil(size / CHUNK_BYTES);
+  for (var c = 0; c < count; c++) {
+    var ok = false;
+    try {
+      ok = (await (await dir.getFileHandle(chunkName(c))).getFile()).size === chunkLength(size, c);
+    } catch {
+      ok = false;
+    }
+    if (!ok) return new Response("This download is not finished", { status: 409 });
+  }
+  var next = 0;
+  var reader = null;
+  var body = new ReadableStream({
+    async pull(ctl) {
+      for (;;) {
+        if (!reader) {
+          if (next >= count) {
+            ctl.close();
+            return root.removeEntry(downloadDir(projectId, fileId), { recursive: true }).catch(function () {});
+          }
+          reader = (await (await dir.getFileHandle(chunkName(next++))).getFile()).stream().getReader();
+        }
+        var chunk = await reader.read();
+        if (!chunk.done) return ctl.enqueue(chunk.value);
+        reader = null;
+      }
+    },
+    cancel() {
+      if (reader) return reader.cancel().catch(function () {});
+    },
+  });
+  return new Response(body, {
+    status: 200,
+    headers: { "Content-Type": "application/octet-stream", "Content-Length": String(size), "Content-Disposition": attachment(name) },
+  });
+}
+
 self.addEventListener("fetch", function (e) {
   var url = new URL(e.request.url);
-  var match = url.origin === self.location.origin && /^\/editor\/media\/(\d+)$/.exec(url.pathname);
-  if (!match) return; // everything else goes to the network untouched
+  if (url.origin !== self.location.origin) return; // everything else goes to the network untouched
+  var dl = /^\/editor\/download\/(\d+)\/([^/]+)$/.exec(url.pathname);
+  if (dl) return e.respondWith(serveDownload(dl[1], decodeURIComponent(dl[2]), url.searchParams.get("name"), url.searchParams.get("size")));
+  var match = /^\/editor\/media\/(\d+)$/.exec(url.pathname);
+  if (!match) return;
   e.respondWith(serve(match[1], e.request.headers.get("Range"), e.clientId));
 });

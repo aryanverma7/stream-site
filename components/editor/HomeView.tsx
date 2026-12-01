@@ -9,6 +9,7 @@ import { StatusLabel } from "./StatusLabel";
 import { DeleteDialog } from "./DeleteDialog";
 import { PendingDelete } from "./PendingDelete";
 import { DownloadLink, OpenInDrive } from "./DriveLinks";
+import { FastDownloadButton, FastDownloadProgress } from "./FastDownload";
 import { QuotaCard } from "./QuotaView";
 import { NoticeBoard } from "./NoticeBoard";
 
@@ -69,11 +70,22 @@ export function HomeView({ role, username }: { role: "admin" | "editor"; usernam
                       <span className="ml-auto flex items-center gap-2">
                         <OpenInDrive fileId={p.vod_file_id} />
                         {/* Not awaited: the link opens on this same click. */}
-                        <DownloadLink fileId={p.vod_file_id} disabled={!!pending} onClick={() => void recordDownload(p.id).then(refresh)} className={btn}>
-                          Download VOD
-                        </DownloadLink>
+                        {p.vod_size === null ? (
+                          <DownloadLink fileId={p.vod_file_id} disabled={!!pending} onClick={() => void recordDownload(p.id).then(refresh)} className={btn}>
+                            Download VOD
+                          </DownloadLink>
+                        ) : (
+                          <FastDownloadButton
+                            target={{ projectId: p.id, fileId: p.vod_file_id, name: p.vod_filename, size: p.vod_size }}
+                            disabled={!!pending}
+                            onClick={() => void recordDownload(p.id).then(refresh)}
+                            className={btn}
+                            label="Fast download"
+                          />
+                        )}
                       </span>
                     )}
+                    {p.vod_file_id && <FastDownloadProgress projectId={p.id} fileId={p.vod_file_id} />}
                   </li>
                 );
               })}

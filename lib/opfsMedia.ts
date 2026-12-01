@@ -185,12 +185,12 @@ export type DownloadOpts = {
 };
 
 /** getLink answers the backend gives for good (no file, not allowed, gone from Drive, not ready). */
-const FINAL_LINK_STATUSES = [400, 403, 404, 409];
+export const FINAL_LINK_STATUSES = [400, 403, 404, 409];
 /** Drive 403 reasons that mean "slow down", not "you may not have this". */
-const RATE_LIMITED = ["rateLimitExceeded", "userRateLimitExceeded", "downloadQuotaExceeded"];
+export const RATE_LIMITED = ["rateLimitExceeded", "userRateLimitExceeded", "downloadQuotaExceeded"];
 const SHORT_CHUNK_TRIES = 5;
 
-async function reasonsOf(res: Response): Promise<string[]> {
+export async function reasonsOf(res: Response): Promise<string[]> {
   try {
     const body = await res.json();
     return (body?.error?.errors ?? []).map((e: { reason?: string }) => String(e?.reason ?? ""));

@@ -10,6 +10,7 @@ import { PendingDelete } from "./PendingDelete";
 import { DeleteDialog } from "./DeleteDialog";
 import { useAsk } from "./AskDialog";
 import { DownloadLink, OpenInDrive } from "./DriveLinks";
+import { FastDownloadButton, FastDownloadProgress } from "./FastDownload";
 
 const btn = "menu-pop label border-2 border-phosphor bg-ink px-3 py-1.5 text-xs text-phosphor hover:bg-phosphor hover:text-ink disabled:opacity-40";
 const card = "slab slab-sm relative flex flex-wrap items-center gap-3 px-4 py-3";
@@ -31,9 +32,19 @@ function FileActions({ p, pending, role, onDownload, onDelete }: {
   const tape = p.kind === "tape";
   return (
     <>
-      <DownloadLink fileId={p.vod_file_id} disabled={!!pending} onClick={onDownload} className={btn}>
-        {tape ? "Download tape" : "Download VOD"}
-      </DownloadLink>
+      {p.vod_size === null ? (
+        <DownloadLink fileId={p.vod_file_id} disabled={!!pending} onClick={onDownload} className={btn}>
+          {tape ? "Download tape" : "Download VOD"}
+        </DownloadLink>
+      ) : (
+        <FastDownloadButton
+          target={{ projectId: p.id, fileId: p.vod_file_id, name: p.vod_filename, size: p.vod_size }}
+          disabled={!!pending}
+          onClick={onDownload}
+          className={btn}
+          label="Fast download"
+        />
+      )}
       <OpenInDrive fileId={p.vod_file_id} />
       {!pending && (role === "admin" || p.download_clicked_at !== null) && (
         <button type="button" onClick={onDelete} className={`${btn} border-rec! text-rec! hover:bg-rec! hover:text-ink!`}>
@@ -120,6 +131,7 @@ export function ProjectsView({ role, username }: { role: "admin" | "editor"; use
                   )}
                   <FileActions p={p} pending={pending} role={role} onDownload={() => download(p)} onDelete={() => setDeleting(p)} />
                 </span>
+                {p.vod_file_id && <FastDownloadProgress projectId={p.id} fileId={p.vod_file_id} />}
               </li>
             );
           })}
@@ -175,6 +187,7 @@ export function ProjectsView({ role, username }: { role: "admin" | "editor"; use
                   )}
                   <FileActions p={c} pending={pending} role={role} onDownload={() => download(c)} onDelete={() => setDeleting(c)} />
                 </span>
+                {c.vod_file_id && <FastDownloadProgress projectId={c.id} fileId={c.vod_file_id} />}
               </li>
             );
           })}
