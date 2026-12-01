@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { clearStaged, choosePath, stagedLeftover, startFastDownload, useFastDownload, type Target } from "@/lib/fastDownload";
+import { SWEEP_AFTER_MS, clearStaged, choosePath, stagedLeftover, stagedWrittenAt, startFastDownload, useFastDownload, type Target } from "@/lib/fastDownload";
 import { DownloadLink } from "./DriveLinks";
 
 const mb = (n: number) => (n / 1024 ** 2).toFixed(0);
@@ -13,6 +13,13 @@ function left(s: number | null) {
 }
 
 const small = "text-xs text-dim hover:text-phosphor underline disabled:opacity-40";
+
+/** Clears, after a confirm while the browser may still be saving from the copy (written recently). */
+async function clearCopy(t: Target, now = Date.now()): Promise<boolean> {
+  if (now - (await stagedWrittenAt(t)) < SWEEP_AFTER_MS && !window.confirm("Your browser may still be saving this file. Clear the browser copy anyway?")) return false;
+  await clearStaged(t);
+  return true;
+}
 
 /**
  * "Fast download" (parallel ranges from Drive, lib/fastDownload.ts) as the
@@ -47,7 +54,7 @@ export function FastDownloadButton({ target, disabled, onClick, className, label
         {leftover === size ? "Save again" : leftover ? `Resume ${label.toLowerCase()}` : label}
       </button>
       {leftover > 0 && !d && (
-        <button type="button" onClick={() => void clearStaged(target).then(() => setLeftover(0))} className={small}>
+        <button type="button" onClick={() => void clearCopy(target).then((gone) => gone && setLeftover(0))} className={small}>
           Clear ({gbOrMb(leftover)})
         </button>
       )}
@@ -79,7 +86,7 @@ export function StagedCopy({ target }: { target: Target }) {
   }, [d, projectId, fileId, name, size]);
   if (d || !left) return null;
   return (
-    <button type="button" onClick={() => void clearStaged(target).then(() => setLeft(0))} className={small}>
+    <button type="button" onClick={() => void clearCopy(target).then((gone) => gone && setLeft(0))} className={small}>
       Clear browser copy ({gbOrMb(left)})
     </button>
   );

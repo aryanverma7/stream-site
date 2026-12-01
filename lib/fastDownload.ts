@@ -247,6 +247,16 @@ export async function stagedLeftover(t: Target, root?: FileSystemDirectoryHandle
   }
 }
 
+/** When a staged copy was last written (0 when there is none). */
+export async function stagedWrittenAt(t: Target, root?: FileSystemDirectoryHandle): Promise<number> {
+  try {
+    const r = root ?? (await navigator.storage.getDirectory());
+    return await lastWrite(await r.getDirectoryHandle(stagedDir(t.projectId, t.fileId)));
+  } catch {
+    return 0;
+  }
+}
+
 export async function clearStaged(t: Target, root?: FileSystemDirectoryHandle): Promise<void> {
   try {
     const r = root ?? (await navigator.storage.getDirectory());
