@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, renameSync, statSync } from "node:fs";
 import path from "node:path";
 
 export const MEDIA = path.join(__dirname, ".media");
@@ -18,7 +18,10 @@ export default function globalSetup() {
   mkdirSync(MEDIA, { recursive: true });
   for (const [name, args] of Object.entries(VIDEOS)) {
     const file = path.join(MEDIA, name);
-    if (existsSync(file)) continue;
-    execFileSync("ffmpeg", ["-y", "-loglevel", "error", ...args, "-c:v", "libvpx", "-deadline", "realtime", "-cpu-used", "8", "-an", file], { stdio: "inherit" });
+    // an interrupted run once left a 39-byte clip.webm that "existed", and every test playing it failed
+    if (existsSync(file) && statSync(file).size > 100_000) continue;
+    const tmp = path.join(MEDIA, "tmp-" + name); // written whole, then renamed, so a cut-off run leaves no stub
+    execFileSync("ffmpeg", ["-y", "-loglevel", "error", ...args, "-c:v", "libvpx", "-deadline", "realtime", "-cpu-used", "8", "-an", tmp], { stdio: "inherit" });
+    renameSync(tmp, file);
   }
 }
