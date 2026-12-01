@@ -3,7 +3,7 @@
  * parallel 32 MiB ranges from the mock Drive. Chromium takes the direct path
  * (showSaveFilePicker, stubbed with an OPFS file so the test can read it
  * back); Firefox has no picker and takes the staged path (OPFS chunks, then
- * the service worker's /editor/download route as a real browser download).
+ * one Blob of them saved as a real browser download; Close clears the chunks).
  * Either way the saved bytes must hash the same as the source.
  */
 import { test as base, expect, type Page } from "@playwright/test";

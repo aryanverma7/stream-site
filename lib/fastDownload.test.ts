@@ -185,6 +185,18 @@ describe("FastDownload", () => {
     expect(d.calls).toHaveLength(1); // only the new run fetched
     expect(written.size).toBe(1);
   });
+  it("Close on a staged download clears the browser copy before it reports closed; a direct one keeps its file", async () => {
+    const { sink } = memorySink(10);
+    const order: string[] = [];
+    sink.cancel = vi.fn(async () => void order.push("cleared"));
+    const staged = new FastDownload(target(10), { ...sink, path: "staged" }, { getLink: async () => link("t") });
+    await staged.dismiss().then(() => order.push("closed"));
+    expect(order).toEqual(["cleared", "closed"]);
+    const direct = new FastDownload(target(10), sink, { getLink: async () => link("t") });
+    (sink.cancel as ReturnType<typeof vi.fn>).mockClear();
+    await direct.dismiss();
+    expect(sink.cancel).not.toHaveBeenCalled();
+  });
   it("a fatal range stops the whole download with its message", async () => {
     fakeDrive([{ status: 404 }]);
     const { sink } = memorySink(CHUNK_BYTES);

@@ -4,7 +4,7 @@ import { HomeView } from "./HomeView";
 import { editorBackend } from "@/lib/testUtils";
 
 const project = (id: number, extra = {}) => ({
-  id, name: `Stream ${id}`, stream_date: "2026-10-27", kind: "vod", vod_status: "ready", vod_file_id: `FILE_${id}`,
+  id, name: `Stream ${id}`, stream_date: "2026-10-27", kind: "vod", vod_status: "ready", vod_file_id: `FILE_${id}`, vod_size: 900,
   vod_filename: `s${id}.mp4`, download_clicked_at: null, ...extra,
 });
 const HOME = {

@@ -7,8 +7,8 @@
  *   offset into the file the person picked; close() commits. No second copy.
  * - staged (Firefox, Safari): each range is a chunk file in OPFS
  *   (`dl-<projectId>-<fileId>`, present only at exact size, so a closed tab
- *   resumes); once all are there the service worker streams them out as an
- *   attachment from /editor/download/... and deletes the folder when done.
+ *   resumes); once all are there they are saved as one Blob of the chunk Files
+ *   through an <a download> (saveFromStorage), and Close deletes the folder.
  *
  * The access token only ever travels in an Authorization header.
  */
@@ -353,10 +353,9 @@ export class FastDownload {
     forget(this.target);
   }
 
-  /** Hides a finished download's row. */
   /** Closes the finished row; a staged download's browser copy goes too (the saved file is in Downloads). */
-  dismiss() {
-    if (this.sink.path === "staged") void this.sink.cancel();
+  async dismiss() {
+    if (this.sink.path === "staged") await this.sink.cancel();
     forget(this.target);
   }
 }

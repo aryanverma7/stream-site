@@ -105,7 +105,7 @@ export function FastDownloadProgress({ projectId, fileId }: { projectId: number;
             </button>
           )}
           {status === "done" && (
-            <button type="button" onClick={() => d.dismiss()} className={btn}>
+            <button type="button" onClick={() => void d.dismiss()} className={btn}>
               Close
             </button>
           )}
