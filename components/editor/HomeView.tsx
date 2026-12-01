@@ -70,7 +70,7 @@ export function HomeView({ role, username }: { role: "admin" | "editor"; usernam
                       <span className="ml-auto flex items-center gap-2">
                         <OpenInDrive fileId={p.vod_file_id} />
                         {/* Not awaited: the link opens on this same click. */}
-                        {p.vod_size === null ? (
+                        {p.vod_size == null ? (
                           <DownloadLink fileId={p.vod_file_id} disabled={!!pending} onClick={() => void recordDownload(p.id).then(refresh)} className={btn}>
                             Download VOD
                           </DownloadLink>

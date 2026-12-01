@@ -5,11 +5,11 @@ import { editorBackend } from "@/lib/testUtils";
 
 const vod = {
   id: 12, name: "Ranked grind", stream_date: "2026-10-27", kind: "vod", vod_status: "ready", vod_file_id: "FILE_vod",
-  vod_filename: "ranked.mp4", download_clicked_at: null, edit_count: 2, has_new: true, created_at: 50, reel_edit_id: null, duration_s: null,
+  vod_filename: "ranked.mp4", download_clicked_at: null, edit_count: 2, has_new: true, created_at: 50, reel_edit_id: null, duration_s: null, vod_size: 5000,
 };
 const tape = (id: number, created_at: number, reel: number, extra = {}) => ({
   id, name: `Tape ${id}`, kind: "tape", vod_status: "ready", created_at, reel_edit_id: reel, duration_s: 42, edit_count: 1, has_new: false,
-  vod_file_id: `FILE_c${id}`, vod_filename: `c${id}.mp4`, download_clicked_at: null, ...extra,
+  vod_file_id: `FILE_c${id}`, vod_filename: `c${id}.mp4`, download_clicked_at: null, vod_size: 900, ...extra,
 });
 const limbo = (target_id: number) => ({ id: 2, kind: "project", target_id, label: "x", requested_by: "aryan", delete_at: 1, remaining_seconds: 600, status: "pending" });
 const reel = (id: number, project_id: number, sources: number[]) => ({
@@ -64,6 +64,16 @@ describe("ProjectsView", () => {
     const { findAllByText, getAllByRole } = render(<ProjectsView role="admin" username="aryan" />);
     expect(await findAllByText("used in")).toHaveLength(2);
     expect(getAllByRole("button", { name: "Uncombine" })).toHaveLength(1);
+  });
+
+  it("offers Fast download when the size is known, and only the Drive link when it is not", async () => {
+    base({ "/projects": { projects: [vod, { ...vod, id: 13, name: "Old one", vod_size: null }] } });
+    const { findByText } = render(<ProjectsView role="editor" username="cutter" />);
+    const known = within((await findByText("Ranked grind")).closest("li") as HTMLElement);
+    const unknown = within((await findByText("Old one")).closest("li") as HTMLElement);
+    expect(known.getByRole("button", { name: "Fast download" })).toBeTruthy();
+    expect(unknown.queryByRole("button", { name: "Fast download" })).toBeNull();
+    expect(unknown.getByRole("link", { name: "Download VOD" })).toBeTruthy();
   });
 
   it("downloads the VOD from a real new-tab link to Google, recording the click without waiting for it", async () => {

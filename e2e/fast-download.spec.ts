@@ -58,7 +58,7 @@ test("Fast download saves the whole VOD, byte for byte", async ({ page, backend,
   const progress = page.getByRole("status", { name: "Fast download" });
   await expect(progress.getByText(/MB\/s/)).toBeVisible();
   if (browserName === "chromium") await page.screenshot({ path: path.join(__dirname, "..", "screenshots", "fast-download-progress.png") });
-  await expect(progress.getByText(browserName === "chromium" ? "Saved." : "Saved to your Downloads.")).toBeVisible({ timeout: 60_000 });
+  await expect(progress.getByText(browserName === "chromium" ? "Saved." : /^Saved to your Downloads/)).toBeVisible({ timeout: 60_000 });
 
   // every range once, all with the token in the header, six at most at once
   const ranges = drive.log.filter((r) => r.id === "vod-" + VOD.fileId);
@@ -79,6 +79,9 @@ test("Fast download saves the whole VOD, byte for byte", async ({ page, backend,
     const download = await downloading!;
     expect(download.suggestedFilename()).toBe(VOD.filename);
     expect(sha256(readFileSync(await download.path()))).toBe(source);
-    await expect.poll(() => opfs(page)).toEqual([]); // the staged chunks are gone once saved
+    // the browser copy stays until the row is closed (the save reads straight from it)
+    expect(await opfs(page)).not.toEqual([]);
+    await progress.getByRole("button", { name: "Close" }).click();
+    await expect.poll(() => opfs(page)).toEqual([]);
   }
 });

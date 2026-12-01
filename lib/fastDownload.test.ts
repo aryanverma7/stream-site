@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { CHUNK_BYTES, FatalMediaError, MediaGone, NotEnoughStorage, chunkName, type MediaLink } from "./opfsMedia";
 import * as range from "../public/editor/media-range.js";
-import { FastDownload, PARALLEL, REFRESH_LEFT_MS, choosePath, fetchRange, linkSource, planRanges, saveFromWorker, stagedDir, stagedSink, startFastDownload, type Sink } from "./fastDownload";
+import { FastDownload, PARALLEL, REFRESH_LEFT_MS, choosePath, fetchRange, linkSource, planRanges, saveFromStorage, stagedDir, stagedSink, startFastDownload, type Sink } from "./fastDownload";
 import { asFetchMock, fakeDir } from "./testUtils";
 
 const link = (token: string, expires_in = 3600): MediaLink => ({ url: "https://www.googleapis.com/drive/v3/files/F?alt=media", access_token: token, expires_in });
@@ -65,7 +65,6 @@ it("picks the path by feature detection", () => {
   expect(choosePath({})).toBe("staged");
 });
 
-it("stagedDir agrees with the service worker's downloadDir", () => expect(range.downloadDir(7, "F_x-1")).toBe(stagedDir(7, "F_x-1")));
 
 describe("linkSource", () => {
   it("asks for the project's link, reuses it, and replaces it when under two minutes remain", async () => {
@@ -196,31 +195,27 @@ describe("FastDownload", () => {
   });
 });
 
-describe("saveFromWorker", () => {
-  const active = { postMessage: vi.fn() };
-  const sw = { register: vi.fn(async () => ({ installing: null, waiting: null })), ready: Promise.resolve({ active }), controller: active } as unknown as ServiceWorkerContainer;
-
-  it("checks the worker's route first and fails clearly without starting a download", async () => {
-    const mock = vi.fn(async () => ({ ok: false, status: 409, headers: new Headers() }));
-    global.fetch = asFetchMock(mock);
-    const err = await saveFromWorker(target(10), sw, async () => {}).catch((e) => e);
-    expect(err).toBeInstanceOf(FatalMediaError);
-    expect(err.message).toContain("not complete");
-    expect(mock).toHaveBeenCalledWith("/editor/download/7/F?name=vod.mkv&size=10", { method: "HEAD" });
-    expect(document.querySelector("iframe")).toBeNull();
+describe("saveFromStorage", () => {
+  it("refuses an unfinished folder without starting a download", async () => {
+    const dir = await fakeDir().getDirectoryHandle("x", { create: true });
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    await expect(saveFromStorage(target(10), dir)).rejects.toThrow("not complete");
+    expect(click).not.toHaveBeenCalled();
+    click.mockRestore();
   });
-
-  it("a page answer instead of the worker's (an old worker) fails too", async () => {
-    global.fetch = asFetchMock(vi.fn(async () => ({ ok: true, status: 200, headers: new Headers({ "Content-Length": "512" }) })));
-    await expect(saveFromWorker(target(10), sw, async () => {})).rejects.toThrow("could not hand over");
-    expect(document.querySelector("iframe")).toBeNull();
-  });
-
-  it("starts the download once the route answers", async () => {
-    global.fetch = asFetchMock(vi.fn(async () => ({ ok: true, status: 200, headers: new Headers({ "Content-Length": "10" }) })));
-    await saveFromWorker(target(10), sw, async () => {});
-    expect(document.querySelector("iframe")?.getAttribute("src")).toBe("/editor/download/7/F?name=vod.mkv&size=10");
-    document.querySelector("iframe")!.remove();
+  it("hands the browser one file made of every chunk, under the Drive name", async () => {
+    const dir = { getFileHandle: async (n: string) => ({ getFile: async () => new File(["0123456789"], n) }) } as unknown as FileSystemDirectoryHandle;
+    let saved: { href: string; download: string } | null = null;
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+      saved = { href: this.href, download: this.download };
+    });
+    const made: Blob[] = [];
+    const create = vi.spyOn(URL, "createObjectURL").mockImplementation((b) => (made.push(b as Blob), "blob:x"));
+    await saveFromStorage(target(10), dir);
+    expect(saved).toEqual({ href: "blob:x", download: "vod.mkv" });
+    expect(await made[0].text()).toBe("0123456789");
+    click.mockRestore();
+    create.mockRestore();
   });
 });
 
@@ -242,7 +237,7 @@ describe("stagedSink", () => {
     expect(d.calls.map((c) => c.range)).toEqual([`bytes=${CHUNK_BYTES}-${2 * CHUNK_BYTES - 1}`, `bytes=${2 * CHUNK_BYTES}-${size - 1}`]);
     expect([...dir.files]).toEqual([[chunkName(0), CHUNK_BYTES], [chunkName(2), 10], [chunkName(1), CHUNK_BYTES]]);
     expect(st.persist).toHaveBeenCalled();
-    expect(save).toHaveBeenCalledWith(target(size));
+    expect(save).toHaveBeenCalledWith(target(size), expect.anything());
     expect(dl.state.status).toBe("done");
   });
 

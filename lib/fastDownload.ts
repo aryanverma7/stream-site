@@ -46,10 +46,7 @@ export const planRanges = (size: number): Range[] =>
 
 export const choosePath = (w: object): Path => ("showSaveFilePicker" in w ? "direct" : "staged");
 
-/** Repeated as downloadDir in public/editor/media-range.js; a test pins that they agree. */
 export const stagedDir = (projectId: number, fileId: string) => `dl-${projectId}-${fileId}`;
-export const downloadUrl = (t: Target) =>
-  `/editor/download/${t.projectId}/${encodeURIComponent(t.fileId)}?name=${encodeURIComponent(t.name)}&size=${t.size}`;
 
 /** Runs `work` over `items`, at most `limit` at once; the first failure rejects (the caller aborts the rest). */
 export async function pool<T>(items: T[], limit: number, work: (t: T) => Promise<void>): Promise<void> {
@@ -180,7 +177,7 @@ export async function directSink(t: Target, w: PickerWindow): Promise<Sink> {
 
 type StorageLike = { estimate(): Promise<StorageEstimate>; persist?(): Promise<boolean>; persisted?(): Promise<boolean> };
 
-export async function stagedSink(t: Target, root: FileSystemDirectoryHandle, storage: StorageLike, save: (t: Target) => Promise<void>, sleep = realSleep): Promise<Sink> {
+export async function stagedSink(t: Target, root: FileSystemDirectoryHandle, storage: StorageLike, save: (t: Target, dir: FileSystemDirectoryHandle) => Promise<void>, sleep = realSleep): Promise<Sink> {
   const name = stagedDir(t.projectId, t.fileId);
   const dir = await root.getDirectoryHandle(name, { create: true });
   let persisted = true;
@@ -207,7 +204,7 @@ export async function stagedSink(t: Target, root: FileSystemDirectoryHandle, sto
         throw e;
       }
     },
-    finish: () => save(t),
+    finish: () => save(t, dir),
     cancel: () => root.removeEntry(name, { recursive: true }).catch(() => {}),
   };
 }
@@ -234,35 +231,30 @@ export async function clearStaged(t: Target, root?: FileSystemDirectoryHandle): 
   await r.removeEntry(stagedDir(t.projectId, t.fileId), { recursive: true }).catch(() => {});
 }
 
-/** Hands the finished chunks to the service worker, which streams them out as an attachment. */
-export async function saveFromWorker(t: Target, sw: ServiceWorkerContainer | undefined = navigator.serviceWorker, sleep = realSleep): Promise<void> {
-  if (!sw) throw new FatalMediaError("This browser can't save from its storage; use Download from Drive");
-  const reg = await sw.register("/editor/media-sw.js", { scope: "/editor" });
-  // an older worker without the download route may still be in charge: wait for the new one to take the page
-  const settled = (async () => {
-    const next = reg.installing ?? reg.waiting;
-    if (next && next.state !== "activated")
-      await new Promise<void>((res) => next.addEventListener("statechange", () => (next.state === "activated" || next.state === "redundant") && res()));
-    const active = (await sw.ready).active;
-    if (sw.controller !== active)
-      await new Promise<void>((res) => {
-        sw.addEventListener("controllerchange", () => res(), { once: true });
-        active?.postMessage({ type: "claim" }); // a shift+reload leaves the page uncontrolled
-      });
-  })();
-  await Promise.race([settled, sleep(10_000)]); // the check below tells whether it worked
-  const res = await fetch(downloadUrl(t), { method: "HEAD" }).catch(() => null);
-  if (!res?.ok || res.headers.get("Content-Length") !== String(t.size))
-    throw new FatalMediaError(
-      res?.status === 409 ? "The download is not complete in the browser's storage. Press Fast download again to finish it."
-        : res?.status === 404 ? "The downloaded file is no longer in the browser's storage. Press Fast download again."
-        : "The browser could not hand over the file. Reload the page and press Fast download again; what is already downloaded is kept.",
-    );
-  const frame = document.createElement("iframe");
-  frame.hidden = true;
-  frame.src = downloadUrl(t);
-  document.body.append(frame);
-  setTimeout(() => frame.remove(), 60_000); // the browser's download manager has it by then
+/**
+ * Saves the finished chunks as one file: a Blob made of the chunk Files is only a list of
+ * references to them on disk (nothing is copied into memory), and the browser's own download
+ * manager writes it out. No service worker in between, so nothing can stop it half way
+ * through a long save. The chunks stay until the person closes the row (Close clears them).
+ */
+export async function saveFromStorage(t: Target, dir: FileSystemDirectoryHandle): Promise<void> {
+  const files: File[] = [];
+  for (let i = 0; i < chunkCount(t.size); i++) {
+    const f = await dir.getFileHandle(chunkName(i)).then((h) => h.getFile()).catch(() => null);
+    if (f?.size !== chunkLength(t.size, i))
+      throw new FatalMediaError("The download is not complete in the browser's storage. Press Fast download again to finish it.");
+    files.push(f);
+  }
+  const url = URL.createObjectURL(new Blob(files, { type: "application/octet-stream" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = t.name;
+  a.hidden = true;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  // the download manager holds its own reference once started; revoking only frees the URL
+  setTimeout(() => URL.revokeObjectURL(url), 10 * 60_000);
 }
 
 const realSleep = (ms: number) => new Promise<void>((res) => setTimeout(res, ms));
@@ -362,7 +354,9 @@ export class FastDownload {
   }
 
   /** Hides a finished download's row. */
+  /** Closes the finished row; a staged download's browser copy goes too (the saved file is in Downloads). */
   dismiss() {
+    if (this.sink.path === "staged") void this.sink.cancel();
     forget(this.target);
   }
 }
@@ -396,7 +390,7 @@ export function startFastDownload(t: Target, deps: Deps = {}): Promise<FastDownl
   const p = (async () => {
     const sink = choosePath(window) === "direct"
       ? await directSink(t, window as unknown as PickerWindow)
-      : await stagedSink(t, await navigator.storage.getDirectory(), navigator.storage, saveFromWorker);
+      : await stagedSink(t, await navigator.storage.getDirectory(), navigator.storage, saveFromStorage);
     const d = new FastDownload(t, sink, deps);
     d.subscribe(changed);
     active.set(key, d);

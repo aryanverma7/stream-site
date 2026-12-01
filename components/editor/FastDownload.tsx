@@ -81,7 +81,7 @@ export function FastDownloadProgress({ projectId, fileId }: { projectId: number;
         {status === "running" && bytesPerSec > 0 && <span>{(bytesPerSec / 1024 ** 2).toFixed(1)} MB/s · {left(d.secondsLeft)}</span>}
         {status === "paused" && <span>Paused</span>}
         {status === "saving" && <span>{path === "direct" ? "Finishing the file…" : "Saving…"}</span>}
-        {status === "done" && <span>{path === "direct" ? "Saved." : "Saved to your Downloads."}</span>}
+        {status === "done" && <span>{path === "direct" ? "Saved." : "Saved to your Downloads. Close this once the browser has finished saving it."}</span>}
         {status === "running" && path === "direct" && <span>Keep this tab open until it finishes.</span>}
         {status === "error" && (
           <span role="alert" className="text-rec">

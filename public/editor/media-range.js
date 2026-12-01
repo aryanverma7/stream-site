@@ -14,18 +14,6 @@ function dirName(projectId, iterationId, fileId) {
   return "it-" + projectId + "-" + iterationId + "-" + fileId;
 }
 
-/** A fast download's staged chunks (lib/fastDownload.ts stagedDir). */
-function downloadDir(projectId, fileId) {
-  return "dl-" + projectId + "-" + fileId;
-}
-
-/** RFC 5987 filename*: encodeURIComponent leaves ' ( ) * alone, which the header syntax does not allow. */
-function attachment(name) {
-  return "attachment; filename*=UTF-8''" + encodeURIComponent(name).replace(/['()*]/g, function (c) {
-    return "%" + c.charCodeAt(0).toString(16).toUpperCase();
-  });
-}
-
 function chunkLength(size, i) {
   return Math.min(size, (i + 1) * CHUNK_BYTES) - i * CHUNK_BYTES;
 }
@@ -73,5 +61,5 @@ function rangeAnswered(status, from, to, size) {
 }
 
 if (typeof module !== "undefined") {
-  module.exports = { CHUNK_BYTES: CHUNK_BYTES, chunkName: chunkName, dirName: dirName, downloadDir: downloadDir, attachment: attachment, chunkLength: chunkLength, parseRange: parseRange, planRange: planRange, linkFresh: linkFresh, rangeAnswered: rangeAnswered };
+  module.exports = { CHUNK_BYTES: CHUNK_BYTES, chunkName: chunkName, dirName: dirName, chunkLength: chunkLength, parseRange: parseRange, planRange: planRange, linkFresh: linkFresh, rangeAnswered: rangeAnswered };
 }

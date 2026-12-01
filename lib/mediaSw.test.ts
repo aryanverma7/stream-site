@@ -12,10 +12,9 @@ import { Blob as NodeBlob } from "node:buffer";
 const dir = join(__dirname, "..", "public", "editor");
 const FILE = "0123456789"; // the whole video: 10 bytes, chunks of 4
 
-// staged: the same chunks are a fast download's folder (dl-1-F) instead of the version's
-type Opts = { onDisk?: number[]; fetch?: (url: string, init: RequestInit) => Promise<Response>; linkTimeout?: boolean; staged?: boolean };
+type Opts = { onDisk?: number[]; fetch?: (url: string, init: RequestInit) => Promise<Response>; linkTimeout?: boolean };
 
-function load({ onDisk = [], fetch, linkTimeout = false, staged = false }: Opts = {}) {
+function load({ onDisk = [], fetch, linkTimeout = false }: Opts = {}) {
   const listeners = new Map<string, (e: unknown) => void>();
   const chunks = new Map(onDisk.map((c) => [`c0000${c}`, new NodeBlob([FILE.slice(c * 4, c * 4 + 4)])]));
   const versionDir = {
@@ -26,7 +25,6 @@ function load({ onDisk = [], fetch, linkTimeout = false, staged = false }: Opts 
     },
   };
   const page = { postMessage: vi.fn() };
-  const removeEntry = vi.fn(async () => {});
   const claim = vi.fn(async () => {});
   const ctx: Record<string, unknown> = {
     self: {
@@ -35,7 +33,7 @@ function load({ onDisk = [], fetch, linkTimeout = false, staged = false }: Opts 
       clients: { claim, get: async () => page, matchAll: async () => [page] },
       location: { origin: "https://site" },
     },
-    navigator: { storage: { getDirectory: async () => ({ removeEntry, getDirectoryHandle: async (n: string) => (n === (staged ? "dl-1-F" : "it-1-7-F") ? versionDir : Promise.reject(new Error("no"))) }) } },
+    navigator: { storage: { getDirectory: async () => ({ getDirectoryHandle: async (n: string) => (n === "it-1-7-F" ? versionDir : Promise.reject(new Error("no"))) }) } },
     fetch: fetch ?? (async () => new Response("", { status: 500 })),
     setTimeout: (f: () => void, ms: number) => (linkTimeout ? queueMicrotask(f) : globalThis.setTimeout(f, ms)),
     clearTimeout: (h: ReturnType<typeof setTimeout>) => globalThis.clearTimeout(h),
@@ -46,16 +44,16 @@ function load({ onDisk = [], fetch, linkTimeout = false, staged = false }: Opts 
   vm.runInContext(readFileSync(join(dir, "media-sw.js"), "utf8"), ctx);
   ctx.CHUNK_BYTES = 4;
   const message = (data: unknown, waitUntil?: (p: Promise<unknown>) => void) => listeners.get("message")!({ data, waitUntil });
-  const get = (range: string | null, url = "https://site/editor/media/7", method = "GET") => {
+  const get = (range: string | null) => {
     let answer: Promise<Response> | undefined;
     listeners.get("fetch")!({
-      request: { url, method, headers: { get: () => range } },
+      request: { url: "https://site/editor/media/7", headers: { get: () => range } },
       clientId: "c1",
       respondWith: (p: Promise<Response>) => (answer = p),
     });
     return answer!;
   };
-  return { message, get, page, claim, removeEntry };
+  return { message, get, page, claim };
 }
 
 const info = (link: unknown) => ({ type: "media", iterationId: 7, projectId: 1, fileId: "F", size: FILE.length, mime: "video/mp4", link });
@@ -165,35 +163,5 @@ describe("media-sw.js serve()", () => {
     await reader.cancel();
     await next;
     expect(signal?.aborted).toBe(true);
-  });
-});
-
-describe("media-sw.js fast download route", () => {
-  const name = "Stream (1) 'final'.mkv";
-  const url = `https://site/editor/download/1/F?name=${encodeURIComponent(name)}&size=10`;
-
-  it("streams every staged chunk in order as an attachment, then deletes the folder", async () => {
-    const sw = load({ onDisk: [0, 1, 2], staged: true });
-    const res = await sw.get(null, url);
-    expect(res.status).toBe(200);
-    expect(res.headers.get("Content-Length")).toBe("10");
-    expect(res.headers.get("Content-Disposition")).toBe("attachment; filename*=UTF-8''Stream%20%281%29%20%27final%27.mkv");
-    expect(sw.removeEntry).not.toHaveBeenCalled();
-    expect(await res.text()).toBe(FILE);
-    expect(sw.removeEntry).toHaveBeenCalledWith("dl-1-F", { recursive: true });
-  });
-
-  it("answers HEAD with the headers only and keeps the folder", async () => {
-    const sw = load({ onDisk: [0, 1, 2], staged: true });
-    const res = await sw.get(null, url, "HEAD");
-    expect([res.status, res.headers.get("Content-Length"), await res.text()]).toEqual([200, "10", ""]);
-    expect(sw.removeEntry).not.toHaveBeenCalled();
-    expect((await load({ onDisk: [0, 2], staged: true }).get(null, url, "HEAD")).status).toBe(409);
-  });
-
-  it("refuses an unfinished download, a missing one and a bad link", async () => {
-    expect((await load({ onDisk: [0, 2], staged: true }).get(null, url)).status).toBe(409);
-    expect((await load({ onDisk: [0, 1, 2] }).get(null, url)).status).toBe(404);
-    expect((await load({ onDisk: [0, 1, 2], staged: true }).get(null, "https://site/editor/download/1/F?name=x")).status).toBe(400);
   });
 });

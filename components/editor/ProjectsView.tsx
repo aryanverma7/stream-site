@@ -32,7 +32,7 @@ function FileActions({ p, pending, role, onDownload, onDelete }: {
   const tape = p.kind === "tape";
   return (
     <>
-      {p.vod_size === null ? (
+      {p.vod_size == null ? (
         <DownloadLink fileId={p.vod_file_id} disabled={!!pending} onClick={onDownload} className={btn}>
           {tape ? "Download tape" : "Download VOD"}
         </DownloadLink>
