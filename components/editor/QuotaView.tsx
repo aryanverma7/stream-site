@@ -3,7 +3,21 @@
 import { useState } from "react";
 import { routeHash } from "@/lib/useHashRoute";
 import { KIND_LABEL } from "@/lib/useProject";
-import { daysLeft, useQuota, weekLabel, type QuotaCounts, type QuotaWeek } from "@/lib/useQuota";
+import {
+  addDays,
+  dayLabel,
+  daysLeft,
+  itemLabel,
+  today,
+  useGames,
+  useQuota,
+  weekLabel,
+  type NewFormat,
+  type Quota,
+  type QuotaFormat,
+  type QuotaItem,
+  type QuotaWeek,
+} from "@/lib/useQuota";
 import { useAsk } from "./AskDialog";
 
 const btn = "menu-pop label border-2 border-phosphor bg-ink px-3 py-1.5 text-xs text-phosphor hover:bg-phosphor hover:text-ink disabled:opacity-40";
@@ -52,8 +66,18 @@ function Meter({ label, done, target }: { label: string; done: number; target: n
   );
 }
 
-/** This week at a glance: both meters, days left, and the status. */
+/** "6 GTA clips & reels, 4 Deadlock clips & reels to go" for the format applying now (the week's last segment). */
+export function itemsLeft(w: QuotaWeek): string {
+  const seg = w.segments?.at(-1);
+  if (!seg) return "";
+  const left = seg.items.filter((i) => i.done < i.target).map((i) => itemLabel(i, i.target - i.done));
+  return left.length ? `${left.join(", ")} to go` : "";
+}
+
+/** This week at a glance: meters per item of the applying format (or the old two), days left, and the status. */
 export function QuotaWeekCard({ week, endsAt, link = false }: { week: QuotaWeek; endsAt: number; link?: boolean }) {
+  const seg = week.segments?.at(-1);
+  const left = itemsLeft(week);
   return (
     <div className="slab relative space-y-3 p-4">
       <div className="flex flex-wrap items-center gap-3">
@@ -67,10 +91,269 @@ export function QuotaWeekCard({ week, endsAt, link = false }: { week: QuotaWeek;
         )}
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Meter label="Videos" done={week.done.videos} target={week.target.videos} />
-        <Meter label="Reels & clips" done={week.done.reels} target={week.target.reels} />
+        {seg ? (
+          seg.items.map((i, n) => <Meter key={n} label={itemLabel(i, i.count).replace(/^\d+ /, "")} done={i.done} target={i.target} />)
+        ) : (
+          <>
+            <Meter label="Videos" done={week.done.videos} target={week.target.videos} />
+            <Meter label="Reels & clips" done={week.done.reels} target={week.target.reels} />
+          </>
+        )}
+      </div>
+      {week.status === "in_progress" && left && <p className="text-sm text-dim">{left}</p>}
+    </div>
+  );
+}
+
+const DEFAULT_MINUTES = { short: 1, video: 10 } as const;
+const newItem = (kind: QuotaItem["kind"] = "short"): QuotaItem => ({ kind, game: null, count: kind === "short" ? 14 : 2, minutes: DEFAULT_MINUTES[kind] });
+const minutesOf = (items: QuotaItem[]) => Math.round(items.reduce((s, i) => s + i.count * i.minutes, 0) * 10) / 10;
+
+/** Item rows shared by the new-format and default forms; games come from the page's one datalist. */
+function ItemRows({ items, onChange }: { items: QuotaItem[]; onChange: (items: QuotaItem[]) => void }) {
+  const set = (n: number, patch: Partial<QuotaItem>) => onChange(items.map((it, i) => (i === n ? { ...it, ...patch } : it)));
+  return (
+    <div className="space-y-2">
+      {items.map((it, n) => (
+        <div key={n} className="flex flex-wrap items-end gap-2">
+          <label className="space-y-1 text-xs text-dim">
+            <span className="label block">Kind</span>
+            <select
+              value={it.kind}
+              onChange={(e) => {
+                const kind = e.target.value as QuotaItem["kind"];
+                set(n, { kind, minutes: DEFAULT_MINUTES[kind] });
+              }}
+              className={field}
+            >
+              <option value="short">Clips & reels</option>
+              <option value="video">Videos</option>
+            </select>
+          </label>
+          <label className="space-y-1 text-xs text-dim">
+            <span className="label block">Game</span>
+            <input list="quota-games" maxLength={40} placeholder="any game" value={it.game ?? ""} onChange={(e) => set(n, { game: e.target.value.trim() ? e.target.value : null })} className={`${field} w-36`} />
+          </label>
+          <label className="space-y-1 text-xs text-dim">
+            <span className="label block">Count</span>
+            <input type="number" min={0} max={100} value={it.count} onChange={(e) => set(n, { count: Number(e.target.value) })} className={`${field} w-20`} />
+          </label>
+          <label className="space-y-1 text-xs text-dim">
+            <span className="label block">Minutes each</span>
+            <input type="number" min={0.1} max={120} step={0.1} value={it.minutes} onChange={(e) => set(n, { minutes: Number(e.target.value) })} className={`${field} w-20`} />
+          </label>
+          {items.length > 1 && (
+            <button type="button" className={btn} onClick={() => onChange(items.filter((_, i) => i !== n))}>
+              Remove
+            </button>
+          )}
+        </div>
+      ))}
+      <div className="flex flex-wrap items-center gap-3">
+        {items.length < 8 && (
+          <button type="button" className={btn} onClick={() => onChange([...items, newItem()])}>
+            Add item
+          </button>
+        )}
+        <span className="text-sm text-dim">about {minutesOf(items)} minutes a week</span>
       </div>
     </div>
+  );
+}
+
+type Period = "1w" | "2w" | "date" | "open";
+const PERIODS: [Period, string][] = [
+  ["1w", "1 week"],
+  ["2w", "2 weeks"],
+  ["date", "Until a date"],
+  ["open", "Until I stop it"],
+];
+
+/** The end_date a period choice means (inclusive; null = until stopped). */
+export function endDate(period: Period, start: string, until: string): string | null {
+  return period === "1w" ? addDays(start, 6) : period === "2w" ? addDays(start, 13) : period === "date" ? until : null;
+}
+
+type Run = (f: () => Promise<void>, ok: string) => Promise<boolean>;
+
+function NewFormatForm({ run, onCreate }: { run: Run; onCreate: (f: NewFormat) => Promise<void> }) {
+  const now = today();
+  const [name, setName] = useState("");
+  const [items, setItems] = useState<QuotaItem[]>([newItem()]);
+  const [period, setPeriod] = useState<Period>("1w");
+  const [start, setStart] = useState(now);
+  const [until, setUntil] = useState(addDays(now, 6));
+  return (
+    <form
+      className="space-y-3"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        const ok = await run(() => onCreate({ name: name.trim(), items, start_date: start, end_date: endDate(period, start, until) }), "Format saved.");
+        if (ok) {
+          setName("");
+          setItems([newItem()]);
+        }
+      }}
+    >
+      <h4 className="label text-sm">New format</h4>
+      <label className="block space-y-1 text-xs text-dim">
+        <span className="label block">Name</span>
+        <input required maxLength={60} value={name} onChange={(e) => setName(e.target.value)} className={`${field} w-64`} />
+      </label>
+      <ItemRows items={items} onChange={setItems} />
+      <div className="flex flex-wrap items-end gap-2">
+        {PERIODS.map(([p, label]) => (
+          <button key={p} type="button" aria-pressed={period === p} className={`${btn} ${period === p ? "bg-phosphor! text-ink!" : ""}`} onClick={() => setPeriod(p)}>
+            {label}
+          </button>
+        ))}
+        {period === "date" && (
+          <label className="space-y-1 text-xs text-dim">
+            <span className="label block">Last day</span>
+            <input type="date" required min={start} value={until} onChange={(e) => setUntil(e.target.value)} className={field} />
+          </label>
+        )}
+        <label className="space-y-1 text-xs text-dim">
+          <span className="label block">Starts</span>
+          <input type="date" required min={now} value={start} onChange={(e) => setStart(e.target.value)} className={field} />
+        </label>
+      </div>
+      <button type="submit" className={btn}>
+        Save format
+      </button>
+    </form>
+  );
+}
+
+function DefaultForm({ initial, run, onSave }: { initial: { name: string; items: QuotaItem[] }; run: Run; onSave: (d: { name: string; items: QuotaItem[] }) => Promise<void> }) {
+  const [name, setName] = useState(initial.name);
+  const [items, setItems] = useState(initial.items);
+  return (
+    <details>
+      <summary className="label cursor-pointer text-sm">Default format</summary>
+      <div className="mt-3 space-y-3">
+        <p className="text-sm text-dim">Applies whenever no other format does.</p>
+        <label className="block space-y-1 text-xs text-dim">
+          <span className="label block">Name</span>
+          <input maxLength={60} value={name} onChange={(e) => setName(e.target.value)} className={`${field} w-64`} />
+        </label>
+        <ItemRows items={items} onChange={setItems} />
+        <button type="button" className={btn} onClick={() => run(() => onSave({ name: name.trim(), items }), "Default saved.")}>
+          Save default
+        </button>
+      </div>
+    </details>
+  );
+}
+
+const itemsText = (items: QuotaItem[]) => items.map((i) => itemLabel(i, i.count)).join(", ");
+const periodText = (f: QuotaFormat) => `${dayLabel(f.start_date)} ${f.end_date ? `until ${dayLabel(f.end_date)}` : "until you stop it"}`;
+
+/** The streamer's formats: what applies now (with Stop), upcoming, past, a new one, and the default. */
+function Formats({ quota, games, start, onStart, createFormat, stopFormat, deleteFormat, setDefault }: {
+  quota: Quota & { formats: QuotaFormat[] };
+  games: string[];
+  start: string;
+  onStart: (w: string) => Promise<void>;
+  createFormat: (f: NewFormat) => Promise<void>;
+  stopFormat: (id: number, date: string) => Promise<void>;
+  deleteFormat: (id: number) => Promise<void>;
+  setDefault: (d: { name: string; items: QuotaItem[] }) => Promise<void>;
+}) {
+  const now = today();
+  const [stopOn, setStopOn] = useState(now);
+  const [week, setWeek] = useState(start);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const run: Run = async (f, ok) => {
+    setMsg(null);
+    try {
+      await f();
+      setMsg({ ok: true, text: ok });
+      return true;
+    } catch (e) {
+      setMsg({ ok: false, text: (e as Error).message });
+      return false;
+    }
+  };
+  const active = quota.formats.find((f) => f.active);
+  const upcoming = quota.formats.filter((f) => f.start_date > now);
+  const past = quota.formats.filter((f) => !f.active && f.start_date <= now);
+  const def = quota.default ?? { name: "Default", items: [] };
+
+  return (
+    <section className="slab relative space-y-4 p-4" aria-label="Formats">
+      <h3 className="label text-sm">Formats</h3>
+      <datalist id="quota-games">
+        {games.map((g) => (
+          <option key={g} value={g} />
+        ))}
+      </datalist>
+      <div className="space-y-2">
+        <p>
+          <span className="label text-xs text-dim">Current: </span>
+          <span className="font-bold">{active?.name ?? def.name}</span> · {itemsText(active?.items ?? def.items)} ·{" "}
+          {active ? (active.end_date ? `until ${dayLabel(active.end_date)}` : "until you stop it") : "the default"}
+        </p>
+        {active && (
+          <div className="flex flex-wrap items-end gap-2">
+            <button type="button" className={btn} onClick={() => run(() => stopFormat(active.id, now), "Stopped. Today is back on the default.")}>
+              Stop today
+            </button>
+            <label className="space-y-1 text-xs text-dim">
+              <span className="label block">Stop on</span>
+              <input type="date" min={now} value={stopOn} onChange={(e) => setStopOn(e.target.value)} className={field} />
+            </label>
+            <button type="button" className={btn} onClick={() => run(() => stopFormat(active.id, stopOn), `Stops on ${dayLabel(stopOn)}.`)}>
+              Stop
+            </button>
+          </div>
+        )}
+      </div>
+      {upcoming.length > 0 && (
+        <ul className="space-y-1">
+          {upcoming.map((f) => (
+            <li key={f.id} className="flex flex-wrap items-center gap-2 text-sm">
+              <span className="label text-xs text-dim">Upcoming</span>
+              <span className="font-bold">{f.name}</span>
+              <span className="text-dim">
+                {itemsText(f.items)} · {periodText(f)}
+              </span>
+              <button type="button" className={btn} onClick={() => run(() => deleteFormat(f.id), "Deleted.")}>
+                Delete
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {past.length > 0 && (
+        <details>
+          <summary className="cursor-pointer text-xs text-dim">{past.length} past</summary>
+          <ul className="mt-2 space-y-1 text-sm">
+            {past.map((f) => (
+              <li key={f.id}>
+                <span className="font-bold">{f.name}</span> <span className="text-dim">{itemsText(f.items)} · {periodText(f)}</span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+      {msg && (
+        <p role={msg.ok ? "status" : "alert"} className={`text-sm ${msg.ok ? "text-signal" : "text-rec"}`}>
+          {msg.text}
+        </p>
+      )}
+      <NewFormatForm run={run} onCreate={createFormat} />
+      <DefaultForm key={JSON.stringify(def)} initial={def} run={run} onSave={setDefault} />
+      <div className="flex flex-wrap items-end gap-2">
+        <label className="space-y-1 text-xs text-dim">
+          <span className="label block">Tracking starts (a Monday)</span>
+          <input type="date" value={week} onChange={(e) => setWeek(e.target.value)} className={field} />
+        </label>
+        <button type="button" className={btn} onClick={() => run(() => onStart(week), "Start week saved.")}>
+          Save start
+        </button>
+      </div>
+    </section>
   );
 }
 
@@ -81,64 +364,10 @@ export function QuotaCard() {
   return <QuotaWeekCard week={quota.weeks[0]} endsAt={quota.week_ends_at} link />;
 }
 
-function Settings({ targets, start, onTargets, onStart }: {
-  targets: QuotaCounts;
-  start: string;
-  onTargets: (t: QuotaCounts) => Promise<void>;
-  onStart: (w: string) => Promise<void>;
-}) {
-  const [videos, setVideos] = useState(String(targets.videos));
-  const [reels, setReels] = useState(String(targets.reels));
-  const [week, setWeek] = useState(start);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const run = async (f: () => Promise<void>, ok: string) => {
-    setMsg(null);
-    try {
-      await f();
-      setMsg({ ok: true, text: ok });
-    } catch (e) {
-      setMsg({ ok: false, text: (e as Error).message });
-    }
-  };
-  return (
-    <details className="slab relative p-4">
-      <summary className="label cursor-pointer text-sm">Quota settings</summary>
-      <div className="mt-3 flex flex-wrap items-end gap-4">
-        <label className="space-y-1 text-xs text-dim">
-          <span className="label block">Videos a week</span>
-          <input type="number" min={0} max={100} value={videos} onChange={(e) => setVideos(e.target.value)} className={`${field} w-24`} />
-        </label>
-        <label className="space-y-1 text-xs text-dim">
-          <span className="label block">Reels & clips a week</span>
-          <input type="number" min={0} max={100} value={reels} onChange={(e) => setReels(e.target.value)} className={`${field} w-24`} />
-        </label>
-        <button
-          type="button"
-          className={btn}
-          onClick={() => run(() => onTargets({ videos: Number(videos), reels: Number(reels) }), "Saved. Applies from this week; past weeks keep their targets.")}
-        >
-          Save targets
-        </button>
-        <label className="space-y-1 text-xs text-dim">
-          <span className="label block">Tracking starts (a Monday)</span>
-          <input type="date" value={week} onChange={(e) => setWeek(e.target.value)} className={field} />
-        </label>
-        <button type="button" className={btn} onClick={() => run(() => onStart(week), "Start week saved.")}>
-          Save start
-        </button>
-      </div>
-      {msg && (
-        <p role={msg.ok ? "status" : "alert"} className={`mt-2 text-sm ${msg.ok ? "text-signal" : "text-rec"}`}>
-          {msg.text}
-        </p>
-      )}
-    </details>
-  );
-}
-
 /** Every week from the start: target vs delivered, Met / Missed / Excused, and what counted. */
 export function QuotaView({ role }: { role: "admin" | "editor" }) {
-  const { quota, error, setTargets, setStart, setExcused } = useQuota();
+  const { quota, error, setStart, setExcused, createFormat, stopFormat, deleteFormat, setDefault } = useQuota();
+  const games = useGames();
   const ask = useAsk();
   const [actionError, setActionError] = useState<string | null>(null);
   const isAdmin = role === "admin";
@@ -173,11 +402,23 @@ export function QuotaView({ role }: { role: "admin" | "editor" }) {
         <>
           {quota.weeks[0] && <QuotaWeekCard week={quota.weeks[0]} endsAt={quota.week_ends_at} />}
           <p className="text-sm text-dim">
-            {quota.targets.videos} videos and {quota.targets.reels} reels & clips a week. A video, clip or reel counts in the week its Final version was
-            uploaded.
+            {!quota.formats && `${quota.targets.videos} videos and ${quota.targets.reels} reels & clips a week. `}A video, clip or reel counts in the week its
+            Final version was uploaded.
             {past.length > 0 && ` ${missed} of ${past.length} past week${past.length === 1 ? "" : "s"} missed.`}
           </p>
-          {isAdmin && <Settings key={`${quota.start_week}-${quota.targets.videos}-${quota.targets.reels}`} targets={quota.targets} start={quota.start_week} onTargets={setTargets} onStart={setStart} />}
+          {isAdmin && quota.formats && (
+            <Formats
+              key={quota.start_week}
+              quota={quota as Quota & { formats: QuotaFormat[] }}
+              games={games}
+              start={quota.start_week}
+              onStart={setStart}
+              createFormat={createFormat}
+              stopFormat={stopFormat}
+              deleteFormat={deleteFormat}
+              setDefault={setDefault}
+            />
+          )}
 
           <div className="overflow-x-auto">
             <table className="w-full min-w-[34rem] text-left text-sm">
@@ -209,6 +450,17 @@ export function QuotaView({ role }: { role: "admin" | "editor" }) {
                   </tr>
                   <tr>
                     <td colSpan={5} className="px-2 pb-3">
+                      {w.segments?.map((s, n) => (
+                        <p key={n} className="text-xs">
+                          {w.segments!.length > 1 && <span className="text-dim">{s.name} ({s.days} days): </span>}
+                          {s.items.map((i) => `${i.done} / ${itemLabel(i, i.target)}`).join(", ")}
+                        </p>
+                      ))}
+                      {(w.segments?.length ?? 0) > 1 && (
+                        <p className="text-xs text-dim">
+                          Mixed week: {w.done_minutes} of about {w.target_minutes} minutes
+                        </p>
+                      )}
                       <details>
                         <summary className="cursor-pointer text-xs text-dim">
                           {w.edits.length} delivered

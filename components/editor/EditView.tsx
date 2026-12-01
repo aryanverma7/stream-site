@@ -4,6 +4,7 @@ import { Loading } from "@/components/Loading";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { editorApi } from "@/lib/editorApi";
 import { useEdit } from "@/lib/useEdit";
+import { useGames } from "@/lib/useQuota";
 import { useDeletions } from "@/lib/useDeletions";
 import { KIND_LABEL, type EditStatus } from "@/lib/useProject";
 import { StatusSelect } from "./StatusLabel";
@@ -71,6 +72,8 @@ export function EditView({
   // null = not being edited, so the field shows the server's value.
   const [name, setName] = useState<string | null>(null);
   const [notes, setNotes] = useState<string | null>(null);
+  const [game, setGame] = useState<string | null>(null);
+  const games = useGames();
   const [deleting, setDeleting] = useState(false);
 
   const isAdmin = role === "admin";
@@ -90,6 +93,12 @@ export function EditView({
     }
   }
   const setStatus = (status: EditStatus) => run(() => update({ status }));
+  function saveGame() {
+    if (game === null || !edit) return;
+    const next = game.trim() || null;
+    setGame(null);
+    if (next !== (edit.game ?? null)) void run(() => update({ game: next }));
+  }
   const saveName = useAutosave(
     name,
     (v) => {
@@ -152,6 +161,24 @@ export function EditView({
           <span className="label block">Status</span>
           <StatusSelect name={edit.name} status={edit.status} role={role} onChange={setStatus} />
         </div>
+        <label className="space-y-1 text-xs text-dim sm:col-span-2">
+          <span className="label">Game</span>
+          <input
+            list="edit-games"
+            maxLength={40}
+            placeholder="No game"
+            value={game ?? edit.game ?? ""}
+            onChange={(e) => setGame(e.target.value)}
+            onBlur={saveGame}
+            onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+            className={field}
+          />
+          <datalist id="edit-games">
+            {games.map((g) => (
+              <option key={g} value={g} />
+            ))}
+          </datalist>
+        </label>
         {isAdmin && (
           <label className="flex items-center gap-2 text-sm sm:col-span-2">
             <input

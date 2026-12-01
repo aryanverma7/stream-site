@@ -120,6 +120,20 @@ describe("EditView", () => {
     );
   });
 
+  it("saves the game on Enter (either role) and clears it to null", async () => {
+    const fetchMock = base("cutting", { "PATCH /edits/5": (b: unknown) => edit("cutting", b as object), "/games": ["GTA"] });
+    const { findByLabelText } = render(<EditView projectId={12} editId={5} role="editor" username="cutter" />);
+    const game = (await findByLabelText("Game")) as HTMLInputElement;
+    fireEvent.change(game, { target: { value: " GTA " } });
+    fireEvent.blur(game);
+    await waitFor(() => expect(game.value).toBe("GTA"));
+    fireEvent.change(game, { target: { value: "" } });
+    fireEvent.blur(game);
+    await waitFor(() => expect(fetchMock.mock.calls.filter(([, i]) => i?.method === "PATCH")).toHaveLength(2));
+    const bodies = fetchMock.mock.calls.filter(([, i]) => i?.method === "PATCH").map(([, i]) => JSON.parse(String(i!.body)));
+    expect(bodies).toEqual([{ game: "GTA" }, { game: null }]);
+  });
+
   it("saves notes on blur", async () => {
     const fetchMock = base("cutting", { "PATCH /edits/5": (b: unknown) => edit("cutting", b as object) });
     const { findByLabelText } = render(<EditView projectId={12} editId={5} role="editor" username="cutter" />);

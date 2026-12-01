@@ -21,6 +21,8 @@ export interface Edit {
   files_deleted_at: number | null;
   /** 1 when the streamer switched it out of the weekly quota (older backends leave it out). */
   quota_exempt?: number;
+  /** Free-text game, matched to quota items; null/absent = none. */
+  game?: string | null;
   /** The clips a reel is made of, oldest first; two or more is a combined reel. */
   source_project_ids: number[];
   created_at: number;
