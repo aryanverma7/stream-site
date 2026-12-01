@@ -1,7 +1,7 @@
 import { describe, expect, it, vi, afterEach } from "vitest";
 import { fireEvent, render, waitFor } from "@testing-library/react";
 import { QuotaCard, QuotaView, gap } from "./QuotaView";
-import { daysLeft, weekLabel, type QuotaWeek } from "@/lib/useQuota";
+import { addDays, daysLeft, today, weekLabel, type QuotaWeek } from "@/lib/useQuota";
 import { editorBackend } from "@/lib/testUtils";
 
 const week = (w: string, done: [number, number], status: QuotaWeek["status"], extra: Partial<QuotaWeek> = {}): QuotaWeek => {
@@ -70,6 +70,103 @@ describe("quota", () => {
     expect(await findByText("holiday")).toBeTruthy();
     const put = mock.mock.calls.find(([, init]) => init?.method === "PUT")!;
     expect(JSON.parse(String(put[1]!.body))).toEqual({ week: "2026-11-23", excused: true, note: "holiday" });
+  });
+
+  it("an older backend without formats still shows the old targets line and no Formats", async () => {
+    editorBackend({ "/quota": quota });
+    const { findByText, queryByRole } = render(<QuotaView role="admin" />);
+    expect(await findByText(/2 videos and 10 reels & clips a week/)).toBeTruthy();
+    expect(queryByRole("region", { name: "Formats" })).toBeNull();
+  });
+
+  it("an older backend without formats still lets the streamer set the start week", async () => {
+    const mock = editorBackend({ "/quota": quota, "PUT /quota/start": quota });
+    const { findByLabelText, getByText, findByText } = render(<QuotaView role="admin" />);
+    fireEvent.change(await findByLabelText("Tracking starts (a Monday)"), { target: { value: "2026-11-16" } });
+    fireEvent.click(getByText("Save start"));
+    expect(await findByText("Start week saved.")).toBeTruthy();
+    const put = mock.mock.calls.find(([u]) => u === "/api/editor/quota/start")!;
+    expect(JSON.parse(String(put[1]!.body))).toEqual({ week: "2026-11-16" });
+  });
+
+  const gta = { kind: "short" as const, game: "GTA", count: 21, minutes: 1 };
+  const formatsQuota = {
+    ...quota,
+    default: { name: "Normal", items: [{ kind: "short", game: null, count: 14, minutes: 1 }, { kind: "video", game: null, count: 2, minutes: 10 }] },
+    formats: [{ id: 7, name: "GTA launch", items: [gta], start_date: "2026-11-25", end_date: null, created_at: 1, active: true }],
+  };
+
+  it.each([
+    ["1 week", 6],
+    ["2 weeks", 13],
+    ["Until a date", 20],
+    ["Until I stop it", null],
+  ] as const)("the new-format form posts the right end_date for %s", async (chip, days) => {
+    const mock = editorBackend({ "/quota": formatsQuota, "POST /quota/formats": { id: 8 }, "/games": ["GTA", "Deadlock"] });
+    const { findAllByLabelText, getByText, getAllByLabelText, getByLabelText } = render(<QuotaView role="admin" />);
+    fireEvent.change((await findAllByLabelText("Name"))[0], { target: { value: "Deadlock week" } });
+    fireEvent.change(getAllByLabelText("Game")[0], { target: { value: "Deadlock" } });
+    fireEvent.click(getByText(chip));
+    const start = today();
+    if (chip === "Until a date") fireEvent.change(getByLabelText("Last day"), { target: { value: addDays(start, 20) } });
+    fireEvent.click(getByText("Save format"));
+    await waitFor(() => expect(mock.mock.calls.some(([, i]) => i?.method === "POST")).toBe(true));
+    const post = mock.mock.calls.find(([, i]) => i?.method === "POST")!;
+    expect(JSON.parse(String(post[1]!.body))).toEqual({
+      name: "Deadlock week",
+      items: [{ kind: "short", game: "Deadlock", count: 14, minutes: 1 }],
+      start_date: start,
+      end_date: days === null ? null : addDays(start, days),
+    });
+  });
+
+  it("Save default is a checked form and sends trimmed games", async () => {
+    const mock = editorBackend({ "/quota": formatsQuota, "PUT /quota/default": {} });
+    const { findByText, getByText } = render(<QuotaView role="admin" />);
+    const form = (await findByText("Save default")).closest("form")!;
+    const inputs = form.querySelectorAll("input");
+    const [name, game, count] = [inputs[0], inputs[1], inputs[2]];
+    const saves = () => mock.mock.calls.filter(([u]) => u === "/api/editor/quota/default");
+
+    fireEvent.change(name, { target: { value: "" } });
+    fireEvent.click(getByText("Save default"));
+    fireEvent.change(name, { target: { value: "Normal" } });
+    fireEvent.change(count, { target: { value: "1.5" } });
+    fireEvent.click(getByText("Save default"));
+    expect(saves()).toHaveLength(0); // the browser refuses both
+
+    fireEvent.change(count, { target: { value: "14" } });
+    fireEvent.change(game, { target: { value: " GTA " } });
+    fireEvent.click(getByText("Save default"));
+    await waitFor(() => expect(saves()).toHaveLength(1));
+    expect(JSON.parse(String(saves()[0][1]!.body)).items[0]).toEqual({ kind: "short", game: "GTA", count: 14, minutes: 1 });
+  });
+
+  it("shows the current format and Stop today posts today", async () => {
+    const mock = editorBackend({ "/quota": formatsQuota, "POST /quota/formats/7/stop": {} });
+    const { findByText, getByText } = render(<QuotaView role="admin" />);
+    expect(await findByText("GTA launch")).toBeTruthy();
+    expect(getByText(/21 GTA clips & reels · until you stop it/)).toBeTruthy();
+    fireEvent.click(getByText("Stop today"));
+    await waitFor(() => expect(mock.mock.calls.some(([u]) => u === "/api/editor/quota/formats/7/stop")).toBe(true));
+    const post = mock.mock.calls.find(([u]) => u === "/api/editor/quota/formats/7/stop")!;
+    expect(JSON.parse(String(post[1]!.body))).toEqual({ date: today() });
+  });
+
+  it("a mixed week shows each segment's items and the minutes", async () => {
+    const mixed = week("2026-11-23", [0, 31], "in_progress", {
+      segments: [
+        { format_id: null, name: "Normal", days: 2, items: [{ kind: "short", game: null, count: 14, minutes: 1, target: 4, done: 4 }] },
+        { format_id: 7, name: "GTA launch", days: 5, items: [{ ...gta, target: 15, done: 9 }] },
+      ],
+      target_minutes: 34.7,
+      done_minutes: 31,
+    });
+    editorBackend({ "/quota": { ...quota, weeks: [mixed] } });
+    const { findByText, getByText } = render(<QuotaView role="editor" />);
+    expect(await findByText("Mixed week: 31 of about 34.7 minutes")).toBeTruthy();
+    expect(getByText(/9 \/ 15 GTA clips & reels/)).toBeTruthy();
+    expect(getByText("6 GTA clips & reels to go")).toBeTruthy();
   });
 
   it("the Home card shows this week and nothing at all when the quota can't be read", async () => {

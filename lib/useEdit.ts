@@ -36,7 +36,7 @@ export interface Iteration {
  * so the caller can show the refusal.
  */
 /** quota_exempt is the streamer's "doesn't count toward the quota" switch. */
-export type EditPatch = Partial<Pick<Edit, "name" | "notes" | "status">> & { quota_exempt?: boolean };
+export type EditPatch = Partial<Pick<Edit, "name" | "notes" | "status">> & { quota_exempt?: boolean; game?: string | null };
 
 export function useEdit(id: number): {
   edit: Edit | null;
