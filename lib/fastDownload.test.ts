@@ -5,8 +5,13 @@ import { FastDownload, PARALLEL, PROGRESS_EVERY_MS, REFRESH_LEFT_MS, choosePath,
 import { asFetchMock, fakeDir } from "./testUtils";
 
 const link = (token: string, expires_in = 3600): MediaLink => ({ url: "https://www.googleapis.com/drive/v3/files/F?alt=media", access_token: token, expires_in });
-type Res = { status: number; size?: number; json?: unknown };
-const res = (r: Res) => ({ status: r.status, blob: async () => ({ size: r.size ?? 0 }), json: async () => r.json ?? {} });
+type Res = { status: number; size?: number; json?: unknown; total?: number };
+const res = (r: Res) => ({
+  status: r.status,
+  headers: new Headers(r.total == null ? {} : r.status === 206 ? { "Content-Range": `bytes 0-0/${r.total}` } : { "Content-Length": String(r.total) }),
+  blob: async () => ({ size: r.size ?? 0 }),
+  json: async () => r.json ?? {},
+});
 
 /** Drive answering each Range with that many bytes unless `script` says otherwise; tracks requests in flight. */
 function fakeDrive(script: Res[] = [], hold?: Promise<void>) {
@@ -122,6 +127,14 @@ describe("fetchRange", () => {
     await expect(fetchRange(r, opts())).rejects.toBeInstanceOf(MediaGone);
     fakeDrive([{ status: 403, json: { error: { errors: [{ reason: "rateLimitExceeded" }] } } }]);
     expect((await fetchRange(r, opts())).size).toBe(CHUNK_BYTES);
+  });
+  it("a file on Drive of another size than planned is fatal (never a cut-short save)", async () => {
+    fakeDrive([{ status: 206, size: CHUNK_BYTES, total: 2 * CHUNK_BYTES }]);
+    await expect(fetchRange(r, opts())).rejects.toThrow("not the size");
+    fakeDrive([{ status: 206, size: CHUNK_BYTES, total: 3 * CHUNK_BYTES }]);
+    expect((await fetchRange(r, opts())).size).toBe(CHUNK_BYTES);
+    fakeDrive([{ status: 200, size: 10, total: 11 }]);
+    await expect(fetchRange({ index: 0, start: 0, end: 9 }, opts({ size: 10 }))).rejects.toBeInstanceOf(FatalMediaError);
   });
   it("takes back the bytes of a short chunk", async () => {
     fakeDrive([{ status: 206, size: 5 }]);

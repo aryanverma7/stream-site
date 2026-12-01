@@ -135,6 +135,13 @@ export async function fetchRange(r: Range, o: FetchOpts): Promise<Blob> {
         if (res.status >= 500 || res.status === 429) throw new Error(`Drive error ${res.status}`);
         throw new FatalMediaError(`Unexpected response ${res.status}`);
       }
+      // The file on Drive must be the size we planned for, or the saved file would be cut short (or
+      // padded) and still count as downloaded: Content-Range ".../TOTAL" on a 206, Content-Length on a 200.
+      const total = res.status === 206 ? res.headers.get("Content-Range")?.split("/")[1] : res.headers.get("Content-Length");
+      if (total != null && total !== "*" && Number(total) !== o.size) {
+        await res.body?.cancel().catch(() => {});
+        throw new FatalMediaError("The file on Drive is not the size this project expects; use Download from Drive");
+      }
       const blob = await readBody(res, (b) => {
         got += b;
         o.onBytes(b);
