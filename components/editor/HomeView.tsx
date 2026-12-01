@@ -9,7 +9,8 @@ import { StatusLabel } from "./StatusLabel";
 import { DeleteDialog } from "./DeleteDialog";
 import { PendingDelete } from "./PendingDelete";
 import { DownloadLink, OpenInDrive } from "./DriveLinks";
-import { FastDownloadButton, FastDownloadProgress } from "./FastDownload";
+import { FastDownloadButton, FastDownloadProgress, StagedCopy } from "./FastDownload";
+import { clearStaged } from "@/lib/fastDownload";
 import { QuotaCard } from "./QuotaView";
 import { NoticeBoard } from "./NoticeBoard";
 
@@ -102,8 +103,11 @@ export function HomeView({ role, username }: { role: "admin" | "editor"; usernam
                   <button type="button" onClick={() => setDeleting(p)} className={`${btn} ml-auto border-rec! text-rec! hover:bg-rec! hover:text-ink!`}>
                     Confirm delete
                   </button>
-                  {/* a fast download that just finished moved it here: keep its row (Close clears Firefox's copy) */}
+                  {/* a fast download that just finished moved it here: keep its row; Firefox's copy can be cleared */}
                   {p.vod_file_id && <FastDownloadProgress projectId={p.id} fileId={p.vod_file_id} />}
+                  {p.vod_file_id && p.vod_size != null && (
+                    <StagedCopy target={{ projectId: p.id, fileId: p.vod_file_id, name: p.vod_filename, size: p.vod_size }} />
+                  )}
                 </li>
               ))}
             </ul>
@@ -138,6 +142,8 @@ export function HomeView({ role, username }: { role: "admin" | "editor"; usernam
           title={`Delete ${deleting.name}'s VOD`}
           onClose={() => setDeleting(null)}
           onDone={() => {
+            // the browser's own copy of a fast download goes with the Drive file
+            if (deleting.vod_file_id) void clearStaged({ projectId: deleting.id, fileId: deleting.vod_file_id, name: "", size: 0 });
             setDeleting(null);
             deletions.refresh();
             refresh();

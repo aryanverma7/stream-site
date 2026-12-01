@@ -64,6 +64,28 @@ export function FastDownloadButton({ target, disabled, onClick, className, label
 }
 
 /** The running download's progress, on its own line under the project. */
+/**
+ * The browser's own copy of a finished staged (Firefox/Safari) download, once its row is gone: a
+ * Clear button, so a whole VOD does not sit in the browser's storage after it was saved.
+ */
+export function StagedCopy({ target }: { target: Target }) {
+  const { projectId, fileId, name, size } = target;
+  const d = useFastDownload(projectId, fileId);
+  const [left, setLeft] = useState(0);
+  useEffect(() => {
+    if (d || choosePath(window) !== "staged") return;
+    let live = true;
+    stagedLeftover({ projectId, fileId, name, size }).then((n) => live && setLeft(n));
+    return () => void (live = false);
+  }, [d, projectId, fileId, name, size]);
+  if (d || !left) return null;
+  return (
+    <button type="button" onClick={() => void clearStaged(target).then(() => setLeft(0))} className={small}>
+      Clear browser copy ({gbOrMb(left)})
+    </button>
+  );
+}
+
 export function FastDownloadProgress({ projectId, fileId }: { projectId: number; fileId: string }) {
   const d = useFastDownload(projectId, fileId);
   if (!d) return null;
