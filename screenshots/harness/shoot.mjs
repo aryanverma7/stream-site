@@ -68,7 +68,7 @@ const STATUS = {
   streamerbot_connected: true,
   streamerbot_subscribed: true,
   streamerbot_authenticated: true,
-  obs_websocket_connected: null,
+  pc_stats: { configured: true, ok: true, error: null, checked_age_seconds: 12, panel_connected: true },
   widget_connections: { total: 5, roulette: 2, badge: 1, spotify: 2 },
   ocr_agent: {
     connected: true,

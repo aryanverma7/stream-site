@@ -72,11 +72,6 @@ export interface OcrAgentStatus {
 }
 
 /**
- * Whether the public hostname still reaches the backend. `reachable` is
- * tri-state: null means the check has no address configured or hasn't run
- * yet, and `detail` is the sentence explaining which.
- */
-/**
  * LibreHardwareMonitor on the gaming PC (feeds the iPad desk panel). `ok` is null until the first
  * check; the backend checks every 30 s with no panel open, every 2 s with one.
  */
@@ -88,6 +83,11 @@ export interface PcStatsStatus {
   panel_connected: boolean;
 }
 
+/**
+ * Whether the public hostname still reaches the backend. `reachable` is
+ * tri-state: null means the check has no address configured or hasn't run
+ * yet, and `detail` is the sentence explaining which.
+ */
 export interface PublicUrlStatus {
   reachable: boolean | null;
   url: string | null;
