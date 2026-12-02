@@ -8,7 +8,7 @@ import { test as base, expect, type Page } from "@playwright/test";
 import { statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { MEDIA, OUT } from "./global-setup";
-import { startBackend, startDrive, type Backend, type Drive, type Fixture } from "./mocks";
+import { fakeGoogle, startBackend, startDrive, type Backend, type Drive, type Fixture } from "./mocks";
 
 const CHUNK = 32 * 1024 * 1024; // lib/opfsMedia.ts CHUNK_BYTES; not overridable, so the big video is > 2 chunks
 
@@ -182,6 +182,28 @@ test("a tape reel under one chunk downloads and plays", async ({ page, backend, 
   await page.getByRole("button", { name: "Play", exact: true }).click();
   await playsFrom(page, 0);
   await seekAndPlay(page, 4);
+  noMediaHits(backend);
+});
+
+test("the editor streams and downloads with their own Google sign-in", async ({ page, backend, drive, browserName }) => {
+  backend.role = "editor";
+  await fakeGoogle(page);
+  const hold = await holdDownload(page, drive, CHUNK);
+  await open(page, backend, VOD);
+  const banner = page.getByRole("region", { name: "Google sign-in" });
+  await expect(banner.getByRole("button", { name: "Sign in with Google" })).toBeEnabled();
+  if (browserName === "chromium") await page.screenshot({ path: path.join(__dirname, "..", "screenshots", "editor-google-signin.png") });
+  expect(drive.log).toEqual([]); // nothing asked of Drive before the sign-in
+
+  await banner.getByRole("button", { name: "Sign in with Google" }).click();
+  await expect(banner).toBeHidden();
+  await expect.poll(() => chunks(page, VOD)).toEqual(expected(VOD).slice(0, 1)); // the waiting download carried on
+  await page.getByRole("button", { name: "Start watching now" }).click();
+  await playsFrom(page, 0);
+  await seekAndPlay(page, 7); // from Drive, through the worker
+  hold.release();
+  await expect.poll(() => chunks(page, VOD), { timeout: 30_000 }).toEqual(expected(VOD));
+  expect(drive.log.every((r) => r.auth)).toBe(true);
   noMediaHits(backend);
 });
 

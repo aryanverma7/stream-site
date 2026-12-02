@@ -8,6 +8,10 @@ export interface EditorMe {
   role: "admin" | "editor";
   /** The Drive "Brand kit" folder, null until Drive has been connected. */
   brand_kit_url: string | null;
+  /** For the editor's own Google sign-in (lib/googleToken.ts); absent on an older backend, "" when not set up. */
+  google_client_id?: string;
+  /** The Google account the files are shared with. */
+  editor_google_email?: string;
 }
 
 /**

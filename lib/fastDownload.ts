@@ -16,6 +16,7 @@
  */
 import { useSyncExternalStore } from "react";
 import { EditorApiError, editorApi } from "./editorApi";
+import { dropToken, withToken } from "./googleToken";
 import {
   CHUNK_BYTES,
   FINAL_LINK_STATUSES,
@@ -75,11 +76,10 @@ export function linkSource(projectId: number, now: () => number = Date.now, fetc
     const stale = !link || expiresAt - now() < REFRESH_LEFT_MS || (failed !== undefined && link.access_token === failed);
     if (!stale) return Promise.resolve(link!);
     pending ??= (async () => {
-      const at = now();
       try {
-        const l = await fetchLink();
+        const l = await withToken(await fetchLink());
         link = l;
-        expiresAt = at + l.expires_in * 1000;
+        expiresAt = now() + l.expires_in * 1000;
         return l;
       } catch (e) {
         if (e instanceof EditorApiError && e.status === 404) throw new MediaGone(e.message);
@@ -124,6 +124,7 @@ export async function fetchRange(r: Range, o: FetchOpts): Promise<Blob> {
         res = await fetch(l.url, { headers: { Authorization: `Bearer ${l.access_token}`, Range: `bytes=${r.start}-${r.end}` }, signal: o.signal });
         if (res.status !== 401) break;
         await res.body?.cancel().catch(() => {});
+        dropToken(l.access_token);
         if (refreshed) throw new FatalMediaError("Drive refused the download link");
         failed = l.access_token;
       }

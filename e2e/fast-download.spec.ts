@@ -12,7 +12,7 @@ import { createHash } from "node:crypto";
 import { readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { MEDIA, OUT } from "./global-setup";
-import { startBackend, startDrive, type Backend, type Drive, type Fixture } from "./mocks";
+import { fakeGoogle, startBackend, startDrive, type Backend, type Drive, type Fixture } from "./mocks";
 
 const CHUNK = 32 * 1024 * 1024;
 const VOD: Fixture = { projectId: 1, editId: 10, iterationId: 100, fileId: "bigfile", filename: "big.webm", get size() { return statSync(path.join(MEDIA, "big.webm")).size; }, kind: "vod" };
@@ -52,7 +52,11 @@ test("Fast download saves the whole VOD, byte for byte", async ({ page, backend,
     }, SAVED);
   }
   drive.rate = 3_000_000; // per range, so the progress row is on screen long enough to see
+  backend.role = "editor"; // the review player's checks run as the admin
+  await fakeGoogle(page);
   await page.goto(backend.origin + "/editor#/home");
+  await page.getByRole("button", { name: "Sign in with Google" }).click();
+  await expect(page.getByRole("region", { name: "Google sign-in" })).toBeHidden();
   const downloading = browserName === "firefox" ? page.waitForEvent("download", { timeout: 60_000 }) : null;
   await page.getByRole("button", { name: "Fast download" }).click();
 
