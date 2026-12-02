@@ -16,7 +16,6 @@ describe("AdminDashboard", () => {
           Promise.resolve({
             streamerbot_connected: true,
             widget_connections: { total: 0, roulette: 0, badge: 0, spotify: 0 },
-            obs_websocket_connected: null,
             ocr_loop_running: null,
             cloudflare_tunnel_up: null,
           }),

@@ -6,7 +6,6 @@ import { asFetchMock } from "./testUtils";
 const mockStatus = {
   streamerbot_connected: true,
   widget_connections: { total: 2, roulette: 1, badge: 0, spotify: 1 },
-  obs_websocket_connected: null,
 };
 
 /** jsdom reports "visible" and has no way to change it from the outside. */
