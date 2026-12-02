@@ -71,4 +71,41 @@ describe("ClipsSection", () => {
     fireEvent.click(getByText("Close"));
     await waitFor(() => expect(container.querySelectorAll("video").length).toBe(1));
   });
+
+  const short = (id: string, title: string, views: number) => ({
+    id, title, thumbnail: `https://i.ytimg.com/vi/${id}/hq.jpg`, views, likes: 1, published_at: "", url: "https://evil.example/",
+  });
+  const CLIPS = { clips: [{ filename: "ace.mp4", url: "/clips/ace.mp4", title: "ace on bind" }] };
+  const backend = (shorts: () => Promise<unknown>) => {
+    const mock = vi.fn((url: string) =>
+      url === "/api/public/shorts" ? shorts() : Promise.resolve({ json: () => Promise.resolve(CLIPS) }),
+    );
+    global.fetch = asFetchMock(mock);
+    return mock;
+  };
+
+  it("shows the Shorts as links to YouTube with compact views, and never asks for the uploaded clips", async () => {
+    const mock = backend(() =>
+      Promise.resolve({ json: () => Promise.resolve({ shorts: [short("aaaaaaaaaa1", "Ace", 1_234_567), short("not-an-id", "Bad", 5)] }) }),
+    );
+    const { getByText, queryByText, container } = render(<ClipsSection />);
+
+    await waitFor(() => expect(getByText("Ace")).toBeTruthy());
+    expect(getByText("1.2M views")).toBeTruthy();
+    expect(queryByText("Bad")).toBeNull();
+    const link = container.querySelector("a")!;
+    expect(link.getAttribute("href")).toBe("https://www.youtube.com/shorts/aaaaaaaaaa1");
+    expect(link.getAttribute("target")).toBe("_blank");
+    expect(link.getAttribute("rel")).toBe("noopener noreferrer");
+    expect(mock).not.toHaveBeenCalledWith("/api/public/clips");
+  });
+
+  it.each([
+    ["is empty", () => Promise.resolve({ json: () => Promise.resolve({ shorts: [] }) })],
+    ["fails", () => Promise.reject(new Error("network error"))],
+  ])("falls back to the uploaded clips when the Shorts request %s", async (_, shorts) => {
+    backend(shorts);
+    const { getByText } = render(<ClipsSection />);
+    await waitFor(() => expect(getByText("ace on bind")).toBeTruthy());
+  });
 });
