@@ -1,0 +1,88 @@
+import { describe, expect, it, vi, afterEach } from "vitest";
+import { render, fireEvent, waitFor } from "@testing-library/react";
+import { GamesPanel } from "./GamesPanel";
+import { asFetchMock } from "@/lib/testUtils";
+
+const IDLE = {
+  bets: { enabled: true, active: null, last_result: null, presets: { win: { question: "Do we win?", options: ["yes", "no"] } } },
+  dares: { enabled: true, cost: 5000, current: null, last_result: null },
+};
+
+const COUNTED = {
+  ...IDLE,
+  bets: {
+    ...IDLE.bets,
+    active: {
+      id: "b1", phase: "locked", question: "Deaths over 2.5?", options: ["over", "under"], seconds_left: 0,
+      pools: { over: { total: 300, count: 2 }, under: { total: 100, count: 1 } },
+      counter: { label: "Deaths", line: 2.5, over: "over", under: "under", value: 1 },
+    },
+  },
+  dares: {
+    ...IDLE.dares,
+    current: { id: "d1", username: "pinkudagoat", platform: "twitch", text: "win a 1v1 against Haze", cost: 5000, phase: "pending", seconds_left: 90 },
+  },
+};
+
+function backend(state: unknown) {
+  const mock = vi.fn((url: string, init?: RequestInit) =>
+    Promise.resolve({
+      ok: true,
+      status: 200,
+      json: () => Promise.resolve(init?.method === "POST" ? { ok: true } : state),
+    }),
+  );
+  global.fetch = asFetchMock(mock);
+  return mock;
+}
+
+function posts(mock: ReturnType<typeof backend>) {
+  return mock.mock.calls
+    .filter(([, init]) => init?.method === "POST")
+    .map(([url, init]) => [url, JSON.parse(String(init?.body))]);
+}
+
+describe("GamesPanel", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("opens a preset with one click", async () => {
+    const mock = backend(IDLE);
+    const { findByText } = render(<GamesPanel />);
+    fireEvent.click(await findByText("win"));
+    await waitFor(() => expect(posts(mock)).toContainEqual(["/api/bets/open", { preset: "win" }]));
+  });
+
+  it("bumps the death counter and needs two clicks to settle", async () => {
+    const mock = backend(COUNTED);
+    const { findByText, getByText } = render(<GamesPanel />);
+    fireEvent.click(await findByText("+1 Deaths"));
+    await waitFor(() => expect(posts(mock)).toContainEqual(["/api/bets/counter", { delta: 1 }]));
+
+    fireEvent.click(getByText("Finish"));
+    expect(posts(mock).some(([url]) => url === "/api/bets/finish")).toBe(false);
+    fireEvent.click(getByText("Click again: settle"));
+    await waitFor(() => expect(posts(mock).some(([url]) => url === "/api/bets/finish")).toBe(true));
+  });
+
+  it("answers a dare", async () => {
+    const mock = backend(COUNTED);
+    const { findByText } = render(<GamesPanel />);
+    expect(await findByText("win a 1v1 against Haze")).toBeTruthy();
+    fireEvent.click(await findByText("Accept"));
+    await waitFor(() => expect(posts(mock).some(([url]) => url === "/api/dares/accept")).toBe(true));
+  });
+
+  it("shows the backend's refusal", async () => {
+    const mock = vi.fn((url: string, init?: RequestInit) =>
+      Promise.resolve(
+        init?.method === "POST"
+          ? { ok: false, status: 409, json: () => Promise.resolve({ ok: false, reason: "A bet is already running" }) }
+          : { ok: true, status: 200, json: () => Promise.resolve(IDLE) },
+      ),
+    );
+    global.fetch = asFetchMock(mock);
+    const { findByText } = render(<GamesPanel />);
+    fireEvent.click(await findByText("win"));
+    expect(await findByText("A bet is already running")).toBeTruthy();
+  });
+});

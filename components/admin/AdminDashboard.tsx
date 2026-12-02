@@ -7,9 +7,10 @@ import { ConfigEditor } from "./ConfigEditor";
 import { PointsTool } from "./PointsTool";
 import { AgentPicker } from "./AgentPicker";
 import { BreakControl } from "./BreakControl";
+import { GamesPanel } from "./GamesPanel";
 import { Ransom } from "../Hero";
 
-type Tab = "status" | "break" | "agent" | "points" | "logs" | "config";
+type Tab = "status" | "games" | "break" | "agent" | "points" | "logs" | "config";
 
 /**
  * Channels, ordered by how often they're reached for mid-stream: the wall,
@@ -19,6 +20,7 @@ type Tab = "status" | "break" | "agent" | "points" | "logs" | "config";
  */
 const TABS: { id: Tab; label: string; hint: string }[] = [
   { id: "status", label: "Status", hint: "The wall" },
+  { id: "games", label: "Games", hint: "Bets, dares" },
   { id: "break", label: "Break", hint: "BRB timer" },
   { id: "agent", label: "Agent", hint: "Ability reserve" },
   { id: "points", label: "Points", hint: "Balance, grant" },
@@ -114,6 +116,7 @@ export function AdminDashboard() {
             {activeTab === "points" && <PointsTool />}
             {activeTab === "agent" && <AgentPicker />}
             {activeTab === "break" && <BreakControl />}
+            {activeTab === "games" && <GamesPanel />}
           </div>
         </main>
       </div>
