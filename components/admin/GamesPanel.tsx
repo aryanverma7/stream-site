@@ -165,6 +165,14 @@ export function GamesPanel() {
   const { state, error, busy, act } = useMiniGames();
   const [question, setQuestion] = useState("");
   const [options, setOptions] = useState("yes, no");
+  const optionList = options.split(",").map((o) => o.trim()).filter(Boolean);
+  const customProblem = !question.trim()
+    ? null
+    : question.includes("|") || options.includes("|")
+      ? "No | in the question or options"
+      : optionList.length < 2 || optionList.length > 4
+        ? "Give 2 to 4 options, comma separated"
+        : null;
 
   const bets = state?.bets;
   const dares = state?.dares;
@@ -189,7 +197,8 @@ export function GamesPanel() {
       <div className="slab relative p-6">
         <h3 className="stencil tilt mb-4 text-4xl text-phosphor">Bet</h3>
         {bets?.active ? (
-          <BetCard bet={bets.active} busy={busy} act={act} />
+          // Keyed by bet so a click armed on one bet can never fire on the next.
+          <BetCard key={bets.active.id} bet={bets.active} busy={busy} act={act} />
         ) : (
           <>
             {bets?.last_result && (
@@ -230,19 +239,17 @@ export function GamesPanel() {
               />
               <button
                 type="button"
-                disabled={busy || !question.trim()}
+                disabled={busy || !question.trim() || customProblem !== null}
                 className={HOT}
                 onClick={async () => {
-                  const ok = await act("bets/open", {
-                    question: question.trim(),
-                    options: options.split(",").map((o) => o.trim()).filter(Boolean),
-                  });
+                  const ok = await act("bets/open", { question: question.trim(), options: optionList });
                   if (ok) setQuestion("");
                 }}
               >
                 Open
               </button>
             </div>
+            {customProblem && <p className="mt-2 text-sm text-amber">{customProblem}</p>}
           </>
         )}
       </div>

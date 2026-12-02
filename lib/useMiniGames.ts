@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 export interface BetCounter {
   label: string;
@@ -76,17 +76,27 @@ export function useMiniGames(): {
   act: (path: string, body?: unknown) => Promise<boolean>;
 } {
   const [state, setState] = useState<MiniGames | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  // Kept apart: a poll that works again clears its own error, but must not
+  // wipe the reason an action was refused.
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Bumped by every action. A poll that was already in flight when one ran
+  // carries the state from before it, so its answer is dropped.
+  const actions = useRef(0);
 
   const load = useCallback(async () => {
+    const started = actions.current;
     try {
       const res = await fetch("/api/minigames");
       if (!res.ok) throw new Error(`Bets & dares request failed (${res.status})`);
-      setState(await res.json());
+      const data = await res.json();
+      if (actions.current !== started) return;
+      setState(data);
+      setLoadError(null);
     } catch (e) {
       // A backend older than this build has no /api/minigames at all.
-      setError(e instanceof Error ? e.message : String(e));
+      setLoadError(e instanceof Error ? e.message : String(e));
     }
   }, []);
 
@@ -99,8 +109,9 @@ export function useMiniGames(): {
 
   const act = useCallback(
     async (path: string, body?: unknown) => {
+      actions.current += 1;
       setBusy(true);
-      setError(null);
+      setActionError(null);
       try {
         const res = await fetch(`/api/${path}`, {
           method: "POST",
@@ -109,14 +120,15 @@ export function useMiniGames(): {
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok || data.ok === false) {
-          setError(String(data.reason ?? `Request failed (${res.status})`));
+          setActionError(String(data.reason ?? `Request failed (${res.status})`));
           return false;
         }
         return true;
       } catch (e) {
-        setError(e instanceof Error ? e.message : String(e));
+        setActionError(e instanceof Error ? e.message : String(e));
         return false;
       } finally {
+        actions.current += 1;  // also drops any poll started while this one was being sent
         setBusy(false);
         void load();
       }
@@ -124,5 +136,5 @@ export function useMiniGames(): {
     [load],
   );
 
-  return { state, error, busy, act };
+  return { state, error: actionError ?? loadError, busy, act };
 }

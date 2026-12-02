@@ -20,12 +20,13 @@ type Tab = "status" | "games" | "break" | "agent" | "points" | "logs" | "config"
  */
 const TABS: { id: Tab; label: string; hint: string }[] = [
   { id: "status", label: "Status", hint: "The wall" },
-  { id: "games", label: "Games", hint: "Bets, dares" },
   { id: "break", label: "Break", hint: "BRB timer" },
   { id: "agent", label: "Agent", hint: "Ability reserve" },
   { id: "points", label: "Points", hint: "Balance, grant" },
   { id: "logs", label: "Logs", hint: "Backend output" },
   { id: "config", label: "Config", hint: "Settings, accounts" },
+  // Last, so the channels everyone already knows by number keep theirs.
+  { id: "games", label: "Games", hint: "Bets, dares" },
 ];
 
 function useClock(): string {

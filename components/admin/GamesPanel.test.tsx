@@ -86,3 +86,39 @@ describe("GamesPanel", () => {
     expect(await findByText("A bet is already running")).toBeTruthy();
   });
 });
+
+describe("GamesPanel guards", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("won't send a custom bet without 2 to 4 options or with a |", async () => {
+    const mock = backend(IDLE);
+    const { findByLabelText, getByText, findByText } = render(<GamesPanel />);
+    fireEvent.change(await findByLabelText("Bet question"), { target: { value: "win" } });
+    fireEvent.change(await findByLabelText("Options, comma separated"), { target: { value: "" } });
+    expect(await findByText("Give 2 to 4 options, comma separated")).toBeTruthy();
+    fireEvent.click(getByText("Open"));
+    fireEvent.change(await findByLabelText("Options, comma separated"), { target: { value: "yes | no" } });
+    expect(await findByText("No | in the question or options")).toBeTruthy();
+    expect(posts(mock).some(([url]) => url === "/api/bets/open")).toBe(false);
+  });
+
+  it("clears a failed poll once the backend answers again", async () => {
+    let fail = true;
+    global.fetch = asFetchMock(
+      vi.fn(() =>
+        Promise.resolve(
+          fail
+            ? { ok: false, status: 502, json: () => Promise.resolve({}) }
+            : { ok: true, status: 200, json: () => Promise.resolve(IDLE) },
+        ),
+      ),
+    );
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { findByText, queryByText } = render(<GamesPanel />);
+    expect(await findByText("Bets & dares request failed (502)")).toBeTruthy();
+    fail = false;
+    await vi.advanceTimersByTimeAsync(2100);
+    await waitFor(() => expect(queryByText("Bets & dares request failed (502)")).toBeNull());
+    vi.useRealTimers();
+  });
+});
