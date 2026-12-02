@@ -53,6 +53,14 @@ const PUBLIC = {
       { id: "c", title: "The sheriff round that should not have worked", thumbnail: thumb("SHERIFF", "#3a3333"), url: "https://youtube.com/watch?v=c" },
     ],
   },
+  "/api/public/shorts": {
+    shorts: [
+      ["aaaaaaaaaa1", "Ace on Bind with 3 HP left", 1_234_567, "#2a2626", "#e60012"],
+      ["aaaaaaaaaa2", "Chat made me buy a Judge and it worked", 482_000, "#151313", "#8f000b"],
+      ["aaaaaaaaaa3", "1v4 clutch with a Classic", 97_400, "#3a3333", "#e60012"],
+      ["aaaaaaaaaa4", "The dragon sneezed mid round", 8_120, "#0b0b0b", "#b3000e"],
+    ].map(([id, title, views, a, b]) => ({ id, title, views, likes: 900, published_at: "2026-11-20T12:00:00Z", thumbnail: thumb("", a, b), url: `https://www.youtube.com/shorts/${id}` })),
+  },
   "/api/public/clips": {
     clips: [
       { filename: "ace.webm", url: "/shots-media/clip.webm", title: "ace on bind" },
@@ -292,6 +300,8 @@ async function main() {
       await p.waitForSelector("[data-testid=hero-scene2]", { timeout: 30_000 }).catch(() => console.log("  no hero"));
       await settle(p, 1500);
       await shot(p, `home-${suffix}`);
+      await p.getByRole("heading", { name: "Clips", exact: true }).evaluate((h) => h.scrollIntoView());
+      await shot(p, `home-shorts-${suffix}`, false);
       await p.context().close();
     }
 
