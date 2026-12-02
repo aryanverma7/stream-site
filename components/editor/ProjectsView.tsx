@@ -10,6 +10,7 @@ import { PendingDelete } from "./PendingDelete";
 import { DeleteDialog } from "./DeleteDialog";
 import { useAsk } from "./AskDialog";
 import { DownloadLink, OpenInDrive } from "./DriveLinks";
+import { TwitchClips } from "./TwitchClips";
 import { FastDownloadButton, FastDownloadProgress } from "./FastDownload";
 
 const btn = "menu-pop label border-2 border-phosphor bg-ink px-3 py-1.5 text-xs text-phosphor hover:bg-phosphor hover:text-ink disabled:opacity-40";
@@ -55,9 +56,9 @@ function FileActions({ p, pending, role, onDownload, onDelete }: {
   );
 }
 
-/** Every project: VODs newest first, then tapes oldest first with Combine / Uncombine. */
+/** Every project: VODs newest first, tapes oldest first with Combine / Uncombine, then clips from Twitch. */
 export function ProjectsView({ role, username }: { role: "admin" | "editor"; username: string }) {
-  const { vods, tapes, reels, error, refresh } = useProjects();
+  const { vods, tapes, reels, twitch, twitchEdits, error, refresh } = useProjects();
   // An Undo (or any delete appearing or finishing) changes the target too: refetch it.
   const deletions = useDeletions(() => refresh());
   const ask = useAsk();
@@ -193,6 +194,8 @@ export function ProjectsView({ role, username }: { role: "admin" | "editor"; use
           })}
         </ul>
       </div>
+
+      <TwitchClips projects={twitch} edits={twitchEdits} deletions={deletions} me={me} />
 
       {deleting && (
         <DeleteDialog

@@ -6,10 +6,11 @@ import { editorApi } from "@/lib/editorApi";
 import { useEdit } from "@/lib/useEdit";
 import { useGames } from "@/lib/useQuota";
 import { useDeletions } from "@/lib/useDeletions";
-import { KIND_LABEL, type EditStatus } from "@/lib/useProject";
+import { KIND_LABEL, useProject, type EditStatus } from "@/lib/useProject";
 import { StatusSelect } from "./StatusLabel";
 import { IterationCard } from "./IterationCard";
 import { PendingDelete } from "./PendingDelete";
+import { SourceLine } from "./TwitchClips";
 import { DeleteDialog } from "./DeleteDialog";
 import { useAsk } from "./AskDialog";
 import { UploadDrop } from "./UploadDrop";
@@ -64,6 +65,8 @@ export function EditView({
   delay?: Delay;
 }) {
   const { edit, iterations, error, refresh, update } = useEdit(editId);
+  // Only for a twitch project's source line; a failed read just leaves that line out.
+  const { project, refresh: refreshProject } = useProject(projectId);
   // An Undo (or any delete appearing or finishing) changes the target too: refetch it.
   const deletions = useDeletions(() => refresh());
   const me = { username, role };
@@ -133,6 +136,7 @@ export function EditView({
   return (
     <section className="space-y-5">
       {heading}
+      {project && <SourceLine project={project} disabled={locked} onChanged={refreshProject} />}
       <div className="flex flex-wrap items-center gap-3">
         {edit.kind && <span className="label text-xs text-dim">{KIND_LABEL[edit.kind]}</span>}
         {filesDelete && <PendingDelete request={filesDelete} onUndo={deletions.undo} me={me} />}

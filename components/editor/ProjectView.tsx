@@ -8,6 +8,7 @@ import { KIND_LABEL, useProject, type EditStatus } from "@/lib/useProject";
 import { useDeletions } from "@/lib/useDeletions";
 import { STATUS_LABELS, StatusLabel } from "./StatusLabel";
 import { PendingDelete } from "./PendingDelete";
+import { SourceLine } from "./TwitchClips";
 import { DeleteDialog } from "./DeleteDialog";
 
 const btn = "menu-pop label border-2 border-phosphor bg-ink px-3 py-2 text-xs text-phosphor hover:bg-phosphor hover:text-ink disabled:opacity-40";
@@ -68,6 +69,7 @@ export function ProjectView({ projectId, role, username }: { projectId: number; 
   return (
     <section className="space-y-5">
       {heading}
+      <SourceLine project={project} disabled={!!projectDelete} onChanged={refresh} />
       <div className="flex flex-wrap items-center gap-3">
         {projectDelete && <PendingDelete request={projectDelete} onUndo={deletions.undo} me={me} />}
         {role === "admin" && !projectDelete && (
@@ -83,7 +85,7 @@ export function ProjectView({ projectId, role, username }: { projectId: number; 
       )}
 
       <div className="slab slab-sm relative flex flex-wrap items-end gap-3 p-3">
-        {project.kind !== "tape" && (
+        {project.kind !== "tape" && project.kind !== "twitch" && (
           <form
             className="flex gap-2"
             onSubmit={(e) => {

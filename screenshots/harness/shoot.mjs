@@ -196,6 +196,11 @@ const EDITS = [
   edit(10, 1, "Main cut", "in_review", { has_new: true, latest_version: 3, latest_iteration_id: 102, open_comments: 3 }),
   edit(11, 1, "Shorts: best moments", "cutting", { kind: "clip", latest_version: 1, latest_iteration_id: 110, open_comments: 0 }),
 ];
+const TWITCH = project(5, "The 1v4 nobody saw", {
+  kind: "twitch", vod_filename: "", vod_size: null, vod_file_id: null, duration_s: null, edit_count: 1, stream_date: "2026-11-30",
+  source_url: "https://www.twitch.tv/videos/2300000001", source_title: "Ranked with chat, day 12",
+});
+const TWITCH_EDIT = edit(50, 5, "The 1v4 nobody saw", "in_review", { kind: "clip", game: "Valorant", latest_version: 1, latest_iteration_id: 500, open_comments: 1 });
 const EDITOR = {
   "/me": { username: "dualbladex", role: "admin", brand_kit_url: "https://drive.google.com/drive/folders/example" },
   "/notifications": {
@@ -214,7 +219,9 @@ const EDITOR = {
       { edit: edit(21, 2, "Main cut", "changes_asked"), project_name: "Chat picks every gun", latest_iteration_id: 210, latest_version: 2, open_comments: 1 },
     ],
   },
-  "/projects": { projects: PROJECTS },
+  "/projects": { projects: [...PROJECTS, TWITCH] },
+  "/projects/5": { project: TWITCH, edits: [TWITCH_EDIT] },
+  "/games": { games: ["Valorant", "GTA 6"] },
   "/projects/1": { project: PROJECTS[0], edits: EDITS },
   "/edits/10": { edit: EDITS[0], iterations: ITERATIONS },
   "/iterations/102": { iteration: ITERATIONS[2], position_s: null, comments: COMMENTS },
@@ -365,6 +372,19 @@ async function main() {
       await p.getByRole("button", { name: "Send note" }).click();
       await p.getByText("The kill feed covers the crosshair here.").waitFor();
       await shot(p, `share-guest-${suffix}`);
+      await p.context().close();
+    }
+
+    for (const [w, suffix] of [[1440, "desktop"], [390, "phone"]]) {
+      if (!`twitch-clips-${suffix}`.includes(only)) continue;
+      // The red stripe on the phone shot is real: on a tall narrow page .wipe::after stays partly visible after its animation.
+      const p = await page(w, w > 500 ? 950 : 844);
+      await p.goto(backend.origin + "/editor#/");
+      await p.getByText("The 1v4 nobody saw").waitFor();
+      await p.getByRole("button", { name: "New clip from Twitch" }).click();
+      await p.getByText("The 1v4 nobody saw").scrollIntoViewIfNeeded();
+      await p.mouse.wheel(0, 3000);
+      await shot(p, `twitch-clips-${suffix}`, false);
       await p.context().close();
     }
 

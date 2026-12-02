@@ -39,8 +39,8 @@ export function HomeView({ role, username }: { role: "admin" | "editor"; usernam
   const [deleting, setDeleting] = useState<HomeProject | null>(null);
   // The server leaves limbo projects out already; an older backend may not.
   const live = (projectId: number) => !deletions.find("project", projectId);
-  const vodsReady = home?.vods_ready.filter((p) => live(p.id)) ?? [];
-  const toConfirm = home?.deletes_to_confirm.filter((p) => live(p.id)) ?? [];
+  const vodsReady = home?.vods_ready.filter((p) => p.kind !== "twitch" && live(p.id)) ?? [];
+  const toConfirm = home?.deletes_to_confirm.filter((p) => p.kind !== "twitch" && live(p.id)) ?? [];
   const openEdits = home?.open_edits.filter((o) => live(o.edit.project_id)) ?? [];
   // A browser copy of a VOD Home no longer lists (deleted from Drive) is removed, never left for good.
   const listed = home && [...home.vods_ready, ...home.deletes_to_confirm].map((p) => p.id).join(",");
