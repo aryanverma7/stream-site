@@ -14,6 +14,7 @@ import { ReviewPlayer } from "./ReviewPlayer";
 import { isTyping } from "@/lib/isTyping";
 import { keepOnlyProject } from "@/lib/opfsMedia";
 import { Bell } from "./Bell";
+import { GoogleSignIn } from "./GoogleSignIn";
 import { SearchBox } from "./SearchBox";
 import { TranscriberSwitch } from "./TranscriberSwitch";
 import { HomeView } from "./HomeView";
@@ -201,6 +202,8 @@ export function EditorShell({ transfers }: { transfers?: ReactNode }) {
           )}
         </nav>
       )}
+
+      {me && <GoogleSignIn me={me} />}
 
       <main className="min-w-0 flex-1 overflow-hidden px-3 py-5 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-6xl space-y-4">

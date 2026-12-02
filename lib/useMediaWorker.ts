@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { dropToken } from "./googleToken";
 import type { MediaLink } from "./opfsMedia";
 
 export const mediaUrl = (iterationId: number) => "/editor/media/" + iterationId;
@@ -53,6 +54,7 @@ export function useMediaWorker() {
     }
     const onMessage = (e: MessageEvent) => {
       if (e.data?.type !== "need-link") return;
+      if (e.data.refused) dropToken(e.data.refused); // Drive answered the worker a 401 for this token
       const info = infos.current.get(e.data.iterationId);
       if (!info) return;
       // the worker only lost size/type (it restarts when idle) and the version plays from disk: answer at

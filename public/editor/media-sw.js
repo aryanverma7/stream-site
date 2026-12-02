@@ -50,9 +50,10 @@ function fresh(m) {
 /**
  * Posts "need-link" to the page and waits (at most 15 s) for its "media" answer.
  * `need` is "info" when size and type are enough (a downloaded version may answer
- * without a link), "link" when a Drive piece needs a real token.
+ * without a link), "link" when a Drive piece needs a real token. `refused` is the token
+ * Drive answered a 401 for, so the page does not hand the same one back.
  */
-async function ask(id, clientId, need) {
+async function ask(id, clientId, need, refused) {
   var mine;
   var arrived = new Promise(function (resolve) {
     mine = { resolve: resolve, need: need };
@@ -62,7 +63,11 @@ async function ask(id, clientId, need) {
   var timeout = new Promise(function (resolve) { timer = setTimeout(resolve, LINK_WAIT_MS); });
   var client = clientId ? await self.clients.get(clientId) : null;
   var targets = client ? [client] : await self.clients.matchAll({ type: "window" });
-  targets.forEach(function (c) { c.postMessage({ type: "need-link", iterationId: Number(id), need: need }); });
+  targets.forEach(function (c) { 
+    var msg = { type: "need-link", iterationId: Number(id), need: need };
+    if (refused) msg.refused = refused;
+    c.postMessage(msg);
+  });
   await Promise.race([arrived, timeout]);
   clearTimeout(timer);
   // a timed-out wait leaves its resolver behind otherwise
@@ -73,10 +78,10 @@ async function ask(id, clientId, need) {
 }
 
 /** The version's info with a usable token, asking the page when needed; null when none came. */
-async function info(id, clientId, force) {
+async function info(id, clientId, refused) {
   var m = media.get(id);
-  if (!force && fresh(m)) return m;
-  m = await ask(id, clientId, "link");
+  if (!refused && fresh(m)) return m;
+  m = await ask(id, clientId, "link", refused);
   return fresh(m) ? m : null;
 }
 
@@ -89,7 +94,7 @@ async function driveStream(id, clientId, m, piece, signal) {
     if (rangeAnswered(res.status, piece.from, piece.to, m.size)) return res.body;
     if (res.body) res.body.cancel().catch(function () {}); // an unread error body would hold the connection
     if (res.status !== 401 || retried) throw new Error("Drive answered " + res.status);
-    m = await info(id, clientId, true);
+    m = await info(id, clientId, m.link.access_token);
     if (!m) throw new Error("No playback link");
   }
 }
@@ -118,7 +123,7 @@ async function serve(id, rangeHeader, clientId) {
   }
   var pieces = planRange(r.start, r.end, present);
   if (pieces.some(function (p) { return p.source === "drive"; }) && !fresh(m)) {
-    m = await info(id, clientId, false);
+    m = await info(id, clientId);
     if (!m) return new Response("Playback link unavailable", { status: 503 });
   }
 

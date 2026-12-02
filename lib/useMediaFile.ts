@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { editorApi } from "./editorApi";
+import { withToken } from "./googleToken";
 import { chunkLength, dirName, downloadToOpfs, opened, versionDirs, type MediaLink } from "./opfsMedia";
 
 export type MediaFile = {
@@ -34,8 +35,8 @@ export function useMediaFile(iteration: Iteration | null, projectId: number, com
     async (fresh = false) => {
       const c = cache.current;
       if (!fresh && c && (Date.now() - c.at) / 1000 < c.link.expires_in - 60) return c.link;
-      const at = Date.now();
-      const link = await editorApi<MediaLink>(`/iterations/${id}/media-link`);
+      const link = await withToken(await editorApi<MediaLink>(`/iterations/${id}/media-link`));
+      const at = Date.now(); // after withToken, which may have waited a long time for the sign-in
       link.expires_at = at + link.expires_in * 1000;
       cache.current = { link, at };
       return link;

@@ -9,6 +9,7 @@
  * worker (plain JS); a test pins that they agree.
  */
 import { EditorApiError } from "./editorApi";
+import { dropToken } from "./googleToken";
 
 export const CHUNK_BYTES = 32 * 1024 * 1024;
 export const chunkCount = (size: number) => Math.ceil(size / CHUNK_BYTES);
@@ -36,8 +37,8 @@ export class NotEnoughStorage extends FatalMediaError {
   }
 }
 
-/** `expires_at` (ms epoch) is stamped by useMediaFile when the link is fetched; expires_in is its lifetime then. */
-export type MediaLink = { url: string; access_token: string; expires_in: number; expires_at?: number };
+/** Always complete: the links are passed through withToken first. `expires_at` (ms epoch) is stamped by useMediaFile when the link is fetched; expires_in is its lifetime then. */
+export type MediaLink = { url: string; access_token: string; expires_in: number; expires_at?: number; auth?: "backend" | "own_google" };
 
 /** When each version directory was last opened (ms), written by useMediaFile. */
 export const opened = new Map<string, number>();
@@ -248,6 +249,7 @@ export async function downloadToOpfs(opts: DownloadOpts): Promise<void> {
           headers: { Authorization: `Bearer ${l.access_token}`, Range: `bytes=${start}-${start + want - 1}` },
           signal,
         });
+        if (res.status === 401) dropToken(l.access_token);
         if (res.status === 401 && !refreshed) {
           refreshed = true;
           await current(true);

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent } from "react";
 import { editorApi } from "@/lib/editorApi";
+import { dropToken, withToken } from "@/lib/googleToken";
 import { ATTACHMENT_MIMES, type AttachmentUploads } from "@/lib/useAttachmentUploads";
 
 export type Attachment = { id: number; name: string; mime: string; size: number; drive_file_id: string };
@@ -77,7 +78,7 @@ export function AttachmentPicker({ uploads, compact = false, label = "comment" }
 }
 
 /**
- * A saved image: fetched with the drive.file token in a header (never in the
+ * A saved image: fetched with the token in a header (never in the
  * img src), shown from a blob: URL that is revoked on unmount.
  */
 // One download per image per page: a blob: URL is kept for the page's lifetime, so switching comment tabs
@@ -88,8 +89,10 @@ function loadImage(id: number): Promise<string> {
   let p = loaded.get(id);
   if (!p) {
     p = (async () => {
-      const link = await editorApi<{ url: string; access_token: string }>(`/attachments/${id}/link`);
+      // for the editor, asking for the link also shares the image with their Google account
+      const link = await withToken(await editorApi<{ url: string; access_token: string; auth?: string }>(`/attachments/${id}/link`));
       const r = await fetch(link.url, { headers: { Authorization: `Bearer ${link.access_token}` } });
+      if (r.status === 401) dropToken(link.access_token);
       if (!r.ok) throw new Error(String(r.status));
       return URL.createObjectURL(await r.blob());
     })();
@@ -99,7 +102,7 @@ function loadImage(id: number): Promise<string> {
   return p;
 }
 
-/** A saved image: fetched with the drive.file token in a header (never in the img src), shown from a blob: URL. */
+/** A saved image: fetched with the token in a header (never in the img src), shown from a blob: URL. */
 function Thumb({ a, onOpen }: { a: Attachment; onOpen(url: string): void }) {
   const [url, setUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);

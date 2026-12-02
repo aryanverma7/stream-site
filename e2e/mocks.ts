@@ -6,7 +6,8 @@
  *   out/), with core/server.py's headers (Service-Worker-Allowed on the worker,
  *   PAGE_CSP on HTML, with the mock Drive origin in connect-src), and answers
  *   the /api/editor routes the review player uses with canned JSON. Everyone
- *   is signed in.
+ *   is signed in, as `backend.role`: the editor's links carry no token (the
+ *   browser uses the editor's own Google sign-in), the admin's do.
  * - startDrive: /drive/v3/files/<id>?alt=media with real Range support, the
  *   Bearer token required, and CORS like Google's.
  */
@@ -14,8 +15,23 @@ import { createReadStream, statSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
+import type { Page } from "@playwright/test";
 
 export const TOKEN = "fake-drive-token";
+export const EDITOR_EMAIL = "editor@example.com";
+
+/** Google's sign-in script and account lookup: the popup is skipped and TOKEN is granted at once. */
+export async function fakeGoogle(page: Page) {
+  await page.route("https://accounts.google.com/gsi/client", (r) =>
+    r.fulfill({
+      contentType: "text/javascript",
+      body: `window.google={accounts:{oauth2:{initTokenClient:(c)=>({requestAccessToken:()=>setTimeout(()=>c.callback({access_token:${JSON.stringify(TOKEN)},expires_in:3600,scope:c.scope}))})}}};`,
+    }),
+  );
+  await page.route("https://www.googleapis.com/drive/v3/about**", (r) =>
+    r.fulfill({ headers: { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Authorization" }, json: { user: { emailAddress: EDITOR_EMAIL } } }),
+  );
+}
 
 const listen = (server: Server) =>
   new Promise<number>((res) => server.listen(0, "127.0.0.1", () => res((server.address() as AddressInfo).port)));
@@ -110,9 +126,9 @@ const TYPES: Record<string, string> = {
 };
 
 const pageCsp = (driveOrigin: string) =>
-  "default-src 'self'; script-src 'self' 'unsafe-inline'; " +
+  "default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/client; frame-src https://accounts.google.com/gsi/; " +
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; " +
-  `img-src 'self' data: blob:; media-src 'self' blob: https://www.googleapis.com ${driveOrigin}; connect-src 'self' ${driveOrigin}; ` +
+  `img-src 'self' data: blob:; media-src 'self' blob: https://www.googleapis.com ${driveOrigin}; connect-src 'self' https://www.googleapis.com https://accounts.google.com/gsi/ ${driveOrigin}; ` +
   "frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
 
 /** site_server._resolve_within: exact, then .html, then /index.html; nothing outside out/. */
@@ -130,10 +146,12 @@ function resolveWithin(outDir: string, rel: string): string | null {
   return null;
 }
 
-export type Backend = { origin: string; log: string[]; close(): Promise<void> };
+export type Backend = { origin: string; log: string[]; role: "admin" | "editor"; close(): Promise<void> };
 
 export async function startBackend(outDir: string, drive: Drive, fixtures: Fixture[]): Promise<Backend> {
   const log: string[] = [];
+  const backend: Backend = { origin: "", log, role: "admin", close: () => shut(server) };
+  const link = (id: string) => (backend.role === "admin" ? { url: drive.url(id), access_token: TOKEN, expires_in: 3600, auth: "backend" } : { url: drive.url(id), auth: "own_google" });
   const iteration = (f: Fixture) => ({
     id: f.iterationId,
     edit_id: f.editId,
@@ -182,7 +200,7 @@ export async function startBackend(outDir: string, drive: Drive, fixtures: Fixtu
     const byIt = fixtures.find((f) => f.iterationId === n(/^\/iterations\/(\d+)/));
     const byEdit = fixtures.find((f) => f.editId === n(/^\/edits\/(\d+)$/));
     const byProject = fixtures.find((f) => f.projectId === n(/^\/projects\/(\d+)$/));
-    if (p === "/me") return { username: "editor1", role: "editor", brand_kit_url: null };
+    if (p === "/me") return { username: backend.role + "1", role: backend.role, brand_kit_url: null, google_client_id: "client-1", editor_google_email: EDITOR_EMAIL };
     if (p === "/notifications") return { items: [], unseen: 0 };
     if (p === "/drive/space") return { limit: null, free: null };
     if (p === "/deletions") return { pending: [] };
@@ -196,9 +214,9 @@ export async function startBackend(outDir: string, drive: Drive, fixtures: Fixtu
     if (recorded) return downloaded.add(Number(recorded[1])), { ok: true };
     // the fast download's link to a project's own file (vod_file_id, "vod-" + fileId)
     const vodLink = fixtures.find((f) => p === `/projects/${f.projectId}/media-link`);
-    if (method === "GET" && vodLink) return { url: drive.url("vod-" + vodLink.fileId), access_token: TOKEN, expires_in: 3600 };
+    if (method === "GET" && vodLink) return link("vod-" + vodLink.fileId);
     if (method === "GET" && byIt && /^\/iterations\/\d+$/.test(p)) return { iteration: iteration(byIt), position_s: null, comments: [] };
-    if (byIt && p.endsWith("/media-link")) return { url: drive.url(byIt.fileId), access_token: TOKEN, expires_in: 3600 };
+    if (byIt && p.endsWith("/media-link")) return link(byIt.fileId);
     if (byIt && p.endsWith("/seen")) return { previous_seen_at: null };
     if (byIt && (p.endsWith("/position") || p.endsWith("/comments"))) return { ok: true };
     if (byEdit) return { edit: edit(byEdit), iterations: fixtures.filter((f) => f.editId === byEdit.editId).map(iteration) };
@@ -226,6 +244,6 @@ export async function startBackend(outDir: string, drive: Drive, fixtures: Fixtu
     res.writeHead(200, headers);
     createReadStream(file).pipe(res);
   });
-  const origin = `http://127.0.0.1:${await listen(server)}`;
-  return { origin, log, close: () => shut(server) };
+  backend.origin = `http://127.0.0.1:${await listen(server)}`;
+  return backend;
 }

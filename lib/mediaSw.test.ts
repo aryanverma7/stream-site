@@ -109,7 +109,7 @@ describe("media-sw.js serve()", () => {
     expect(res.status).toBe(206);
     expect(await res.text()).toBe("0123");
     expect(d.calls.map((c) => c.auth)).toEqual(["Bearer old", "Bearer new"]);
-    expect(sw.page.postMessage).toHaveBeenCalledWith({ type: "need-link", iterationId: 7, need: "link" });
+    expect(sw.page.postMessage).toHaveBeenCalledWith({ type: "need-link", iterationId: 7, need: "link", refused: "old" });
   });
 
   it("a wait for a Drive link ignores an answer with no link and takes the real one after it", async () => {
