@@ -72,6 +72,18 @@ export interface OcrAgentStatus {
 }
 
 /**
+ * LibreHardwareMonitor on the gaming PC (feeds the iPad desk panel). `ok` is null until the first
+ * check; the backend checks every 30 s with no panel open, every 2 s with one.
+ */
+export interface PcStatsStatus {
+  configured: boolean;
+  ok: boolean | null;
+  error: string | null;
+  checked_age_seconds: number | null;
+  panel_connected: boolean;
+}
+
+/**
  * Whether the public hostname still reaches the backend. `reachable` is
  * tri-state: null means the check has no address configured or hasn't run
  * yet, and `detail` is the sentence explaining which.
@@ -178,7 +190,7 @@ export interface AdminStatus {
   // that says "not reporting" is more useful than one rendering undefined.
   ocr_agent?: OcrAgentStatus | null;
   public_url?: PublicUrlStatus | null;
-  obs_websocket_connected: boolean | null;
+  pc_stats?: PcStatsStatus | null;
 }
 
 /**

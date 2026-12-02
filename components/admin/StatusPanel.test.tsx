@@ -9,7 +9,6 @@ import { asFetchMock } from "@/lib/testUtils";
 const mockStatus = {
   streamerbot_connected: true,
   widget_connections: { total: 2, roulette: 1, badge: 0, spotify: 1 },
-  obs_websocket_connected: null,
 };
 
 const liveAgent = {
@@ -217,15 +216,22 @@ describe("StatusPanel", () => {
     await waitFor(() => expect(getByText("Disconnected")).toBeTruthy());
   });
 
-  it("shows 'Not yet implemented' for a null status value, not a confusing blank", async () => {
-    global.fetch = asFetchMock(
-      vi.fn().mockResolvedValue({ ok: true, json: () => Promise.resolve(mockStatus) }),
-    );
-    const { getAllByText } = render(<StatusPanel />);
+  it("shows the hardware monitor in place of the old OBS placeholder", async () => {
+    const status = { ...mockStatus, pc_stats: { configured: true, ok: false, error: "PC unreachable", checked_age_seconds: 4, panel_connected: false } };
+    global.fetch = asFetchMock(vi.fn().mockResolvedValue({ ok: true, json: () => Promise.resolve(status) }));
+    const { findByText, findAllByText, queryByText } = render(<StatusPanel />);
 
-    // Only OBS is still a placeholder - the OCR agent and the public URL
-    // both report for real now.
-    await waitFor(() => expect(getAllByText(/not yet implemented/i).length).toBe(1));
+    expect((await findAllByText("Hardware monitor (gaming PC)")).length).toBeGreaterThan(0);
+    expect(await findByText("PC unreachable")).toBeTruthy();
+    expect(queryByText(/OBS WebSocket/)).toBeNull();
+  });
+
+  it("says where to set the hardware monitor up when it has no address", async () => {
+    const status = { ...mockStatus, pc_stats: { configured: false, ok: null, error: null, checked_age_seconds: null, panel_connected: false } };
+    global.fetch = asFetchMock(vi.fn().mockResolvedValue({ ok: true, json: () => Promise.resolve(status) }));
+    const { findByText } = render(<StatusPanel />);
+
+    expect(await findByText(/Settings > Desk panel > PC stats address/)).toBeTruthy();
   });
 
   it("shows an error message when the backend can't be reached", async () => {
@@ -468,12 +474,12 @@ describe("StatusPanel", () => {
   });
 
   it("says 'Not reporting' for the new rows against an older backend", async () => {
-    // mockStatus carries neither key, which is exactly what a Mac Mini
-    // running yesterday's backend sends.
+    // mockStatus carries none of the three keys (OCR agent, public URL, hardware monitor), which is
+    // exactly what a Mac Mini running yesterday's backend sends.
     mockFetchOf(mockStatus);
     const { getAllByText } = render(<StatusPanel />);
 
-    await waitFor(() => expect(getAllByText("Not reporting").length).toBe(2));
+    await waitFor(() => expect(getAllByText("Not reporting").length).toBe(3));
   });
 });
 

@@ -6,6 +6,7 @@ import {
   type CreditPrediction,
   type OcrAgentStatus,
   type PublicUrlStatus,
+  type PcStatsStatus,
   type SpotifyStatus,
   type RouletteStatus,
   type AdminStatus,
@@ -137,6 +138,22 @@ function PublicUrlBlock({ publicUrl }: { publicUrl: PublicUrlStatus | null | und
       {publicUrl.checked_age_seconds !== null && (
         <p className="mt-1.5 text-[13px] leading-snug text-dim">Checked {formatAge(publicUrl.checked_age_seconds)}</p>
       )}
+    </>
+  );
+}
+
+function PcStatsBlock({ pc }: { pc: PcStatsStatus | null | undefined }) {
+  if (!pc) return <LiveBadge value={undefined} up="Reachable" down="Unreachable" />;
+  if (!pc.configured)
+    return <p className="text-[13px] leading-snug text-dim">Not set up: Settings &gt; Desk panel &gt; PC stats address.</p>;
+  return (
+    <>
+      <LiveBadge value={pc.ok} up="Reachable" down="Unreachable" />
+      {pc.ok === false && pc.error && <p className="mt-1.5 text-[13px] leading-snug text-rec">{pc.error}</p>}
+      <p className="mt-1.5 text-[13px] leading-snug text-dim">
+        Desk panel {pc.panel_connected ? "open" : "not open"}
+        {pc.checked_age_seconds !== null && <> · checked {formatAge(pc.checked_age_seconds)}</>}
+      </p>
     </>
   );
 }
@@ -395,8 +412,8 @@ function buildFeeds(status: AdminStatus): Feed[] {
   const ocr = status.ocr_agent;
   const ocrState: FeedState = !ocr ? "unknown" : !ocr.connected ? "down" : ocr.tesseract_available === false ? "warn" : "up";
 
-  const obs: FeedState =
-    status.obs_websocket_connected === null ? "unknown" : status.obs_websocket_connected ? "up" : "down";
+  const pc = status.pc_stats;
+  const pcState: FeedState = !pc ? "unknown" : !pc.configured ? "off" : pc.ok === null ? "unknown" : pc.ok ? "up" : "down";
 
   const sp = status.spotify;
   const spFree =
@@ -434,7 +451,7 @@ function buildFeeds(status: AdminStatus): Feed[] {
     },
     { name: "Public URL / Cloudflare Tunnel", state: puState, body: <PublicUrlBlock publicUrl={status.public_url} /> },
     { name: "OCR agent (gaming PC)", state: ocrState, body: <OcrAgentBlock agent={status.ocr_agent} /> },
-    { name: "OBS WebSocket", state: obs, body: <StatusBadge value={status.obs_websocket_connected} /> },
+    { name: "Hardware monitor (gaming PC)", state: pcState, body: <PcStatsBlock pc={status.pc_stats} /> },
     { name: "Spotify song requests", state: spState, body: <SpotifyBlock spotify={status.spotify} /> },
   ];
 }
