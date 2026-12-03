@@ -5,7 +5,7 @@
  * parsing logic can be fully tested without one.
  *
  * Matches the exact shape streamerbot_client.py's forward_chat_to_widgets
- * broadcasts: {"type": "chat_message", "platform": "twitch"|"youtube",
+ * broadcasts: {"type": "chat_message", "platform": "twitch"|"youtube"|"kick",
  * "username": string, "message": string}.
  */
 export interface ChatMessage {

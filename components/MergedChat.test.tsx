@@ -56,6 +56,15 @@ describe("MergedChat", () => {
     expect(getByText("hey chat")).toBeTruthy();
   });
 
+  it("shows a Kick message with Kick's green dot", async () => {
+    const { getByText, getByLabelText } = render(<MergedChat />);
+    MockWebSocket.instances[0].onmessage?.({
+      data: JSON.stringify({ type: "chat_message", platform: "kick", username: "kickviewer", message: "hi from kick" }),
+    });
+    await waitFor(() => expect(getByText("kickviewer")).toBeTruthy());
+    expect((getByLabelText("kick") as HTMLElement).style.backgroundColor).toBe("rgb(83, 252, 24)");
+  });
+
   it("silently ignores an invalid/malformed message rather than crashing", () => {
     render(<MergedChat />);
     const ws = MockWebSocket.instances[0];
