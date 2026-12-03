@@ -1,6 +1,6 @@
 "use client";
 
-import { Loading } from "@/components/Loading";
+import { WidgetLoader } from "@/components/WidgetLoader";
 import { useState } from "react";
 import { useAgent } from "@/lib/useAgent";
 
@@ -34,7 +34,7 @@ export function AgentPicker() {
       <div className="mb-5">
         <p className="text-xs uppercase tracking-widest text-dim">Playing</p>
         {loading ? (
-          <p className="text-lg"><Loading label="Loading..." /></p>
+          <WidgetLoader label="Loading agents" />
         ) : current ? (
           <p className="text-sm text-phosphor">
             <span className="font-semibold text-field">{current}</span>
@@ -55,7 +55,7 @@ export function AgentPicker() {
             key={agent.name}
             type="button"
             onClick={() => setAgent(agent.name)}
-            disabled={saving}
+            aria-busy={saving} disabled={saving}
             className={`menu-pop label px-3 py-1.5 text-xs disabled:opacity-40 ${
               agent.name === current
                 ? "menu-on"
@@ -83,7 +83,7 @@ export function AgentPicker() {
             void setAgent(typed);
             setTyped("");
           }}
-          disabled={saving || !typed.trim()}
+          aria-busy={saving} disabled={saving || !typed.trim()}
           className="wallpaper label px-4 py-2 text-xs disabled:opacity-40"
         >
           {saving ? "Setting..." : "Set"}

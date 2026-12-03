@@ -1,5 +1,7 @@
 "use client";
 
+import { BusyButton } from "@/components/BusyButton";
+import { WidgetLoader } from "@/components/WidgetLoader";
 import { useEffect, useRef, useState } from "react";
 import { duration, editorApi } from "@/lib/editorApi";
 import { routeHash } from "@/lib/useHashRoute";
@@ -89,16 +91,17 @@ export function summarize(comments: SummaryComment[]): Summary {
 /** A small card of the version's comments ("3 of 5 resolved", open Fix/Question); fetched once, when the card mounts. */
 function CommentSummary({ iterationId }: { iterationId: number }) {
   const [s, setS] = useState<Summary | null>(null);
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
     let live = true;
     editorApi<{ comments: SummaryComment[] }>(`/iterations/${iterationId}`)
       .then(({ comments }) => live && setS(summarize(comments)))
-      .catch(() => {});
+      .catch(() => live && setFailed(true));
     return () => {
       live = false;
     };
   }, [iterationId]);
-  if (!s) return null;
+  if (!s) return failed ? null : <WidgetLoader label="Loading comments" className="text-sm" />;
   if (!s.total) return <p className="text-xs text-dim">No comments</p>;
   return (
     <div aria-label="Comment summary" className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-2 border-phosphor bg-ink px-2 py-1 text-xs shadow-[3px_3px_0_var(--field-deep)]">
@@ -179,7 +182,7 @@ export function IterationCard({
         <CheckBadges checks={iteration.checks} />
         {canRunChecks && (
           <div className="flex flex-wrap items-center gap-2">
-            <button type="button" className={btn} disabled={checks.running} onClick={() => picker.current?.click()}>
+            <button type="button" className={btn} aria-busy={checks.running} disabled={checks.running} onClick={() => picker.current?.click()}>
               {checks.running ? "Checking…" : "Run checks"}
             </button>
             <span className="text-[11px] text-dim">Pick {iteration.filename} again; it stays on this computer.</span>
@@ -248,9 +251,9 @@ export function IterationCard({
           )}
           <StatusSelect name={edit.name} status={edit.status} role={role} onChange={onStatus} />
           {iteration.status === "uploading" && !sendingHere && (
-            <button type="button" className={btn} onClick={cancelUpload}>
+            <BusyButton className={btn} onClick={cancelUpload}>
               Cancel this upload
-            </button>
+            </BusyButton>
           )}
           {ready && iteration.drive_file_id && (
             <DownloadLink fileId={iteration.drive_file_id} disabled={locked} className={btn}>

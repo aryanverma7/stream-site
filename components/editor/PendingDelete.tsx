@@ -30,6 +30,7 @@ export function PendingDelete({
         <button
           type="button"
           disabled={busy}
+          aria-busy={busy}
           onClick={async () => {
             setBusy(true);
             setError(null);

@@ -57,7 +57,7 @@ export function NoticeBoard({ notices, role, onChanged }: { notices: Notice[]; r
           }}
         >
           <textarea aria-label="New notice" placeholder="A notice for the editor" maxLength={MAX} rows={2} value={draft} onChange={(e) => setDraft(e.target.value)} className={field} />
-          <button type="submit" disabled={busy || !draft.trim()} className={btn}>
+          <button type="submit" aria-busy={busy} disabled={busy || !draft.trim()} className={btn}>
             Post notice
           </button>
         </form>
@@ -83,7 +83,7 @@ export function NoticeBoard({ notices, role, onChanged }: { notices: Notice[]; r
                       <>
                         <button
                           type="button"
-                          disabled={busy || !editing.text.trim()}
+                          aria-busy={busy} disabled={busy || !editing.text.trim()}
                           className={btn}
                           onClick={async () => {
                             if (await run(() => editorApi(`/notices/${n.id}`, { method: "PATCH", body: { text: editing.text } }))) setEditing(null);
@@ -97,12 +97,12 @@ export function NoticeBoard({ notices, role, onChanged }: { notices: Notice[]; r
                       </>
                     ) : (
                       <>
-                        <button type="button" disabled={busy || editing !== null} className={btn} onClick={() => setEditing({ id: n.id, text: n.text })}>
+                        <button type="button" aria-busy={busy} disabled={busy || editing !== null} className={btn} onClick={() => setEditing({ id: n.id, text: n.text })}>
                           Change
                         </button>
                         <button
                           type="button"
-                          disabled={busy}
+                          aria-busy={busy} disabled={busy}
                           className={`${btn} border-rec! text-rec! hover:bg-rec! hover:text-ink!`}
                           onClick={async () => {
                             if (await ask.confirm({ title: "Delete this notice?", message: "The editor stops seeing it.", confirmLabel: "Delete", danger: true }))
@@ -116,7 +116,7 @@ export function NoticeBoard({ notices, role, onChanged }: { notices: Notice[]; r
                   </span>
                 </>
               ) : n.seen_at === null ? (
-                <button type="button" disabled={busy} className={`${btn} ml-auto`} onClick={() => void run(() => editorApi(`/notices/${n.id}/seen`, { method: "POST" }))}>
+                <button type="button" aria-busy={busy} disabled={busy} className={`${btn} ml-auto`} onClick={() => void run(() => editorApi(`/notices/${n.id}/seen`, { method: "POST" }))}>
                   Got it
                 </button>
               ) : (

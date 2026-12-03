@@ -1,5 +1,8 @@
 "use client";
 
+import { useBusy } from "@/lib/useBusy";
+import { BusyButton } from "@/components/BusyButton";
+import { WidgetLoader } from "@/components/WidgetLoader";
 import { useState } from "react";
 import { routeHash } from "@/lib/useHashRoute";
 import { KIND_LABEL } from "@/lib/useProject";
@@ -184,16 +187,19 @@ function NewFormatForm({ run, onCreate }: { run: Run; onCreate: (f: NewFormat) =
   const [period, setPeriod] = useState<Period>("1w");
   const [start, setStart] = useState(now);
   const [until, setUntil] = useState(addDays(now, 6));
+  const [busy, once] = useBusy();
   return (
     <form
       className="space-y-3"
-      onSubmit={async (e) => {
+      onSubmit={(e) => {
         e.preventDefault();
-        const ok = await run(() => onCreate({ name: name.trim(), items: cleanItems(items), start_date: start, end_date: endDate(period, start, until) }), "Format saved.");
-        if (ok) {
-          setName("");
-          setItems([newItem()]);
-        }
+        void once(async () => {
+          const ok = await run(() => onCreate({ name: name.trim(), items: cleanItems(items), start_date: start, end_date: endDate(period, start, until) }), "Format saved.");
+          if (ok) {
+            setName("");
+            setItems([newItem()]);
+          }
+        });
       }}
     >
       <h4 className="label text-sm">New format</h4>
@@ -219,7 +225,7 @@ function NewFormatForm({ run, onCreate }: { run: Run; onCreate: (f: NewFormat) =
           <input type="date" required min={now} value={start} onChange={(e) => setStart(e.target.value)} className={field} />
         </label>
       </div>
-      <button type="submit" className={btn}>
+      <button type="submit" aria-busy={busy} aria-disabled={busy || undefined} className={btn}>
         Save format
       </button>
     </form>
@@ -229,6 +235,7 @@ function NewFormatForm({ run, onCreate }: { run: Run; onCreate: (f: NewFormat) =
 function DefaultForm({ initial, run, onSave }: { initial: { name: string; items: QuotaItem[] }; run: Run; onSave: (d: { name: string; items: QuotaItem[] }) => Promise<void> }) {
   const [name, setName] = useState(initial.name);
   const [items, setItems] = useState(initial.items);
+  const [busy, once] = useBusy();
   return (
     <details>
       <summary className="label cursor-pointer text-sm">Default format</summary>
@@ -236,7 +243,7 @@ function DefaultForm({ initial, run, onSave }: { initial: { name: string; items:
         className="mt-3 space-y-3"
         onSubmit={(e) => {
           e.preventDefault();
-          void run(() => onSave({ name: name.trim(), items: cleanItems(items) }), "Default saved.");
+          void once(() => run(() => onSave({ name: name.trim(), items: cleanItems(items) }), "Default saved."));
         }}
       >
         <p className="text-sm text-dim">Applies whenever no other format does.</p>
@@ -245,7 +252,7 @@ function DefaultForm({ initial, run, onSave }: { initial: { name: string; items:
           <input required maxLength={60} value={name} onChange={(e) => setName(e.target.value)} className={`${field} w-64`} />
         </label>
         <ItemRows items={items} onChange={setItems} />
-        <button type="submit" className={btn}>
+        <button type="submit" aria-busy={busy} aria-disabled={busy || undefined} className={btn}>
           Save default
         </button>
       </form>
@@ -300,16 +307,16 @@ function Formats({ quota, games, createFormat, stopFormat, deleteFormat, setDefa
         </p>
         {active && (
           <div className="flex flex-wrap items-end gap-2">
-            <button type="button" className={btn} onClick={() => run(() => stopFormat(active.id, now), "Stopped. Today is back on the default.")}>
+            <BusyButton className={btn} onClick={() => run(() => stopFormat(active.id, now), "Stopped. Today is back on the default.")}>
               Stop today
-            </button>
+            </BusyButton>
             <label className="space-y-1 text-xs text-dim">
               <span className="label block">Stop on</span>
               <input type="date" min={now} value={stopOn} onChange={(e) => setStopOn(e.target.value)} className={field} />
             </label>
-            <button type="button" className={btn} onClick={() => run(() => stopFormat(active.id, stopOn), `Stops on ${dayLabel(stopOn)}.`)}>
+            <BusyButton className={btn} onClick={() => run(() => stopFormat(active.id, stopOn), `Stops on ${dayLabel(stopOn)}.`)}>
               Stop
-            </button>
+            </BusyButton>
           </div>
         )}
       </div>
@@ -322,9 +329,9 @@ function Formats({ quota, games, createFormat, stopFormat, deleteFormat, setDefa
               <span className="text-dim">
                 {itemsText(f.items)} · {periodText(f)}
               </span>
-              <button type="button" className={btn} onClick={() => run(() => deleteFormat(f.id), "Deleted.")}>
+              <BusyButton className={btn} onClick={() => run(() => deleteFormat(f.id), "Deleted.")}>
                 Delete
-              </button>
+              </BusyButton>
             </li>
           ))}
         </ul>
@@ -362,8 +369,7 @@ function StartWeek({ start, onSave }: { start: string; onSave: (w: string) => Pr
         <span className="label block">Tracking starts (a Monday)</span>
         <input type="date" value={week} onChange={(e) => setWeek(e.target.value)} className={field} />
       </label>
-      <button
-        type="button"
+      <BusyButton
         className={btn}
         onClick={() =>
           onSave(week).then(
@@ -373,7 +379,7 @@ function StartWeek({ start, onSave }: { start: string; onSave: (w: string) => Pr
         }
       >
         Save start
-      </button>
+      </BusyButton>
       {msg && (
         <p role={msg.ok ? "status" : "alert"} className={`text-sm ${msg.ok ? "text-signal" : "text-rec"}`}>
           {msg.text}
@@ -385,7 +391,8 @@ function StartWeek({ start, onSave }: { start: string; onSave: (w: string) => Pr
 
 /** Home's quota card. Says nothing when the quota can't be read (an older backend has none). */
 export function QuotaCard() {
-  const { quota } = useQuota();
+  const { quota, error } = useQuota();
+  if (!quota && !error) return <WidgetLoader label="Loading the quota" />;
   if (!quota?.weeks.length) return null;
   return <QuotaWeekCard week={quota.weeks[0]} endsAt={quota.week_ends_at} link />;
 }
@@ -424,6 +431,7 @@ export function QuotaView({ role }: { role: "admin" | "editor" }) {
           {error || actionError}
         </p>
       )}
+      {!quota && !error && <WidgetLoader label="Loading the quota" />}
       {quota && (
         <>
           {quota.weeks[0] && <QuotaWeekCard week={quota.weeks[0]} endsAt={quota.week_ends_at} />}
@@ -503,9 +511,9 @@ export function QuotaView({ role }: { role: "admin" | "editor" }) {
                           ))}
                         </ul>
                         {isAdmin && w.status !== "met" && (
-                          <button type="button" className={`${btn} mt-2`} onClick={() => excuse(w)}>
+                          <BusyButton className={`${btn} mt-2`} onClick={() => excuse(w)}>
                             {w.excused ? "Un-excuse week" : "Excuse week"}
-                          </button>
+                          </BusyButton>
                         )}
                       </details>
                     </td>

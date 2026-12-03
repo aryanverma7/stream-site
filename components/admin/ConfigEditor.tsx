@@ -1,6 +1,6 @@
 "use client";
 
-import { Loading } from "@/components/Loading";
+import { WidgetLoader } from "@/components/WidgetLoader";
 import { useMemo, useState } from "react";
 import { useConfigEditor } from "@/lib/useConfigEditor";
 import {
@@ -132,7 +132,7 @@ export function ConfigEditor() {
       {saveError && <p className="mb-2 text-sm text-rec">Save failed: {saveError}</p>}
       {saveSuccess && !reloadFailed && <p className="burst label mb-4 ml-6 mt-2 inline-block px-2 py-1 text-sm text-phosphor">Saved.</p>}
       {reloadFailed && <p className="mb-2 text-sm text-amber">Saved, but reloading the settings failed. Reload the page to see them.</p>}
-      {loading && <p className="text-lg"><Loading label="Loading config..." /></p>}
+      {loading && <WidgetLoader label="Loading settings" />}
 
       {!loading && !error && config && <SettingsEditor {...editor} config={config} />}
     </div>
@@ -374,7 +374,7 @@ function SettingsEditor({ config, schema: rawSchema, schemaMissing, saving, save
               spellCheck={false}
               className="h-[60vh] w-full resize-y border-2 border-seam bg-ink p-4 font-mono text-[12px] leading-relaxed text-phosphor focus:border-phosphor focus:outline-none"
             />
-            <button type="button" onClick={handleRawSave} disabled={saving} className={`${BUTTON} mt-2`}>
+            <button type="button" onClick={handleRawSave} aria-busy={saving} disabled={saving} className={`${BUTTON} mt-2`}>
               {saving ? "Saving..." : "Save raw JSON"}
             </button>
           </div>
@@ -404,7 +404,7 @@ function SettingsEditor({ config, schema: rawSchema, schemaMissing, saving, save
               >
                 Discard
               </button>
-              <button type="button" onClick={handleSave} disabled={saving || errorCount > 0} className={BUTTON}>
+              <button type="button" onClick={handleSave} aria-busy={saving} disabled={saving || errorCount > 0} className={BUTTON}>
                 {saving ? "Saving..." : "Save"}
               </button>
             </div>

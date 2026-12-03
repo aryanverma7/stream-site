@@ -1,5 +1,6 @@
 "use client";
 
+import { WidgetLoader } from "@/components/WidgetLoader";
 import { clock } from "@/lib/editorApi";
 import { routeHash } from "@/lib/useHashRoute";
 import { useFixList, type FixItem } from "@/lib/useFixList";
@@ -20,7 +21,7 @@ export function fixHref(i: FixItem): string {
 
 /** Every open comment on every edit's latest version, by edit. */
 export function FixListView() {
-  const { groups, error } = useFixList();
+  const { groups, loaded, error } = useFixList();
   return (
     <section className="space-y-6">
       <h2 tabIndex={-1} className="stencil tilt slam text-4xl">
@@ -31,7 +32,8 @@ export function FixListView() {
           {error}
         </p>
       )}
-      {!error && groups.length === 0 && <p className="text-sm text-dim">Nothing open.</p>}
+      {!loaded && !error && <WidgetLoader label="Loading the fix list" />}
+      {loaded && !error && groups.length === 0 && <p className="text-sm text-dim">Nothing open.</p>}
       {groups.map((g) => (
         <div key={g[0].edit_id} className="space-y-2">
           <h3 className="label text-sm text-dim">

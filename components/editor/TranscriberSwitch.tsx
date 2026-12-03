@@ -1,5 +1,6 @@
 "use client";
 
+import { BusyButton } from "@/components/BusyButton";
 import { useEffect, useState } from "react";
 import { useTranscriber } from "@/lib/useTranscriber";
 
@@ -38,15 +39,14 @@ export function TranscriberSwitch({ now = () => Date.now() / 1000 }: { now?: () 
 
   return (
     <div className="relative flex items-center">
-      <button
-        type="button"
+      <BusyButton
         role="switch"
         aria-checked={t.enabled}
-        onClick={() => void t.setEnabled(!t.enabled)}
+        onClick={() => t.setEnabled(!t.enabled)}
         className={`${pop} ${t.enabled ? "bg-ink text-phosphor" : "text-ink hover:bg-ink hover:text-phosphor"}`}
       >
         Transcriber: {t.enabled ? "On" : "Paused"}
-      </button>
+      </BusyButton>
       <button
         type="button"
         aria-label="Transcriber options"

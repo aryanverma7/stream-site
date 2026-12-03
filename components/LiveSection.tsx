@@ -1,5 +1,6 @@
 "use client";
 
+import { WidgetLoader } from "@/components/WidgetLoader";
 import { useLiveStatus } from "@/lib/useLiveStatus";
 import { useSiteConfig } from "@/lib/useSiteConfig";
 import { TwitchEmbed } from "./TwitchEmbed";
@@ -32,7 +33,7 @@ export function LiveSection() {
       <div className="mx-auto flex max-w-6xl flex-col gap-8">
         <header className="flex flex-wrap items-end justify-between gap-4">
           <h2 className="stencil tilt slam text-[clamp(3rem,9vw,5.5rem)] text-phosphor">
-            {live === null ? "Checking status..." : live ? "Live now" : "Offline"}
+            {live === null ? <WidgetLoader label="Checking status" className="text-[0.6em]" /> : live ? "Live now" : "Offline"}
           </h2>
           {live && socialLinks.youtube && (
             <a

@@ -1,5 +1,6 @@
 "use client";
 
+import { WidgetLoader } from "@/components/WidgetLoader";
 import { useEffect, useRef, useState } from "react";
 import { parseChatMessage, ChatMessage } from "@/lib/parseChatMessage";
 
@@ -32,6 +33,7 @@ const RETRY_MAX_MS = 30_000;
 
 export function MergedChat({ schedule = later }: { schedule?: Later }) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [open, setOpen] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -43,6 +45,7 @@ export function MergedChat({ schedule = later }: { schedule?: Later }) {
     const connect = () => {
       ws = new WebSocket(`${protocol}//${window.location.host}/ws/widgets?widget=chat`);
       ws.onopen = () => {
+        setOpen(true);
         delay = 1000; // connected again: the next drop starts the backoff over
       };
       ws.onmessage = (event) => {
@@ -53,6 +56,7 @@ export function MergedChat({ schedule = later }: { schedule?: Later }) {
       };
       ws.onclose = () => {
         if (stopped) return;
+        setOpen(false);
         cancelRetry = schedule(connect, delay);
         delay = Math.min(delay * 2, RETRY_MAX_MS);
       };
@@ -74,7 +78,8 @@ export function MergedChat({ schedule = later }: { schedule?: Later }) {
 
   return (
     <div ref={scrollRef} className="absolute inset-0 flex flex-col gap-1.5 overflow-y-auto bg-ink/60 p-3">
-      {messages.length === 0 && <p className="label text-xs text-dim">Waiting for chat...</p>}
+      {messages.length === 0 &&
+        (open ? <p className="label text-xs text-dim">No messages yet</p> : <WidgetLoader label="Connecting to chat" className="text-base" />)}
       {messages.map((msg, i) => (
         <div key={i} className="text-sm leading-snug text-phosphor">
           <span

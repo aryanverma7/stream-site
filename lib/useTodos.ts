@@ -16,6 +16,7 @@ export interface Todo {
  */
 export function useTodos(): {
   todos: Todo[];
+  loaded: boolean;
   error: string | null;
   /** Each resolves true on success, so a form keeps what was typed when the server refuses it. */
   add: (text: string) => Promise<boolean>;
@@ -23,12 +24,14 @@ export function useTodos(): {
   remove: (id: number) => Promise<boolean>;
 } {
   const [todos, setTodos] = useState<Todo[]>([]);
+  const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const run = useCallback(async (action?: () => Promise<unknown>) => {
     try {
       if (action) await action();
       setTodos((await editorApi<{ todos: Todo[] }>("/todos")).todos);
+      setLoaded(true);
       setError(null);
       return true;
     } catch (e) {
@@ -44,6 +47,7 @@ export function useTodos(): {
 
   return {
     todos,
+    loaded,
     error,
     add: (text) => run(() => editorApi("/todos", { method: "POST", body: { text } })),
     update: (id, change) => run(() => editorApi(`/todos/${id}`, { method: "PATCH", body: change })),

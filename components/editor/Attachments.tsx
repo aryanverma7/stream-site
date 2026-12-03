@@ -1,5 +1,6 @@
 "use client";
 
+import { WidgetLoader } from "@/components/WidgetLoader";
 import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent } from "react";
 import { editorApi } from "@/lib/editorApi";
 import { dropToken, withToken } from "@/lib/googleToken";
@@ -117,7 +118,7 @@ function Thumb({ a, onOpen }: { a: Attachment; onOpen(url: string): void }) {
     };
   }, [a.id]);
   if (failed) return <span className="text-[10px] text-dim">{a.name} (not available)</span>;
-  if (!url) return <span className="inline-block h-12 w-16 border-2 border-seam bg-ink" aria-label={`Loading ${a.name}`} />;
+  if (!url) return <span className="inline-flex h-12 w-16 items-center justify-center border-2 border-seam bg-ink"><WidgetLoader bare label={`Loading ${a.name}`} className="text-base" /></span>;
   return (
     <button type="button" aria-label={`Open ${a.name}`} onClick={() => onOpen(url)}>
       {/* eslint-disable-next-line @next/next/no-img-element -- a blob: URL of a Drive image */}

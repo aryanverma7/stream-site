@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
-import { render, waitFor, cleanup } from "@testing-library/react";
+import { act, render, waitFor, cleanup } from "@testing-library/react";
 import { MergedChat } from "./MergedChat";
 
 class MockWebSocket {
@@ -39,9 +39,12 @@ describe("MergedChat", () => {
     expect(MockWebSocket.instances[0].url).toContain("/ws/widgets?widget=chat");
   });
 
-  it("shows a waiting message before any chat arrives", () => {
-    const { getByText } = render(<MergedChat />);
-    expect(getByText(/waiting for chat/i)).toBeTruthy();
+  it("shows a loader until connected, then says there are no messages yet", () => {
+    const { getByText, getByRole, queryByRole } = render(<MergedChat />);
+    expect(getByRole("status", { name: "Connecting to chat" })).toBeTruthy();
+    act(() => MockWebSocket.instances[0].onopen?.());
+    expect(queryByRole("status")).toBeNull();
+    expect(getByText("No messages yet")).toBeTruthy();
   });
 
   it("renders an incoming valid chat message", async () => {

@@ -1,5 +1,7 @@
 "use client";
 
+import { BusyButton } from "@/components/BusyButton";
+import { WidgetLoader } from "@/components/WidgetLoader";
 import { useState } from "react";
 import { useStorage, type StorageFile } from "@/lib/useStorage";
 import { useDeletions, type DeleteKind } from "@/lib/useDeletions";
@@ -53,32 +55,33 @@ export function StorageView({ username }: { username: string }) {
         </p>
       )}
 
+      {!storage && !error && <WidgetLoader label="Loading storage" />}
+
       {paused !== null && (
         <div role="alert" className="space-y-2 border border-amber p-4 text-amber">
           <p>
             The Mac Mini&apos;s clock is behind the last time it saw (since {when(paused)}), so deletes, reminders and backups are paused.
           </p>
-          <button
-            type="button"
+          <BusyButton
             onClick={async () => {
               const yes = await ask.confirm({
                 title: "Trust the clock again?",
                 message: "Pending deletes get at most an hour from now.",
                 confirmLabel: "Trust the clock",
               });
-              if (yes) resetClock();
+              if (yes) await resetClock();
             }}
             className={btn}
           >
             Trust the clock again
-          </button>
+          </BusyButton>
         </div>
       )}
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div className={panel}>
           <h3 className="label text-sm text-dim">Google Drive</h3>
-          <p>{drive === null ? "…" : !drive.connected ? "Not connected" : drive.error ?? (drive.layout ? "Connected" : "Connected, folders not set up")}</p>
+          <p>{drive === null ? (storage || error ? "Not known" : <WidgetLoader label="Checking Drive" className="text-base" />) : !drive.connected ? "Not connected" : drive.error ?? (drive.layout ? "Connected" : "Connected, folders not set up")}</p>
           {storage?.quota && (
             <p className="text-sm text-dim">
               {size(storage.quota.usage)} used

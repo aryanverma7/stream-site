@@ -1,6 +1,7 @@
 "use client";
 
-import { Loading } from "@/components/Loading";
+import { BusyButton } from "@/components/BusyButton";
+import { PageLoader } from "@/components/PageLoader";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { editorApi } from "@/lib/editorApi";
 import { useEdit } from "@/lib/useEdit";
@@ -128,7 +129,7 @@ export function EditView({
     return (
       <section className="space-y-5">
         {heading}
-        {error ? <p className="text-rec">{error}</p> : <p className="text-xl"><Loading /></p>}
+        {error ? <p className="text-rec">{error}</p> : <PageLoader fill label="Loading the video" />}
       </section>
     );
   }
@@ -224,8 +225,7 @@ export function EditView({
       )}
 
       {isAdmin && latest && (
-        <button
-          type="button"
+        <BusyButton
           onClick={async () => {
             const yes = await ask.confirm({
               title: `Start over on v${latest.version}?`,
@@ -234,12 +234,12 @@ export function EditView({
               danger: true,
             });
             if (!yes) return;
-            run(() => editorApi(`/iterations/${latest.id}/start-over`, { method: "POST" }).then(refresh));
+            await run(() => editorApi(`/iterations/${latest.id}/start-over`, { method: "POST" }).then(refresh));
           }}
           className={btn}
         >
           Start over on v{latest.version}
-        </button>
+        </BusyButton>
       )}
 
       <UploadDrop editId={editId} projectId={projectId} disabled={locked} onUploaded={refresh} />

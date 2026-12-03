@@ -1,5 +1,6 @@
 "use client";
 
+import { WidgetLoader } from "@/components/WidgetLoader";
 import { useState } from "react";
 import { useMiniGames, type ActiveBet, type Dare } from "@/lib/useMiniGames";
 
@@ -51,13 +52,13 @@ function BetCard({ bet, busy, act }: { bet: ActiveBet; busy: boolean; act: (p: s
 
       {bet.counter ? (
         <div className="mb-3 flex flex-wrap items-center gap-2">
-          <button type="button" disabled={busy} className={QUIET} onClick={() => act("bets/counter", { delta: -1 })}>
+          <button type="button" disabled={busy} aria-busy={busy} className={QUIET} onClick={() => act("bets/counter", { delta: -1 })}>
             −1
           </button>
           <span className="stencil px-3 text-5xl tabular-nums text-phosphor" aria-label={bet.counter.label}>
             {bet.counter.value}
           </span>
-          <button type="button" disabled={busy} className={HOT} onClick={() => act("bets/counter", { delta: 1 })}>
+          <button type="button" disabled={busy} aria-busy={busy} className={HOT} onClick={() => act("bets/counter", { delta: 1 })}>
             +1 {bet.counter.label}
           </button>
           <span className="text-xs text-dim">
@@ -66,6 +67,7 @@ function BetCard({ bet, busy, act }: { bet: ActiveBet; busy: boolean; act: (p: s
           <button
             type="button"
             disabled={busy}
+              aria-busy={busy}
             className={armed === "finish" ? HOT : BUTTON}
             onClick={() => tap("finish", () => void act("bets/finish"))}
           >
@@ -79,6 +81,7 @@ function BetCard({ bet, busy, act }: { bet: ActiveBet; busy: boolean; act: (p: s
               key={o}
               type="button"
               disabled={busy}
+              aria-busy={busy}
               className={armed === o ? HOT : BUTTON}
               onClick={() => tap(o, () => void act("bets/resolve", { winner: o }))}
             >
@@ -90,13 +93,14 @@ function BetCard({ bet, busy, act }: { bet: ActiveBet; busy: boolean; act: (p: s
 
       <div className="flex flex-wrap gap-2">
         {bet.phase === "open" && (
-          <button type="button" disabled={busy} className={QUIET} onClick={() => act("bets/lock")}>
+          <button type="button" disabled={busy} aria-busy={busy} className={QUIET} onClick={() => act("bets/lock")}>
             Lock now
           </button>
         )}
         <button
           type="button"
           disabled={busy}
+              aria-busy={busy}
           className={QUIET}
           onClick={() => tap("cancel", () => void act("bets/cancel"))}
         >
@@ -131,22 +135,22 @@ function DareCard({ dare, busy, act }: { dare: Dare; busy: boolean; act: (p: str
       <div className="flex flex-wrap gap-2">
         {dare.phase === "pending" ? (
           <>
-            <button type="button" disabled={busy} className={HOT} onClick={() => act("dares/accept")}>
+            <button type="button" disabled={busy} aria-busy={busy} className={HOT} onClick={() => act("dares/accept")}>
               Accept
             </button>
-            <button type="button" disabled={busy} className={BUTTON} onClick={() => act("dares/decline")}>
+            <button type="button" disabled={busy} aria-busy={busy} className={BUTTON} onClick={() => act("dares/decline")}>
               Decline & refund
             </button>
-            <button type="button" disabled={busy} className={QUIET} onClick={() => act("dares/skip")}>
+            <button type="button" disabled={busy} aria-busy={busy} className={QUIET} onClick={() => act("dares/skip")}>
               Skip (stop the voice)
             </button>
           </>
         ) : (
           <>
-            <button type="button" disabled={busy} className={HOT} onClick={() => act("dares/done")}>
+            <button type="button" disabled={busy} aria-busy={busy} className={HOT} onClick={() => act("dares/done")}>
               Done
             </button>
-            <button type="button" disabled={busy} className={BUTTON} onClick={() => act("dares/failed")}>
+            <button type="button" disabled={busy} aria-busy={busy} className={BUTTON} onClick={() => act("dares/failed")}>
               Failed
             </button>
           </>
@@ -174,6 +178,7 @@ export function GamesPanel() {
         ? "Give 2 to 4 options, comma separated"
         : null;
 
+  const loading = !state && !error;
   const bets = state?.bets;
   const dares = state?.dares;
 
@@ -183,7 +188,9 @@ export function GamesPanel() {
 
       <div className="slab relative p-6">
         <h3 className="stencil tilt mb-4 text-4xl text-phosphor">Dare</h3>
-        {dares?.current ? (
+        {loading ? (
+          <WidgetLoader label="Loading dares" />
+        ) : dares?.current ? (
           <DareCard dare={dares.current} busy={busy} act={act} />
         ) : (
           <p className="text-sm text-dim">
@@ -196,7 +203,9 @@ export function GamesPanel() {
 
       <div className="slab relative p-6">
         <h3 className="stencil tilt mb-4 text-4xl text-phosphor">Bet</h3>
-        {bets?.active ? (
+        {loading ? (
+          <WidgetLoader label="Loading bets" />
+        ) : bets?.active ? (
           // Keyed by bet so a click armed on one bet can never fire on the next.
           <BetCard key={bets.active.id} bet={bets.active} busy={busy} act={act} />
         ) : (
@@ -214,6 +223,7 @@ export function GamesPanel() {
                   key={name}
                   type="button"
                   disabled={busy}
+              aria-busy={busy}
                   title={preset.question}
                   className={BUTTON}
                   onClick={() => act("bets/open", { preset: name })}

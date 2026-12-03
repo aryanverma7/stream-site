@@ -25,8 +25,9 @@ export interface FixItem {
 }
 
 /** Every open comment on every edit's latest version, grouped by edit in the server's (oldest first) order. */
-export function useFixList(): { groups: FixItem[][]; error: string | null } {
+export function useFixList(): { groups: FixItem[][]; loaded: boolean; error: string | null } {
   const [groups, setGroups] = useState<FixItem[][]>([]);
+  const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -35,9 +36,10 @@ export function useFixList(): { groups: FixItem[][]; error: string | null } {
         const byEdit = new Map<number, FixItem[]>();
         for (const i of items) byEdit.set(i.edit_id, [...(byEdit.get(i.edit_id) ?? []), i]);
         setGroups([...byEdit.values()]);
+        setLoaded(true);
       })
       .catch((e: Error) => setError(e.message));
   }, []);
 
-  return { groups, error };
+  return { groups, loaded, error };
 }

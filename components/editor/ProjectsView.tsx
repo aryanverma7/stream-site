@@ -1,5 +1,7 @@
 "use client";
 
+import { BusyButton } from "@/components/BusyButton";
+import { WidgetLoader } from "@/components/WidgetLoader";
 import { useState } from "react";
 import { duration, editorApi, recordDownload } from "@/lib/editorApi";
 import { routeHash } from "@/lib/useHashRoute";
@@ -58,7 +60,8 @@ function FileActions({ p, pending, role, onDownload, onDelete }: {
 
 /** Every project: VODs newest first, tapes oldest first with Combine / Uncombine, then clips from Twitch. */
 export function ProjectsView({ role, username }: { role: "admin" | "editor"; username: string }) {
-  const { vods, tapes, reels, twitch, twitchEdits, error, refresh } = useProjects();
+  const { vods, tapes, reels, twitch, twitchEdits, loaded, error, refresh } = useProjects();
+  const loading = !loaded && !error;
   // An Undo (or any delete appearing or finishing) changes the target too: refetch it.
   const deletions = useDeletions(() => refresh());
   const ask = useAsk();
@@ -84,13 +87,13 @@ export function ProjectsView({ role, username }: { role: "admin" | "editor"; use
 
   const rename = async (p: Project) => {
     const name = await ask.prompt({ title: `Rename ${p.name}`, label: "New name", initial: p.name, confirmLabel: "Rename" });
-    if (name && name !== p.name) run(() => editorApi(`/projects/${p.id}`, { method: "PATCH", body: { name } }).then(refresh));
+    if (name && name !== p.name) await run(() => editorApi(`/projects/${p.id}`, { method: "PATCH", body: { name } }).then(refresh));
   };
 
   const combine = async () => {
     const name = await ask.prompt({ title: "Combine into one reel", label: "Name for the combined reel", confirmLabel: "Combine" });
     if (!name) return;
-    run(async () => {
+    await run(async () => {
       await editorApi("/tapes/combine", { method: "POST", body: { project_ids: chosen, name } });
       setSelected([]);
       await refresh();
@@ -110,7 +113,8 @@ export function ProjectsView({ role, username }: { role: "admin" | "editor"; use
 
       <div className="space-y-2">
         <h3 className="label text-sm text-dim">VODs</h3>
-        {vods.length === 0 && <p className="text-sm text-dim">No VODs yet.</p>}
+        {loading && <WidgetLoader label="Loading VODs" />}
+        {!loading && vods.length === 0 && <p className="text-sm text-dim">No VODs yet.</p>}
         <ul className="grid gap-2">
           {vods.map((p) => {
             const pending = deletions.find("vod", p.id) ?? deletions.find("project", p.id);
@@ -126,9 +130,9 @@ export function ProjectsView({ role, username }: { role: "admin" | "editor"; use
                 {pending && <PendingDelete request={pending} onUndo={deletions.undo} me={me} />}
                 <span className="ml-auto flex flex-wrap items-center gap-2">
                   {role === "admin" && (
-                    <button type="button" onClick={() => rename(p)} className={btn}>
+                    <BusyButton onClick={() => rename(p)} className={btn}>
                       Rename
-                    </button>
+                    </BusyButton>
                   )}
                   <FileActions p={p} pending={pending} role={role} onDownload={() => download(p)} onDelete={() => setDeleting(p)} />
                 </span>
@@ -142,11 +146,12 @@ export function ProjectsView({ role, username }: { role: "admin" | "editor"; use
       <div className="space-y-2">
         <div className="flex items-center gap-3">
           <h3 className="label text-sm text-dim">Tapes</h3>
-          <button type="button" disabled={chosen.length < 2} onClick={combine} className={`${btn} ml-auto`}>
+          <BusyButton disabled={chosen.length < 2} onClick={combine} className={`${btn} ml-auto`}>
             Combine{chosen.length >= 2 ? ` ${chosen.length}` : ""}
-          </button>
+          </BusyButton>
         </div>
-        {tapes.length === 0 && <p className="text-sm text-dim">No tapes yet.</p>}
+        {loading && <WidgetLoader label="Loading tapes" />}
+        {!loading && tapes.length === 0 && <p className="text-sm text-dim">No tapes yet.</p>}
         <ul className="grid gap-2">
           {tapes.map((c) => {
             const reel = c.reel_edit_id === null ? undefined : reels[c.reel_edit_id];
@@ -180,9 +185,9 @@ export function ProjectsView({ role, username }: { role: "admin" | "editor"; use
                       </a>
                       {/* The reel lives in its first tape's project: one Uncombine, on that card. */}
                       {reel.project_id === c.id && !reelLocked && (
-                        <button type="button" onClick={() => run(() => editorApi(`/edits/${reel.id}/uncombine`, { method: "POST" }).then(refresh))} className={btn}>
+                        <BusyButton onClick={() => run(() => editorApi(`/edits/${reel.id}/uncombine`, { method: "POST" }).then(refresh))} className={btn}>
                           Uncombine
-                        </button>
+                        </BusyButton>
                       )}
                     </span>
                   )}
@@ -195,7 +200,7 @@ export function ProjectsView({ role, username }: { role: "admin" | "editor"; use
         </ul>
       </div>
 
-      <TwitchClips projects={twitch} edits={twitchEdits} deletions={deletions} me={me} />
+      <TwitchClips loading={loading} projects={twitch} edits={twitchEdits} deletions={deletions} me={me} />
 
       {deleting && (
         <DeleteDialog
