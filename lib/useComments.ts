@@ -49,6 +49,7 @@ export function useComments(
   } = {},
 ) {
   const [comments, setComments] = useState<Comment[]>([]);
+  const [loaded, setLoaded] = useState(false);
   // undefined: not known yet. null: first visit. A failed call shows nothing as new.
   const [previousSeen, setPreviousSeen] = useState<number | null | undefined>(undefined);
   const [all, setAll] = useState<queue.Entry[]>(() => queue.list());
@@ -64,6 +65,8 @@ export function useComments(
       setAll(queue.list());
     } catch {
       // keep what is on screen
+    } finally {
+      setLoaded(true);
     }
   }, [iterationId]);
 
@@ -148,6 +151,7 @@ export function useComments(
   return {
     role,
     comments,
+    loaded,
     unsent: all.filter((e) => e.username === username && (e.kind === "reply" || e.iterationId === iterationId)),
     // Saved before entries had a username: nobody's flush sends them, so the person decides.
     legacy: all.filter((e) => !e.username && (e.kind === "reply" ? comments.some((c) => c.id === e.commentId) : e.iterationId === iterationId)),

@@ -1,6 +1,6 @@
 "use client";
 
-import { Loading } from "@/components/Loading";
+import { WidgetLoader } from "@/components/WidgetLoader";
 import { useVideoRecommendations } from "@/lib/useVideoRecommendations";
 
 /**
@@ -12,7 +12,7 @@ export function OfflineRecommendations() {
   const { videos, loading } = useVideoRecommendations();
 
   if (loading) {
-    return <p className="text-lg"><Loading label="Loading recommendations..." /></p>;
+    return <WidgetLoader label="Loading recommendations" />;
   }
 
   if (videos.length === 0) {

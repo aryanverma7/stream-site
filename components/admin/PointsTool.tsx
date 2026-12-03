@@ -42,6 +42,7 @@ export function PointsTool() {
           <button
             type="button"
             onClick={() => checkBalance(username)}
+            aria-busy={balanceLoading}
             disabled={balanceLoading || !username}
             className="wallpaper label px-4 py-2 text-xs disabled:opacity-40"
           >
@@ -80,6 +81,7 @@ export function PointsTool() {
           <button
             type="button"
             onClick={() => grantPoints(grantUsername, Number(amount))}
+            aria-busy={grantLoading}
             disabled={grantLoading || !grantUsername || !amount}
             className="wallpaper label px-4 py-2 text-xs disabled:opacity-40"
           >

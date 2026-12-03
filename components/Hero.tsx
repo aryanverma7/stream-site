@@ -1,5 +1,6 @@
 "use client";
 
+import { WidgetLoader } from "@/components/WidgetLoader";
 import { useEffect, useState, type CSSProperties } from "react";
 import dynamic from "next/dynamic";
 import { useLiveStatus } from "@/lib/useLiveStatus";
@@ -14,7 +15,11 @@ const Spheres = dynamic(
       : import("./HeroScene2").then((m) => m.HeroScene2),
   {
     ssr: false,
-    loading: () => <div className="absolute inset-0" style={{ background: "#d80f1d" }} />,
+    loading: () => (
+      <div className="absolute inset-0" style={{ background: "#d80f1d" }}>
+        <WidgetLoader overlay label="Loading the card" className="text-2xl" />
+      </div>
+    ),
   },
 );
 
@@ -132,7 +137,7 @@ export function Hero() {
             }`}
           >
             {live === null ? (
-              "Tuning…"
+              <WidgetLoader label="Tuning…" className="text-sm" />
             ) : live ? (
               <>
                 <span className="rec-dot inline-block h-2.5 w-2.5 rounded-full bg-phosphor" aria-hidden />

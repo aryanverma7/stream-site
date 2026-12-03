@@ -177,8 +177,8 @@ describe("EditorShell", () => {
   it("announces the notice through a status region that is always there", async () => {
     window.location.hash = "#/";
     backend({ "/me": ADMIN });
-    const { getByRole } = render(<EditorShell />);
-    expect(getByRole("status").textContent).toBe("");
+    const { getAllByRole } = render(<EditorShell />);
+    expect(getAllByRole("status")[0].textContent).toBe(""); // the page loader is a status too
   });
 
   it("leaves Esc to a text field, a select, an editable area and an IME", async () => {

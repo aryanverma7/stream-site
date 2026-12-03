@@ -1,5 +1,6 @@
 "use client";
 
+import { WidgetLoader } from "@/components/WidgetLoader";
 import { useAdminLogs } from "@/lib/useAdminLogs";
 
 export function LogViewer() {
@@ -13,11 +14,14 @@ export function LogViewer() {
           type="button"
           onClick={refresh}
           disabled={loading}
+          aria-busy={loading}
           className="menu-pop label border-2 border-phosphor bg-ink px-3 py-1.5 text-xs text-phosphor shadow-[3px_3px_0_var(--field-deep)] hover:bg-phosphor hover:text-ink disabled:opacity-40"
         >
           {loading ? "Refreshing..." : "Refresh"}
         </button>
       </div>
+
+      {loading && lines.length === 0 && <WidgetLoader label="Loading logs" />}
 
       {error && <p className="text-sm text-rec">Couldn&apos;t reach the backend - try refreshing.</p>}
 

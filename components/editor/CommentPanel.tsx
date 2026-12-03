@@ -1,5 +1,7 @@
 "use client";
 
+import { BusyButton } from "@/components/BusyButton";
+import { WidgetLoader } from "@/components/WidgetLoader";
 import { useEffect, useRef, useState } from "react";
 import type { Comment, CommentsApi } from "@/lib/useComments";
 import { CommentItem } from "./CommentItem";
@@ -77,6 +79,7 @@ export function CommentPanel({
           ))}
         </div>
       </div>
+      {cm.loaded === false && <WidgetLoader label="Loading comments" />}
       {cm.error && <p role="alert" className="text-rec">{cm.error}</p>}
       {cm.failed.map((f) => (
         <p key={f.client_id} role="alert" className="border-2 border-rec p-2 text-rec">
@@ -98,9 +101,9 @@ export function CommentPanel({
                 </span>
                 <p className="whitespace-pre-wrap break-words">{String(e.payload.body ?? "")}</p>
                 <div className="flex gap-2">
-                  <button type="button" onClick={() => void cm.sendLegacyAsMe(e.client_id)} className="menu-pop label border-2 border-field px-2 py-0.5 text-[10px] text-phosphor hover:bg-field hover:text-ink">
+                  <BusyButton onClick={() => cm.sendLegacyAsMe(e.client_id)} className="menu-pop label border-2 border-field px-2 py-0.5 text-[10px] text-phosphor hover:bg-field hover:text-ink">
                     Send as me
-                  </button>
+                  </BusyButton>
                   <button type="button" onClick={() => cm.discardLegacy(e.client_id)} className="menu-pop label border-2 border-seam px-2 py-0.5 text-[10px] text-dim hover:border-rec hover:text-rec">
                     Discard
                   </button>

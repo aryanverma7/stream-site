@@ -1,6 +1,7 @@
 "use client";
 
-import { Loading } from "@/components/Loading";
+import { PageLoader } from "@/components/PageLoader";
+import { WidgetLoader } from "@/components/WidgetLoader";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { editorApi } from "@/lib/editorApi";
 import { routeHash } from "@/lib/useHashRoute";
@@ -146,7 +147,7 @@ export function ReviewPlayer(props: ReviewPlayerProps) {
       </section>
     );
   // after a version switch the old version's data must not render under the new id
-  if (!data || data.iteration.id !== iterationId) return <p className="text-xl"><Loading /></p>;
+  if (!data || data.iteration.id !== iterationId) return <PageLoader fill label="Loading the version" />;
   return <Watch key={`${iterationId}-${attempt}`} {...props} data={data} retry={() => setAttempt(attempt + 1)} partner={partner} editReady={editReady} seen={seen} editName={edit?.name ?? "Untitled"} />;
 }
 
@@ -433,7 +434,7 @@ function Watch({ projectId, editId, iterationId, seekS, role, username, now = Da
           <div ref={box} className="relative space-y-2 self-start border-2 border-phosphor bg-ink p-2 shadow-[8px_8px_0_var(--field-deep)]">
             <PlaybackBar problem={problem} />
             <div className="relative">
-            {buffering && <Loading overlay label="Buffering…" />}
+            {buffering && <WidgetLoader overlay label="Buffering…" />}
             <video
               key={videoKey}
               onWaiting={() => setBuffering(true)}

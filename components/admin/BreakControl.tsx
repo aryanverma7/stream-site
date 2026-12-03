@@ -1,5 +1,6 @@
 "use client";
 
+import { WidgetLoader } from "@/components/WidgetLoader";
 import { useState } from "react";
 import { useBreakTimer } from "@/lib/useBreakTimer";
 
@@ -33,7 +34,9 @@ export function BreakControl() {
       <div className="slab relative p-6">
         <h3 className="stencil tilt mb-4 text-4xl text-phosphor">Break screen</h3>
 
-        {state?.active ? (
+        {!state && !error ? (
+          <WidgetLoader label="Loading the break timer" />
+        ) : state?.active ? (
           <>
             <div className="flex items-baseline gap-3">
               <span
@@ -61,6 +64,7 @@ export function BreakControl() {
               key={preset}
               type="button"
               disabled={busy}
+              aria-busy={busy}
               onClick={() => start(preset, message)}
               className="menu-pop label border-2 border-phosphor bg-ink px-4 py-2.5 text-sm text-phosphor hover:bg-phosphor hover:text-ink disabled:opacity-40"
             >
@@ -90,6 +94,7 @@ export function BreakControl() {
           <button
             type="button"
             disabled={busy}
+              aria-busy={busy}
             onClick={() => start(chosen, message)}
             className="wallpaper label px-5 py-2 text-xs disabled:opacity-40"
           >
@@ -99,6 +104,7 @@ export function BreakControl() {
             <button
               type="button"
               disabled={busy}
+              aria-busy={busy}
               onClick={() => stop()}
               className="menu-pop label border-2 border-rec px-5 py-2 text-xs text-rec hover:bg-rec hover:text-ink disabled:opacity-40"
             >

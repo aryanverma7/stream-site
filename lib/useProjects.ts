@@ -51,8 +51,9 @@ const EMPTY: ProjectsData = { vods: [], tapes: [], reels: {}, twitch: [], twitch
  *
  * ponytail: one GET per tape and twitch project; a `reel` field on GET /projects if the list ever gets long.
  */
-export function useProjects(): ProjectsData & { error: string | null; refresh: () => Promise<void> } {
+export function useProjects(): ProjectsData & { loaded: boolean; error: string | null; refresh: () => Promise<void> } {
   const [data, setData] = useState<ProjectsData>(EMPTY);
+  const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
@@ -73,6 +74,7 @@ export function useProjects(): ProjectsData & { error: string | null; refresh: (
       });
       const vods = projects.filter((p) => p.kind !== "tape" && p.kind !== "twitch");
       setData({ vods, tapes, reels, twitch, twitchEdits });
+      setLoaded(true);
       setError(null);
     } catch (e) {
       setError((e as Error).message);
@@ -84,5 +86,5 @@ export function useProjects(): ProjectsData & { error: string | null; refresh: (
     refresh();
   }, [refresh]);
 
-  return { ...data, error, refresh };
+  return { ...data, loaded, error, refresh };
 }

@@ -1,5 +1,7 @@
 "use client";
 
+import { BusyButton } from "@/components/BusyButton";
+import { WidgetLoader } from "@/components/WidgetLoader";
 import { useState } from "react";
 import { editorApi } from "@/lib/editorApi";
 import { routeHash } from "@/lib/useHashRoute";
@@ -69,9 +71,9 @@ export function SourceLine({ project, disabled, onChanged }: {
         <p className="min-w-0">
           From Twitch · source: <SourceLink project={project} />
         </p>
-        <button type="button" disabled={disabled} onClick={change} className={btn}>
+        <BusyButton disabled={disabled} onClick={change} className={btn}>
           Change link
-        </button>
+        </BusyButton>
       </div>
       {error && (
         <p role="alert" className="text-rec">
@@ -150,7 +152,7 @@ function NewTwitchClip() {
           {error}
         </p>
       )}
-      <button type="submit" disabled={busy || !name.trim() || !url.trim()} className={`${btn} justify-self-start`}>
+      <button type="submit" aria-busy={busy} disabled={busy || !name.trim() || !url.trim()} className={`${btn} justify-self-start`}>
         Create
       </button>
     </form>
@@ -158,7 +160,8 @@ function NewTwitchClip() {
 }
 
 /** The Projects page's "Clips from Twitch": each project with its source and its one output's status and game. */
-export function TwitchClips({ projects, edits, deletions, me }: {
+export function TwitchClips({ loading = false, projects, edits, deletions, me }: {
+  loading?: boolean;
   projects: Project[];
   /** Each project's one output, by project id. */
   edits: Record<number, Edit>;
@@ -175,7 +178,8 @@ export function TwitchClips({ projects, edits, deletions, me }: {
         </button>
       </div>
       {adding && <NewTwitchClip />}
-      {projects.length === 0 && <p className="text-sm text-dim">No clips from Twitch yet.</p>}
+      {loading && <WidgetLoader label="Loading clips from Twitch" />}
+      {!loading && projects.length === 0 && <p className="text-sm text-dim">No clips from Twitch yet.</p>}
       <ul className="grid gap-2">
         {projects.map((p) => {
           const edit = edits[p.id];

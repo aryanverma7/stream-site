@@ -1,6 +1,6 @@
 "use client";
 
-import { Loading } from "@/components/Loading";
+import { PageLoader } from "@/components/PageLoader";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { parseHash, routeHash, useHashRoute, type Route } from "@/lib/useHashRoute";
 import { useEditorMe, type EditorMe } from "@/lib/useEditorMe";
@@ -212,7 +212,7 @@ export function EditorShell({ transfers }: { transfers?: ReactNode }) {
             {notice?.arrived ? notice.text : ""}
           </p>
           {error && <p className="text-rec">{error}</p>}
-          {!me && !error && <p className="text-xl"><Loading /></p>}
+          {!me && !error && <PageLoader label="Loading the editor" />}
           {me && (
             <>
               {inProjects && <Breadcrumb route={route} names={names} />}

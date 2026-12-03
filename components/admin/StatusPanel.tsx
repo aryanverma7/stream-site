@@ -1,5 +1,6 @@
 "use client";
 
+import { WidgetLoader } from "@/components/WidgetLoader";
 import {
   STATUS_POLL_INTERVAL_MS,
   useAdminStatus,
@@ -562,6 +563,7 @@ export function StatusPanel() {
             type="button"
             onClick={refresh}
             disabled={loading}
+            aria-busy={loading}
             className="menu-pop label border-2 border-phosphor bg-ink px-3 py-1.5 text-xs text-phosphor shadow-[3px_3px_0_var(--field-deep)] hover:bg-phosphor hover:text-ink disabled:opacity-40"
           >
             {loading ? "Refreshing..." : "Refresh"}
@@ -581,6 +583,8 @@ export function StatusPanel() {
             : "Couldn't reach the backend - try refreshing."}
         </p>
       )}
+
+      {loading && !status && <WidgetLoader label="Loading status" />}
 
       {status && <Summary feeds={feeds} />}
 

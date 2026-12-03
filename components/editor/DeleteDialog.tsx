@@ -92,6 +92,7 @@ export function DeleteDialog({
           </button>
           <button
             type="submit"
+            aria-busy={busy}
             disabled={typed !== label || busy}
             className="menu-pop label border-2 border-rec bg-rec px-4 py-2 text-sm text-ink shadow-[4px_4px_0_var(--phosphor)] disabled:opacity-40"
           >

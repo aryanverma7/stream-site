@@ -50,7 +50,7 @@ describe("VodReadyPopup", () => {
     editorBackend({ "/notifications": () => new Promise((r) => (resolve = r)), "POST /notifications/seen": { ok: true } });
     const { getByRole, findByRole, queryByRole, getByText } = render(<Bell role="editor" />);
     fireEvent.click(getByRole("button", { name: /Notifications/ }));
-    expect(getByText("Nothing yet.")).toBeTruthy();
+    expect(getByText("Loading notifications")).toBeTruthy();
     resolve({ items: [ev(9, "vod_ready")], unseen: 1 });
     await findByRole("dialog");
     fireEvent.keyDown(document.body, { key: "Escape" });

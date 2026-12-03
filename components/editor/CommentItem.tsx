@@ -1,5 +1,6 @@
 "use client";
 
+import { BusyButton } from "@/components/BusyButton";
 import { useState } from "react";
 import { formatTime } from "@/lib/timecode";
 import { routeHash } from "@/lib/useHashRoute";
@@ -87,15 +88,14 @@ export function CommentItem({
       ) : (
         <div className="space-y-1">
           <textarea aria-label="Edit comment" className="h-16 w-full border-2 border-seam bg-ink p-1 focus:border-phosphor focus:outline-none" value={editing} onChange={(e) => setEditing(e.target.value)} />
-          <button
-            type="button"
+          <BusyButton
             className={btn}
             onClick={async () => {
               if (await cm.edit(c.id, { body: editing })) setEditing(null);
             }}
           >
             Save
-          </button>{" "}
+          </BusyButton>{" "}
           <button type="button" className={btn} onClick={() => setEditing(null)}>
             Cancel
           </button>

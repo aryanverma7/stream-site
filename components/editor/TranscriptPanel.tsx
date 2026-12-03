@@ -1,9 +1,10 @@
 "use client";
 
+import { BusyButton } from "@/components/BusyButton";
 import { useEffect, useRef, useState } from "react";
 import { clock } from "@/lib/editorApi";
 import { useTranscript, type Segment } from "@/lib/useTranscript";
-import { Loading } from "@/components/Loading";
+import { WidgetLoader } from "@/components/WidgetLoader";
 import { srtName, toSrt } from "@/lib/srt";
 
 const btn = "menu-pop label border-2 border-phosphor bg-ink px-2 py-1 text-[11px] text-phosphor hover:bg-phosphor hover:text-ink";
@@ -54,19 +55,19 @@ export function TranscriptPanel({ iterationId, currentTime, onSeek, fileName = "
 
   return (
     <section aria-label="Transcript" className="space-y-2">
-      {tr.status === null && !tr.error && <Loading />}
+      {tr.status === null && !tr.error && <WidgetLoader label="Loading the transcript" />}
       {tr.status === "none" && (
-        <button type="button" className={btn} onClick={() => void tr.request()}>
+        <BusyButton className={btn} onClick={tr.request}>
           Make transcript
-        </button>
+        </BusyButton>
       )}
       {tr.status === "queued" && <p className="text-amber">Waiting for the PC</p>}
       {tr.status === "running" && <p className="text-amber">Transcribing…</p>}
       {tr.error && <p role="alert" className="text-rec">{tr.error}</p>}
       {tr.status === "failed" && (
-        <button type="button" className={btn} onClick={() => void tr.request()}>
+        <BusyButton className={btn} onClick={tr.request}>
           Try again
-        </button>
+        </BusyButton>
       )}
       {tr.status === "done" && segments.length === 0 && <p className="text-dim">No speech found</p>}
       {tr.status === "done" && segments.length > 0 && (

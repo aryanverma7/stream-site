@@ -1,5 +1,8 @@
 "use client";
 
+import { useBusy } from "@/lib/useBusy";
+import { BusyButton } from "@/components/BusyButton";
+import { WidgetLoader } from "@/components/WidgetLoader";
 import { useCallback, useEffect, useState } from "react";
 import { editorApi } from "@/lib/editorApi";
 import { formatTime } from "@/lib/timecode";
@@ -59,6 +62,7 @@ export function LiveLinks({ iterationId, reloadKey = 0 }: { iterationId?: number
     <div className="space-y-1">
       <h4 className="osd text-lg text-phosphor">Live links</h4>
       {error && <p className="text-xs text-rec">{error}</p>}
+      {!links && !error && <WidgetLoader label="Loading links" className="text-sm" />}
       {links && !shown.length && <p className="text-xs text-dim">None</p>}
       <ul className="space-y-1">
         {shown.map((l) => (
@@ -71,9 +75,9 @@ export function LiveLinks({ iterationId, reloadKey = 0 }: { iterationId?: number
             ) : (
               <>
                 <span className="text-xs text-dim">expires in {left(l.expires_at)}</span>
-                <button type="button" className={btn} onClick={() => void revoke(l)}>
+                <BusyButton className={btn} onClick={() => revoke(l)}>
                   Revoke
-                </button>
+                </BusyButton>
               </>
             )}
           </li>
@@ -120,7 +124,7 @@ export function SharePanel({ iterationId, version }: { iterationId: number; vers
               ))}
             </select>
           </label>
-          <button type="button" className={btn} disabled={busy} onClick={() => void create()}>
+          <button type="button" className={btn} aria-busy={busy} disabled={busy} onClick={() => void create()}>
             Make link
           </button>
         </div>
@@ -175,6 +179,7 @@ export function GuestNotesPanel({ iterationId, onSeek, onApproved }: { iteration
   useEffect(() => {
     void load();
   }, [load]);
+  const [busy, run] = useBusy(); // one for both buttons: approve and reject send the same notes
   if (!guests.length) return null;
   const toggle = (ids: number[], on: boolean) =>
     setPicked((p) => {
@@ -225,10 +230,10 @@ export function GuestNotesPanel({ iterationId, onSeek, onApproved }: { iteration
       ))}
       {error && <p role="alert" className="text-xs text-rec">{error}</p>}
       <div className="flex gap-2">
-        <button type="button" className={btn} disabled={!picked.size} onClick={() => void act("approve")}>
+        <button type="button" className={btn} aria-busy={busy} disabled={busy || !picked.size} onClick={() => void run(() => act("approve"))}>
           Approve selected
         </button>
-        <button type="button" className={btn} disabled={!picked.size} onClick={() => void act("reject")}>
+        <button type="button" className={btn} aria-busy={busy} disabled={busy || !picked.size} onClick={() => void run(() => act("reject"))}>
           Reject selected
         </button>
       </div>

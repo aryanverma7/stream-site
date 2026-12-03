@@ -1,5 +1,6 @@
 "use client";
 
+import { WidgetLoader } from "@/components/WidgetLoader";
 import { useEffect, useState } from "react";
 import { recordDownload } from "@/lib/editorApi";
 import { routeHash } from "@/lib/useHashRoute";
@@ -59,6 +60,7 @@ export function HomeView({ role, username }: { role: "admin" | "editor"; usernam
         </p>
       )}
       {home && <NoticeBoard notices={home.notices ?? []} role={role} onChanged={() => void refresh()} />}
+      {!home && !error && <WidgetLoader label="Loading home" />}
       <QuotaCard />
       {home && (
         <>

@@ -1,5 +1,6 @@
 "use client";
 
+import { WidgetLoader } from "@/components/WidgetLoader";
 import { useEffect, useState } from "react";
 import { useBell, type BellItem } from "@/lib/useBell";
 import { routeHash } from "@/lib/useHashRoute";
@@ -63,7 +64,11 @@ export function Bell({ role }: { role: "admin" | "editor" }) {
       </button>
       {open && (
         <div id="bell-panel" className="dialog-in slab-flat absolute right-0 z-40 mt-3 max-h-[70vh] w-80 max-w-[calc(100vw-2rem)] overflow-y-auto text-phosphor">
-          {bell.items.length === 0 ? (
+          {!bell.loaded ? (
+            <div className="p-4">
+              <WidgetLoader label="Loading notifications" className="text-base" />
+            </div>
+          ) : bell.items.length === 0 ? (
             <p className="p-4 text-sm text-dim">Nothing yet.</p>
           ) : (
             <ul className="divide-y divide-seam">

@@ -1,6 +1,7 @@
 "use client";
 
-import { Loading } from "@/components/Loading";
+import { useBusy } from "@/lib/useBusy";
+import { PageLoader } from "@/components/PageLoader";
 import { useState } from "react";
 import { editorApi } from "@/lib/editorApi";
 import { routeHash } from "@/lib/useHashRoute";
@@ -26,6 +27,7 @@ export function ProjectView({ projectId, role, username }: { projectId: number; 
   const [newName, setNewName] = useState("");
   const [actionError, setActionError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [busy, once] = useBusy();
 
   // One h2 in the same place loading or loaded, so the focus the shell gives it survives the load.
   const heading = (
@@ -37,7 +39,7 @@ export function ProjectView({ projectId, role, username }: { projectId: number; 
     return (
       <section className="space-y-5">
         {heading}
-        {error ? <p className="text-rec">{error}</p> : <p className="text-xl"><Loading /></p>}
+        {error ? <p className="text-rec">{error}</p> : <PageLoader fill label="Loading the project" />}
       </section>
     );
   }
@@ -90,11 +92,11 @@ export function ProjectView({ projectId, role, username }: { projectId: number; 
             className="flex gap-2"
             onSubmit={(e) => {
               e.preventDefault();
-              addEdit();
+              void once(addEdit);
             }}
           >
             <input aria-label="New video or clip name" placeholder="Name" value={newName} onChange={(e) => setNewName(e.target.value)} className={field} />
-            <button type="submit" disabled={!!projectDelete || !newName.trim()} className={btn}>
+            <button type="submit" aria-busy={busy} disabled={busy || !!projectDelete || !newName.trim()} className={btn}>
               New video or clip
             </button>
           </form>

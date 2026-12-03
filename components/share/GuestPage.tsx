@@ -1,6 +1,7 @@
 "use client";
 
-import { Loading } from "@/components/Loading";
+import { PageLoader } from "@/components/PageLoader";
+import { WidgetLoader } from "@/components/WidgetLoader";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isTyping } from "@/lib/isTyping";
 import { formatTime } from "@/lib/timecode";
@@ -265,11 +266,7 @@ export function GuestPage() {
     );
   if (!view)
     return (
-      <Frame>
-        <main className="mx-auto max-w-xl p-6">
-          <p className="text-xl"><Loading /></p>
-        </main>
-      </Frame>
+      <PageLoader label="Loading the video" />
     );
   const src = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(view.file_id)}?alt=media&key=${encodeURIComponent(view.api_key)}`;
   const problem = playbackProblem(
@@ -290,7 +287,7 @@ export function GuestPage() {
           <div className="relative self-start border-2 border-phosphor bg-ink p-2 shadow-[8px_8px_0_var(--field-deep)]">
             <PlaybackBar problem={problem} />
             <div className="relative">
-            {buffering && <Loading overlay label="Buffering…" />}
+            {buffering && <WidgetLoader overlay label="Buffering…" />}
             <video
               ref={video}
               src={src}
