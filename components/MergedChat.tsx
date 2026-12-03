@@ -8,6 +8,7 @@ const MAX_MESSAGES = 50;
 const PLATFORM_COLORS: Record<string, string> = {
   twitch: "#9146FF",
   youtube: "#FF0000",
+  kick: "#53FC18",
 };
 
 /**
