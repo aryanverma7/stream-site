@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { arrange, DEFAULT_QUERY, formatPrice, isNew, pollDelay, sanitizeQuery, STORAGE_KEY, useFlatSearch, type Listing } from "./useFlatSearch";
+import { arrange, DEFAULT_QUERY, formatPrice, isNew, MAX_POLL_FAILS, pollDelay, sanitizeQuery, STORAGE_KEY, useFlatSearch, type Listing } from "./useFlatSearch";
 import { asFetchMock } from "@/lib/testUtils";
 
 const OPTIONS = { amenities: ["lift", "pool"], furnishing: ["furnished"], scraped: ["nobroker"], imported: ["acres99"], society: [], tenant: [], posted_by: [] };
@@ -100,6 +100,63 @@ describe("useFlatSearch", () => {
     });
     await waitFor(() => expect(result.current.job?.status).toBe("failed"));
     expect(result.current.error).toMatch(/Lost the search/);
+  });
+
+  function pollWith(answer: () => Promise<unknown>) {
+    let polls = 0;
+    global.fetch = asFetchMock(
+      vi.fn((url: string, init?: RequestInit) => {
+        if (url === "/api/flats/options") return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(OPTIONS) });
+        if (init?.method === "POST") return Promise.resolve({ ok: true, status: 202, json: () => Promise.resolve({ job: "j1" }) });
+        polls++;
+        return answer();
+      }),
+    );
+    return () => polls;
+  }
+  const notJson = () => Promise.reject(new SyntaxError("Unexpected token <"));
+
+  it("ends the job on 401 and says the session expired", async () => {
+    const polls = pollWith(() => Promise.resolve({ ok: false, status: 401, json: () => Promise.resolve({ error: "Unauthorized" }) }));
+    const { result } = renderHook(() => useFlatSearch({ pollMs: 2 }));
+    await act(async () => {
+      await result.current.search();
+    });
+    await waitFor(() => expect(result.current.job?.status).toBe("failed"));
+    expect(result.current.error).toMatch(/session expired/);
+    expect(result.current.sessionExpired).toBe(true);
+    expect(result.current.running).toBe(false);
+    expect(polls()).toBe(1);
+  });
+
+  it("ends the job on a 404 whose body is HTML", async () => {
+    const polls = pollWith(() => Promise.resolve({ ok: false, status: 404, json: notJson }));
+    const { result } = renderHook(() => useFlatSearch({ pollMs: 2 }));
+    await act(async () => {
+      await result.current.search();
+    });
+    await waitFor(() => expect(result.current.job?.status).toBe("failed"));
+    expect(result.current.error).toMatch(/Lost the search/);
+    expect(result.current.sessionExpired).toBe(false);
+    expect(polls()).toBe(1);
+  });
+
+  it("gives up after MAX_POLL_FAILS failures in a row", async () => {
+    vi.useFakeTimers();
+    try {
+      const polls = pollWith(() => Promise.reject(new TypeError("Failed to fetch")));
+      const { result } = renderHook(() => useFlatSearch({ pollMs: 2 }));
+      await act(async () => {
+        await result.current.search();
+      });
+      await act(() => vi.advanceTimersByTimeAsync(MAX_POLL_FAILS * 15_000));
+      expect(result.current.job?.status).toBe("failed");
+      expect(result.current.error).toMatch(/too long/);
+      expect(result.current.reconnecting).toBe(false);
+      expect(polls()).toBe(MAX_POLL_FAILS);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("falls back field by field when the saved search has wrong types", () => {

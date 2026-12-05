@@ -141,6 +141,19 @@ describe("useFlatImport", () => {
   });
 });
 
+describe("useFlatImport file read", () => {
+  it("says so when the file cannot be read, and posts nothing", async () => {
+    const fetchMock = vi.fn();
+    global.fetch = asFetchMock(fetchMock);
+    const file = { text: () => Promise.reject(new DOMException("gone", "NotReadableError")) } as File;
+    const { result } = renderHook(() => useFlatImport());
+    await act(() => result.current.uploadFile(file, "", "rent"));
+    expect(result.current.error).toMatch(/Couldn't read that file/);
+    expect(result.current.busy).toBe(false);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
 describe("uploadHint", () => {
   it("disables the upload until there is a file, and an address when the mode is From address", () => {
     expect(uploadHint(false, "https://x", "rent")).toMatch(/saved page/);

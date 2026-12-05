@@ -138,6 +138,9 @@ function loadQuery(storage: Storage | undefined): FlatQuery {
 }
 
 /** Wait before the next poll after `fails` failed polls in a row: doubling, at most 15 s. */
+/** Failed polls in a row (network errors, 5xx) after which the job is given up. */
+export const MAX_POLL_FAILS = 20;
+
 export const pollDelay = (pollMs: number, fails: number) => Math.min(pollMs * 2 ** fails, 15_000);
 
 /** "₹45,000/mo" when renting; lakh/crore when buying. */
@@ -191,6 +194,7 @@ export function useFlatSearch({ pollMs = 2000, storage = globalThis.localStorage
   const [error, setError] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
   const [reconnecting, setReconnecting] = useState(false);
+  const [sessionExpired, setSessionExpired] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const alive = useRef(true);
   const gen = useRef(0);
@@ -210,35 +214,39 @@ export function useFlatSearch({ pollMs = 2000, storage = globalThis.localStorage
   const setQuery = useCallback((patch: Partial<FlatQuery>) => setQueryState((q) => ({ ...q, ...patch })), []);
 
   /**
-   * Polls one job until the server says done/failed or no longer knows it (404). A network error, a 5xx or a
-   * body that is not JSON is a blip: keep polling with backoff and say "reconnecting". A newer search (gen) or
+   * Polls one job until the server says done/failed or refuses it. A 404 or any other 4xx (401/403 or a redirect to
+   * the login page: the session expired) ends the job. A network error, a 5xx or a 200 whose body is not a job is a
+   * blip: keep polling with backoff and say "reconnecting", up to MAX_POLL_FAILS in a row. A newer search (gen) or
    * unmount ends the loop.
    */
   const poll = useCallback(
     async (id: string, me: number) => {
       const stale = () => !alive.current || gen.current !== me;
+      const end = (message: string, expired = false) => {
+        setReconnecting(false);
+        setSessionExpired(expired);
+        setError(message);
+        setJob((j) => (j ? { ...j, status: "failed" } : j));
+      };
       let fails = 0;
       for (;;) {
         await new Promise<void>((r) => (timer.current = setTimeout(r, pollDelay(pollMs, fails))));
         if (stale()) return;
-        let res: Response;
-        let body: FlatJob;
+        let res: Response | null = null;
+        let body: FlatJob | null = null;
         try {
           res = await fetch(`/api/flats/search/${encodeURIComponent(id)}`, { credentials: "same-origin" });
           body = await res.json();
         } catch {
-          res = { status: 0, ok: false } as Response;
-          body = {} as FlatJob;
+          /* no answer (res null) or not JSON (res kept, with its real status) */
         }
         if (stale()) return;
-        if (res.status === 404) {
-          setReconnecting(false);
-          setError("Lost the search (the server no longer knows it). Search again.");
-          setJob((j) => (j ? { ...j, status: "failed" } : j));
-          return;
-        }
-        if (!res.ok || !body || typeof body.status !== "string") {
-          fails++;
+        const status = res?.status ?? 0;
+        if (status === 401 || status === 403 || res?.redirected) return end("Your session expired. Log in again.", true);
+        if (status === 404) return end("Lost the search (the server no longer knows it). Search again.");
+        if (status >= 400 && status < 500) return end(`The hub refused the search (status ${status}). Search again.`);
+        if (!res?.ok || !body || typeof body.status !== "string") {
+          if (++fails >= MAX_POLL_FAILS) return end("Lost touch with the hub for too long. Search again.");
           setReconnecting(true);
           continue;
         }
@@ -254,6 +262,7 @@ export function useFlatSearch({ pollMs = 2000, storage = globalThis.localStorage
   const search = useCallback(async () => {
     setStarting(true);
     setError(null);
+    setSessionExpired(false);
     try {
       storage?.setItem(STORAGE_KEY, JSON.stringify(query));
     } catch {
@@ -280,5 +289,5 @@ export function useFlatSearch({ pollMs = 2000, storage = globalThis.localStorage
   }, [query, storage, poll]);
 
   const running = starting || job?.status === "running";
-  return { options, query, setQuery, job, error, running, reconnecting, search };
+  return { options, query, setQuery, job, error, sessionExpired, running, reconnecting, search };
 }

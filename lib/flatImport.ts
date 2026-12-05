@@ -148,7 +148,13 @@ export function useFlatImport(win: Window | undefined = typeof window === "undef
     async (file: File, url: string, mode: Mode | null) => {
       const hint = uploadHint(true, url, mode);
       if (hint) return setState({ ...idle, error: hint });
-      return send(url.trim(), await file.text(), mode);
+      let html: string;
+      try {
+        html = await file.text();
+      } catch {
+        return setState({ ...idle, error: "Couldn't read that file. Save the page again and upload it." });
+      }
+      return send(url.trim(), html, mode);
     },
     [send],
   );

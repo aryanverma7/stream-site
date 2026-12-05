@@ -96,7 +96,7 @@ function MinMax({ min, max, onMin, onMax, unit }: { min: number | null; max: num
   );
 }
 
-function SearchPanel({ options, query: q, setQuery, error, running, reconnecting, search, job }: ReturnType<typeof useFlatSearch>) {
+function SearchPanel({ options, query: q, setQuery, error, sessionExpired, running, reconnecting, search, job }: ReturnType<typeof useFlatSearch>) {
   const [area, setArea] = useState("");
   const buy = q.mode === "buy";
   const addArea = () => {
@@ -257,6 +257,12 @@ function SearchPanel({ options, query: q, setQuery, error, running, reconnecting
       {error && (
         <p className="p3r-error" role="alert">
           {error}
+          {sessionExpired && (
+            <>
+              {" "}
+              <a href="/auth/login?next=/flats">Log in</a>
+            </>
+          )}
         </p>
       )}
       {job?.status === "running" && reconnecting && (
