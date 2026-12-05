@@ -121,4 +121,44 @@ describe("GamesPanel guards", () => {
     await waitFor(() => expect(queryByText("Bets & dares request failed (502)")).toBeNull());
     vi.useRealTimers();
   });
+
+  it("hides the game switch on a backend with no game field", async () => {
+    backend(IDLE);
+    const { findByText, queryByRole } = render(<GamesPanel />);
+    await findByText("win");
+    expect(queryByRole("group", { name: "Current game" })).toBeNull();
+  });
+
+  it("shows the current game and posts a new one", async () => {
+    let game = "valorant";
+    const mock = vi.fn((url: string, init?: RequestInit) => {
+      if (init?.method === "POST") game = JSON.parse(String(init.body)).game;
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve(init?.method === "POST" ? { ok: true, game } : { ...IDLE, game }),
+      });
+    });
+    global.fetch = asFetchMock(mock);
+    const { findByRole } = render(<GamesPanel />);
+    expect(await findByRole("button", { name: "Valorant", pressed: true })).toBeTruthy();
+    fireEvent.click(await findByRole("button", { name: "GTA 6" }));
+    await waitFor(() => expect(posts(mock)).toContainEqual(["/api/game", { game: "gta6" }]));
+    expect(await findByRole("button", { name: "GTA 6", pressed: true })).toBeTruthy();
+  });
+
+  it("shows the backend's message when the switch is refused", async () => {
+    const mock = vi.fn((url: string, init?: RequestInit) =>
+      Promise.resolve(
+        init?.method === "POST"
+          ? { ok: false, status: 400, json: () => Promise.resolve({ error: "Unknown game" }) }
+          : { ok: true, status: 200, json: () => Promise.resolve({ ...IDLE, game: "deadlock" }) },
+      ),
+    );
+    global.fetch = asFetchMock(mock);
+    const { findByRole, findByText } = render(<GamesPanel />);
+    fireEvent.click(await findByRole("button", { name: "Valorant" }));
+    expect(await findByText("Unknown game")).toBeTruthy();
+    expect(await findByRole("button", { name: "Deadlock", pressed: true })).toBeTruthy();
+  });
 });

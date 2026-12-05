@@ -47,7 +47,11 @@ export interface Dare {
   seconds_left?: number;
 }
 
+export type Game = "valorant" | "deadlock" | "gta6";
+
 export interface MiniGames {
+  /** The game being played; absent on a backend older than the switch. */
+  game?: Game;
   bets: {
     enabled: boolean;
     active: ActiveBet | null;
@@ -120,7 +124,7 @@ export function useMiniGames(): {
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok || data.ok === false) {
-          setActionError(String(data.reason ?? `Request failed (${res.status})`));
+          setActionError(String(data.reason ?? data.error ?? `Request failed (${res.status})`));
           return false;
         }
         return true;
