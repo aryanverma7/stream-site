@@ -2,7 +2,7 @@
 
 import { WidgetLoader } from "@/components/WidgetLoader";
 import { useState } from "react";
-import { useMiniGames, type ActiveBet, type Dare } from "@/lib/useMiniGames";
+import { useMiniGames, type ActiveBet, type Dare, type Game } from "@/lib/useMiniGames";
 
 const BUTTON =
   "menu-pop label border-2 border-phosphor bg-ink px-4 py-2.5 text-sm text-phosphor hover:bg-phosphor hover:text-ink disabled:opacity-40";
@@ -11,6 +11,43 @@ const QUIET =
 const HOT = "wallpaper label px-5 py-2.5 text-sm disabled:opacity-40";
 const INPUT =
   "border-2 border-seam bg-ink px-3 py-2 text-sm text-phosphor hover:border-dim focus:border-phosphor focus:outline-none";
+
+const GAMES: [Game, string][] = [
+  ["valorant", "Valorant"],
+  ["deadlock", "Deadlock"],
+  ["gta6", "GTA 6"],
+];
+
+/** Which game is on: decides whether the B key reads credits or the screen settles bets. */
+function GameSwitch({ game, busy, act }: { game: Game; busy: boolean; act: (p: string, b?: unknown) => Promise<boolean> }) {
+  const [asked, setAsked] = useState<Game | null>(null);
+  return (
+    <div className="slab relative p-6">
+      <h3 className="stencil tilt mb-4 text-4xl text-phosphor">Current game</h3>
+      <div role="group" aria-label="Current game" className="mb-3 grid max-w-md grid-cols-3">
+        {GAMES.map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={game === id}
+            aria-busy={busy && asked === id}
+            disabled={busy}
+            className={`whitespace-nowrap !px-2 ${game === id ? HOT : QUIET} ${busy && asked === id ? "animate-pulse" : ""}`}
+            onClick={async () => {
+              if (id === game) return;
+              setAsked(id);
+              await act("game", { game: id });
+              setAsked(null);
+            }}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <p className="text-sm text-dim">Valorant: B key reads credits. Deadlock / GTA 6: B key ignored, the screen settles bets.</p>
+    </div>
+  );
+}
 
 /**
  * Settling pays out points, so a result takes two clicks: the first arms
@@ -185,6 +222,8 @@ export function GamesPanel() {
   return (
     <div className="flex flex-col gap-6">
       {error && <p className="text-sm text-rec">{error}</p>}
+
+      {state?.game && <GameSwitch game={state.game} busy={busy} act={act} />}
 
       <div className="slab relative p-6">
         <h3 className="stencil tilt mb-4 text-4xl text-phosphor">Dare</h3>
