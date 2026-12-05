@@ -96,15 +96,49 @@ export const DEFAULT_QUERY: FlatQuery = {
 
 export const STORAGE_KEY = "flats.lastSearch";
 
+const strs = (v: unknown) => Array.isArray(v) && v.every((x) => typeof x === "string");
+const num = (v: unknown) => typeof v === "number" && Number.isFinite(v);
+const numOrNull = (v: unknown) => v === null || num(v);
+const strOrNull = (v: unknown) => v === null || typeof v === "string";
+
+/** What each saved field must look like to be used; anything else falls back to the default. */
+const VALID: { [K in keyof FlatQuery]: (v: unknown) => boolean } = {
+  mode: (v) => v === "rent" || v === "buy",
+  city: (v) => typeof v === "string",
+  areas: strs,
+  bhk: (v) => Array.isArray(v) && v.every(num),
+  price_min: numOrNull,
+  price_max: numOrNull,
+  carpet_min: numOrNull,
+  carpet_max: numOrNull,
+  furnishing: strs,
+  must_have: strs,
+  society: (v) => v === "strict" || v === "likely" || v === "any",
+  tenant: strOrNull,
+  posted_by: strOrNull,
+  radius_km: num,
+  sources: strs,
+  include_imported: (v) => typeof v === "boolean",
+};
+
+/** A saved search, field by field: a field of the wrong type gets its default, never a crash. */
+export function sanitizeQuery(saved: unknown): FlatQuery {
+  const s = saved && typeof saved === "object" && !Array.isArray(saved) ? (saved as Record<string, unknown>) : {};
+  const out = { ...DEFAULT_QUERY } as Record<string, unknown>;
+  for (const k of Object.keys(VALID) as (keyof FlatQuery)[]) if (VALID[k](s[k])) out[k] = s[k];
+  return out as unknown as FlatQuery;
+}
+
 function loadQuery(storage: Storage | undefined): FlatQuery {
   try {
-    const saved = JSON.parse(storage?.getItem(STORAGE_KEY) ?? "null");
-    if (saved && typeof saved === "object") return { ...DEFAULT_QUERY, ...saved };
+    return sanitizeQuery(JSON.parse(storage?.getItem(STORAGE_KEY) ?? "null"));
   } catch {
-    /* a corrupt entry is just no entry */
+    return DEFAULT_QUERY; // a corrupt entry is just no entry
   }
-  return DEFAULT_QUERY;
 }
+
+/** Wait before the next poll after `fails` failed polls in a row: doubling, at most 15 s. */
+export const pollDelay = (pollMs: number, fails: number) => Math.min(pollMs * 2 ** fails, 15_000);
 
 /** "₹45,000/mo" when renting; lakh/crore when buying. */
 export function formatPrice(rupees: number | null, mode: Mode): string {
@@ -156,6 +190,7 @@ export function useFlatSearch({ pollMs = 2000, storage = globalThis.localStorage
   const [job, setJob] = useState<FlatJob | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
+  const [reconnecting, setReconnecting] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const alive = useRef(true);
   const gen = useRef(0);
@@ -174,25 +209,43 @@ export function useFlatSearch({ pollMs = 2000, storage = globalThis.localStorage
 
   const setQuery = useCallback((patch: Partial<FlatQuery>) => setQueryState((q) => ({ ...q, ...patch })), []);
 
-  /** Polls one job until it stops running; a newer search (gen) or unmount ends the loop. */
+  /**
+   * Polls one job until the server says done/failed or no longer knows it (404). A network error, a 5xx or a
+   * body that is not JSON is a blip: keep polling with backoff and say "reconnecting". A newer search (gen) or
+   * unmount ends the loop.
+   */
   const poll = useCallback(
     async (id: string, me: number) => {
-      const wait = () => new Promise<void>((r) => (timer.current = setTimeout(r, pollMs)));
-      try {
-        for (;;) {
-          await wait();
-          if (!alive.current || gen.current !== me) return;
-          const res = await fetch(`/api/flats/search/${encodeURIComponent(id)}`, { credentials: "same-origin" });
-          const body = await res.json();
-          if (!alive.current || gen.current !== me) return;
-          if (!res.ok) throw new Error(body.error ?? `status ${res.status}`);
-          setJob(body);
-          if (body.status !== "running") return;
+      const stale = () => !alive.current || gen.current !== me;
+      let fails = 0;
+      for (;;) {
+        await new Promise<void>((r) => (timer.current = setTimeout(r, pollDelay(pollMs, fails))));
+        if (stale()) return;
+        let res: Response;
+        let body: FlatJob;
+        try {
+          res = await fetch(`/api/flats/search/${encodeURIComponent(id)}`, { credentials: "same-origin" });
+          body = await res.json();
+        } catch {
+          res = { status: 0, ok: false } as Response;
+          body = {} as FlatJob;
         }
-      } catch (err) {
-        if (!alive.current || gen.current !== me) return;
-        setError(err instanceof Error ? err.message : "Lost the search");
-        setJob((j) => (j ? { ...j, status: "failed" } : j));
+        if (stale()) return;
+        if (res.status === 404) {
+          setReconnecting(false);
+          setError("Lost the search (the server no longer knows it). Search again.");
+          setJob((j) => (j ? { ...j, status: "failed" } : j));
+          return;
+        }
+        if (!res.ok || !body || typeof body.status !== "string") {
+          fails++;
+          setReconnecting(true);
+          continue;
+        }
+        fails = 0;
+        setReconnecting(false);
+        setJob(body);
+        if (body.status !== "running") return;
       }
     },
     [pollMs],
@@ -217,6 +270,7 @@ export function useFlatSearch({ pollMs = 2000, storage = globalThis.localStorage
       if (res.status === 409) throw new Error("A search is already running. Wait for it to finish.");
       if (!res.ok) throw new Error(body.error ?? `Search failed (${res.status})`);
       setJob({ status: "running", progress: [], result: null, error: null });
+      setReconnecting(false);
       void poll(body.job, ++gen.current);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Search failed");
@@ -226,5 +280,5 @@ export function useFlatSearch({ pollMs = 2000, storage = globalThis.localStorage
   }, [query, storage, poll]);
 
   const running = starting || job?.status === "running";
-  return { options, query, setQuery, job, error, running, search };
+  return { options, query, setQuery, job, error, running, reconnecting, search };
 }

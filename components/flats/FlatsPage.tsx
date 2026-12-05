@@ -96,7 +96,7 @@ function MinMax({ min, max, onMin, onMax, unit }: { min: number | null; max: num
   );
 }
 
-function SearchPanel({ options, query: q, setQuery, error, running, search, job }: ReturnType<typeof useFlatSearch>) {
+function SearchPanel({ options, query: q, setQuery, error, running, reconnecting, search, job }: ReturnType<typeof useFlatSearch>) {
   const [area, setArea] = useState("");
   const buy = q.mode === "buy";
   const addArea = () => {
@@ -257,6 +257,11 @@ function SearchPanel({ options, query: q, setQuery, error, running, search, job 
       {error && (
         <p className="p3r-error" role="alert">
           {error}
+        </p>
+      )}
+      {job?.status === "running" && reconnecting && (
+        <p className="p3r-note" role="status">
+          Lost touch with the hub, reconnecting…
         </p>
       )}
       {job?.status === "running" && (

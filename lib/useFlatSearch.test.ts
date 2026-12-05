@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { arrange, formatPrice, isNew, STORAGE_KEY, useFlatSearch, type Listing } from "./useFlatSearch";
+import { arrange, DEFAULT_QUERY, formatPrice, isNew, pollDelay, sanitizeQuery, STORAGE_KEY, useFlatSearch, type Listing } from "./useFlatSearch";
 import { asFetchMock } from "@/lib/testUtils";
 
 const OPTIONS = { amenities: ["lift", "pool"], furnishing: ["furnished"], scraped: ["nobroker"], imported: ["acres99"], society: [], tenant: [], posted_by: [] };
@@ -63,6 +63,56 @@ describe("useFlatSearch", () => {
     expect(again.result.current.query.areas).toEqual(["Wakad"]);
   });
 
+  it("keeps polling through a network error, a non-JSON body and a 5xx, saying reconnecting", async () => {
+    let polls = 0;
+    let release = () => {};
+    const gate = new Promise<void>((r) => (release = r));
+    const running = { status: 200, json: () => Promise.resolve({ status: "running", progress: [], result: null, error: null }) };
+    const mock = vi.fn((url: string, init?: RequestInit) => {
+      if (url === "/api/flats/options") return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(OPTIONS) });
+      if (init?.method === "POST") return Promise.resolve({ ok: true, status: 202, json: () => Promise.resolve({ job: "j1" }) });
+      polls++;
+      if (polls === 1) return Promise.resolve({ ok: true, ...running });
+      if (polls === 2) return Promise.reject(new TypeError("Failed to fetch"));
+      if (polls === 3) return Promise.resolve({ ok: true, status: 200, json: () => Promise.reject(new SyntaxError("Unexpected token <")) });
+      if (polls === 4) return Promise.resolve({ ok: false, status: 502, json: () => Promise.resolve({ error: "Bad gateway" }) });
+      return gate.then(() => ({ ok: true, status: 200, json: () => Promise.resolve({ status: "done", progress: [], result: RESULT, error: null }) }));
+    });
+    global.fetch = asFetchMock(mock);
+    const { result } = renderHook(() => useFlatSearch({ pollMs: 2 }));
+    await act(async () => {
+      await result.current.search();
+    });
+    await waitFor(() => expect(result.current.reconnecting).toBe(true));
+    expect(result.current.job?.status).toBe("running");
+    expect(result.current.error).toBeNull();
+    release();
+    await waitFor(() => expect(result.current.job?.status).toBe("done"));
+    expect(result.current.reconnecting).toBe(false);
+    expect(polls).toBe(5);
+  });
+
+  it("ends the job when the server no longer knows it (404)", async () => {
+    backend({ "GET /api/flats/options": () => ({ body: OPTIONS }), "POST /api/flats/search": () => ({ status: 202, body: { job: "j1" } }) });
+    const { result } = renderHook(() => useFlatSearch({ pollMs: 2 }));
+    await act(async () => {
+      await result.current.search();
+    });
+    await waitFor(() => expect(result.current.job?.status).toBe("failed"));
+    expect(result.current.error).toMatch(/Lost the search/);
+  });
+
+  it("falls back field by field when the saved search has wrong types", () => {
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({ mode: "lease", city: "Pune", areas: "Baner", bhk: [2, "3"], must_have: ["pool"], price_max: "50000", price_min: 10000, society: "strict", tenant: 4, radius_km: null, include_imported: "yes", sources: [1] }),
+    );
+    backend({ "GET /api/flats/options": () => ({ body: OPTIONS }) });
+    const { result } = renderHook(() => useFlatSearch({ pollMs: 5 }));
+    expect(result.current.query).toEqual({ ...DEFAULT_QUERY, city: "Pune", must_have: ["pool"], price_min: 10000, society: "strict" });
+    for (const junk of [null, 5, "x", [1, 2], { areas: null }]) expect(sanitizeQuery(junk)).toEqual(DEFAULT_QUERY);
+  });
+
   it("says a search is already running on 409", async () => {
     backend({ "GET /api/flats/options": () => ({ body: OPTIONS }), "POST /api/flats/search": () => ({ status: 409, body: { error: "A search is already running" } }) });
     const { result } = renderHook(() => useFlatSearch({ pollMs: 5 }));
@@ -78,6 +128,11 @@ const L = (p: Partial<Listing>): Listing =>
   ({ source: "nobroker", id: "x", url: "", mode: "rent", price: null, bhk: 2, title: "", deposit: null, carpet_sqft: null, builtup_sqft: null, furnishing: null, floor: null, total_floors: null, society_name: null, locality: null, posted_by: null, posted_at: null, image: null, area: null, distance_km: null, society_score: 0, society_verdict: "standalone", society_reasons: [], unverified: [], also_on: [], first_seen: null, ...p }) as Listing;
 
 describe("helpers", () => {
+  it("backs off doubling up to 15 s", () => {
+    expect([0, 1, 2].map((f) => pollDelay(2000, f))).toEqual([2000, 4000, 8000]);
+    expect(pollDelay(2000, 10)).toBe(15000);
+  });
+
   it("formats rent in rupees and buying in lakh/crore", () => {
     expect(formatPrice(45000, "rent")).toBe("₹45,000/mo");
     expect(formatPrice(8_500_000, "buy")).toBe("₹85 L");

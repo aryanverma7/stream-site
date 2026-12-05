@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { bookmarklet, importPage, listenForImport, modeFromUrl, useFlatImport } from "./flatImport";
+import { bookmarklet, importPage, listenForImport, modeFromUrl, uploadHint, useFlatImport } from "./flatImport";
 import { asFetchMock } from "@/lib/testUtils";
 
 const PAGE = { type: "flat-import", url: "https://www.99acres.com/property-for-rent-in-baner-pune", html: "<html>x</html>" };
@@ -26,7 +26,15 @@ describe("listenForImport", () => {
   it("ignores a message from any other origin, and does not answer it", () => {
     const onPage = vi.fn();
     stop = listenForImport(window, onPage);
-    for (const origin of ["https://evil.example", "http://www.99acres.com", "https://99acres.com.evil.example", "null"]) {
+    for (const origin of [
+      "https://evil.example",
+      "http://www.99acres.com",
+      "https://99acres.com.evil.example",
+      "null",
+      "https://www.magicbricks.com",
+      "https://www.nobroker.in",
+      "https://www.squareyards.com",
+    ]) {
       expect(send(origin, PAGE).postMessage).not.toHaveBeenCalled();
     }
     expect(onPage).not.toHaveBeenCalled();
@@ -69,19 +77,59 @@ describe("useFlatImport", () => {
     window.location.hash = "";
   });
 
-  it("with #import, takes the bookmarklet's page, asks rent or buy when the address is silent, then imports", async () => {
+  it("with #import, shows what arrived and posts nothing until Import; asks rent or buy when the address is silent", async () => {
     window.location.hash = "#import";
     const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: () => Promise.resolve({ source: "housing", count: 7, mode: "buy" }) });
     global.fetch = asFetchMock(fetchMock);
     const { result } = renderHook(() => useFlatImport());
     act(() => void send("https://evil.example", { ...PAGE, url: "https://housing.com/in/pune" }));
-    expect(result.current.askMode).toBeNull();
+    expect(result.current.pending).toBeNull();
     act(() => void send("https://housing.com", { ...PAGE, url: "https://housing.com/in/pune" }));
+    expect(result.current.pending).toMatchObject({ origin: "https://housing.com", url: "https://housing.com/in/pune" });
+    expect(fetchMock).not.toHaveBeenCalled();
+    act(() => void result.current.confirm());
     await waitFor(() => expect(result.current.askMode?.url).toBe("https://housing.com/in/pune"));
+    expect(result.current.pending).toBeNull();
     expect(fetchMock).not.toHaveBeenCalled();
     act(() => void result.current.chooseMode("buy"));
     await waitFor(() => expect(result.current.message).toBe("Imported 7 listings from Housing.com"));
     expect(JSON.parse(fetchMock.mock.calls[0][1].body).mode).toBe("buy");
+  });
+
+  it("Discard drops the page without posting", () => {
+    window.location.hash = "#import";
+    const fetchMock = vi.fn();
+    global.fetch = asFetchMock(fetchMock);
+    const { result } = renderHook(() => useFlatImport());
+    act(() => void send("https://www.99acres.com", PAGE));
+    expect(result.current.pending?.url).toBe(PAGE.url);
+    act(() => result.current.discard());
+    expect(result.current.pending).toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("upload: From address needs the address; with Rent or Buy the address may be empty", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: () => Promise.resolve({ source: "acres99", count: 3, mode: "rent" }) });
+    global.fetch = asFetchMock(fetchMock);
+    const file = { text: () => Promise.resolve("<html>saved</html>") } as File;
+    const { result } = renderHook(() => useFlatImport());
+
+    await act(() => result.current.uploadFile(file, "  ", null));
+    expect(result.current.error).toMatch(/page address/);
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    await act(() => result.current.uploadFile(file, "", "rent"));
+    expect(result.current.message).toBe("Imported 3 listings from 99acres");
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ url: "", html: "<html>saved</html>", mode: "rent" });
+  });
+});
+
+describe("uploadHint", () => {
+  it("disables the upload until there is a file, and an address when the mode is From address", () => {
+    expect(uploadHint(false, "https://x", "rent")).toMatch(/saved page/);
+    expect(uploadHint(true, "", null)).toMatch(/page address/);
+    expect(uploadHint(true, "https://www.99acres.com/x", null)).toBeNull();
+    expect(uploadHint(true, "", "buy")).toBeNull();
   });
 });
 

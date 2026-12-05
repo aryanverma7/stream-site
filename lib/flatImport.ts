@@ -7,13 +7,18 @@
  */
 import { useCallback, useEffect, useState } from "react";
 
-export const IMPORT_ORIGINS = [
-  "https://www.99acres.com",
-  "https://housing.com",
-  "https://www.magicbricks.com",
-  "https://www.nobroker.in",
-  "https://www.squareyards.com",
-] as const;
+/** Only the two sites the hub may not fetch; the scraped ones never need importing. */
+export const IMPORT_ORIGINS = ["https://www.99acres.com", "https://housing.com"] as const;
+
+const ORIGIN_NAMES: Record<string, string> = { "https://www.99acres.com": "99acres", "https://housing.com": "Housing.com" };
+export const originName = (origin: string) => ORIGIN_NAMES[origin] ?? origin;
+
+/** Why an uploaded page cannot be sent yet, or null when it can. "From address" (mode null) needs the address. */
+export function uploadHint(hasFile: boolean, url: string, mode: Mode | null): string | null {
+  if (!hasFile) return "Choose a saved page.";
+  if (!mode && !url.trim()) return "Give the page address, or pick Rent or Buy.";
+  return null;
+}
 
 export const SITE_NAMES: Record<string, string> = {
   magicbricks: "MagicBricks",
@@ -94,6 +99,8 @@ export async function importPage(url: string, html: string, mode: Mode | null): 
 }
 
 export interface ImportState {
+  /** A page the bookmarklet sent, waiting for the owner's Import or Discard. Nothing is posted before that. */
+  pending: ImportedPage | null;
   /** A page waiting for the owner to say rent or buy. */
   askMode: { url: string; html: string } | null;
   busy: boolean;
@@ -101,41 +108,50 @@ export interface ImportState {
   error: string | null;
 }
 
+const idle: ImportState = { pending: null, askMode: null, busy: false, message: null, error: null };
+
 /**
- * The import panel's flow: when the page was opened with #import, listen for the bookmarklet; for either
- * path (message or uploaded file) take the mode from the address, ask when it says nothing, then POST.
+ * The import panel's flow: when the page was opened with #import, listen for the bookmarklet and show what
+ * arrived until the owner says Import or Discard; for either path (message or uploaded file) take the mode
+ * from the address, ask when it says nothing, then POST.
  */
 export function useFlatImport(win: Window | undefined = typeof window === "undefined" ? undefined : window) {
-  const [state, setState] = useState<ImportState>({ askMode: null, busy: false, message: null, error: null });
+  const [state, setState] = useState<ImportState>(idle);
 
   const send = useCallback(async (url: string, html: string, mode: Mode | null) => {
     const m = mode ?? modeFromUrl(url);
     if (!m) {
-      setState({ askMode: { url, html }, busy: false, message: null, error: null });
+      setState({ ...idle, askMode: { url, html } });
       return;
     }
-    setState({ askMode: null, busy: true, message: null, error: null });
+    setState({ ...idle, busy: true });
     try {
       const r = await importPage(url, html, m);
-      setState({ askMode: null, busy: false, error: null, message: `Imported ${r.count} listing${r.count === 1 ? "" : "s"} from ${siteName(r.source)}` });
+      setState({ ...idle, message: `Imported ${r.count} listing${r.count === 1 ? "" : "s"} from ${siteName(r.source)}` });
     } catch (err) {
-      setState({ askMode: null, busy: false, message: null, error: err instanceof Error ? err.message : "Import failed" });
+      setState({ ...idle, error: err instanceof Error ? err.message : "Import failed" });
     }
   }, []);
 
   useEffect(() => {
     if (!win || win.location.hash !== "#import") return;
-    return listenForImport(win, (p) => void send(p.url, p.html, null));
-  }, [win, send]);
+    return listenForImport(win, (p) => setState({ ...idle, pending: p }));
+  }, [win]);
 
+  const confirm = useCallback(() => state.pending && void send(state.pending.url, state.pending.html, null), [state.pending, send]);
+  const discard = useCallback(() => setState(idle), []);
   const chooseMode = useCallback(
     (mode: Mode) => state.askMode && void send(state.askMode.url, state.askMode.html, mode),
     [state.askMode, send],
   );
   const uploadFile = useCallback(
-    async (file: File, url: string, mode: Mode | null) => send(url.trim(), await file.text(), mode),
+    async (file: File, url: string, mode: Mode | null) => {
+      const hint = uploadHint(true, url, mode);
+      if (hint) return setState({ ...idle, error: hint });
+      return send(url.trim(), await file.text(), mode);
+    },
     [send],
   );
 
-  return { ...state, chooseMode, uploadFile, waiting: win?.location.hash === "#import" };
+  return { ...state, confirm, discard, chooseMode, uploadFile, waiting: win?.location.hash === "#import" };
 }
