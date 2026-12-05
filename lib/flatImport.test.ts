@@ -3,7 +3,7 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { bookmarklet, importPage, listenForImport, modeFromUrl, uploadHint, useFlatImport } from "./flatImport";
 import { asFetchMock } from "@/lib/testUtils";
 
-const PAGE = { type: "flat-import", url: "https://www.99acres.com/property-for-rent-in-baner-pune", html: "<html>x</html>" };
+const PAGE = { type: "flat-import", id: "click1", url: "https://www.99acres.com/property-for-rent-in-baner-pune", html: "<html>x</html>" };
 
 function send(origin: string, data: unknown) {
   const source = { postMessage: vi.fn() };
@@ -45,6 +45,7 @@ describe("listenForImport", () => {
     stop = listenForImport(window, onPage);
     send("https://housing.com", { ...PAGE, html: 5 });
     send("https://housing.com", "flat-import");
+    send("https://housing.com", { ...PAGE, id: undefined });
     expect(onPage).not.toHaveBeenCalled();
     send("https://housing.com", PAGE);
     send("https://housing.com", PAGE);
@@ -67,6 +68,7 @@ describe("bookmarklet", () => {
     expect(src).toContain('"https://hub.example"');
     expect(src).toContain('"/flats#import"');
     expect(src).toContain("w.postMessage(m,o)");
+    expect(src).toMatch(/id:Math\.random\(\)/); // a fresh id per click
     expect(() => new Function(src)).not.toThrow(); // it parses
   });
 });
@@ -106,6 +108,21 @@ describe("useFlatImport", () => {
     act(() => result.current.discard());
     expect(result.current.pending).toBeNull();
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("offers the same page again when a later click resends it, after Discard and after a failed import", async () => {
+    window.location.hash = "#import";
+    const fetchMock = vi.fn().mockResolvedValue({ ok: false, status: 400, json: () => Promise.resolve({ error: "No listings found" }) });
+    global.fetch = asFetchMock(fetchMock);
+    const { result } = renderHook(() => useFlatImport());
+    act(() => void send("https://www.99acres.com", PAGE));
+    act(() => result.current.discard());
+    act(() => void send("https://www.99acres.com", { ...PAGE, id: "click2" }));
+    expect(result.current.pending?.url).toBe(PAGE.url);
+    act(() => void result.current.confirm());
+    await waitFor(() => expect(result.current.error).toBe("No listings found"));
+    act(() => void send("https://www.99acres.com", { ...PAGE, id: "click3" }));
+    expect(result.current.pending?.url).toBe(PAGE.url);
   });
 
   it("upload: From address needs the address; with Rent or Buy the address may be empty", async () => {

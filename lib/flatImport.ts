@@ -52,7 +52,7 @@ export function bookmarklet(origin: string): string {
   const src =
     `(()=>{const o=${o},w=window.open(o+"/flats#import","flatimport");` +
     `if(!w){alert("Allow pop-ups for this site, then click the bookmark again.");return}` +
-    `const m={type:"flat-import",url:location.href,html:document.documentElement.outerHTML};let n=0;` +
+    `const m={type:"flat-import",id:Math.random().toString(36).slice(2)+Date.now().toString(36),url:location.href,html:document.documentElement.outerHTML};let n=0;` +
     `const t=setInterval(()=>{if(++n>60)return clearInterval(t);try{w.postMessage(m,o)}catch(e){}},500);` +
     `addEventListener("message",e=>{if(e.origin===o&&e.data==="flat-import-ok")clearInterval(t)})})()`;
   return "javascript:" + encodeURIComponent(src);
@@ -60,19 +60,19 @@ export function bookmarklet(origin: string): string {
 
 /**
  * Listens for the bookmarklet's message. Accepts it only from IMPORT_ORIGINS and only in the expected
- * shape; answers "flat-import-ok" so the bookmarklet stops resending, and hands each distinct page over once.
+ * shape; answers "flat-import-ok" so the bookmarklet stops resending, and hands each click (its `id`) over once,
+ * so the same page sent again by a later click is offered again.
  * Returns the unsubscribe function.
  */
 export function listenForImport(win: Window, onPage: (page: ImportedPage) => void): () => void {
   let last = "";
   const handler = (e: MessageEvent) => {
     if (!(IMPORT_ORIGINS as readonly string[]).includes(e.origin)) return;
-    const d = e.data as { type?: unknown; url?: unknown; html?: unknown } | null;
-    if (!d || d.type !== "flat-import" || typeof d.url !== "string" || typeof d.html !== "string") return;
+    const d = e.data as { type?: unknown; id?: unknown; url?: unknown; html?: unknown } | null;
+    if (!d || d.type !== "flat-import" || typeof d.id !== "string" || typeof d.url !== "string" || typeof d.html !== "string") return;
     (e.source as Window | null)?.postMessage("flat-import-ok", e.origin);
-    const key = d.url + "\n" + d.html.length;
-    if (key === last) return; // the bookmarklet resends until our answer arrives
-    last = key;
+    if (d.id === last) return; // one click resends until our answer arrives
+    last = d.id;
     onPage({ url: d.url, html: d.html, origin: e.origin });
   };
   win.addEventListener("message", handler);
