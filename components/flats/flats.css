@@ -1,0 +1,303 @@
+/*
+ * The flats page's own look (Persona 3 Reload style: night water, moonlight, slanted condensed menus).
+ * Everything is under .p3r so nothing leaks into the Persona 5 site. Original design: no game assets.
+ */
+.p3r {
+  --night: #04122b;
+  --deep: #0a2a5e;
+  --cyan: #3fd6ff;
+  --aqua: #8ff3ff;
+  --ice: #e8f7ff;
+  --muted: #a9c6dd;
+  --new: #c8f56a;
+  --edge: rgba(63, 214, 255, 0.55);
+  position: relative;
+  min-height: 100vh;
+  width: 100%;
+  overflow-x: hidden;
+  background: linear-gradient(180deg, var(--deep) 0%, #071d44 45%, var(--night) 100%);
+  color: var(--ice);
+  font-family: "Barlow", system-ui, sans-serif;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+.p3r :focus-visible {
+  outline: 2px solid var(--aqua) !important;
+  outline-offset: 2px !important;
+  box-shadow: 0 0 0 4px var(--night) !important;
+}
+.p3r a { color: var(--aqua); }
+
+/* ---------------------------------------------------------------- the sky */
+.p3r-sky { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
+.p3r-moon {
+  position: absolute;
+  top: -10vmin;
+  right: -8vmin;
+  width: 52vmin;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle at 42% 38%, #f6fcff 0%, #d6eef9 42%, #a6cde4 68%, rgba(166, 205, 228, 0) 71%);
+  box-shadow: 0 0 140px 50px rgba(143, 243, 255, 0.16);
+  opacity: 0.5;
+}
+.p3r-rings {
+  position: absolute;
+  top: -26vmin;
+  right: -24vmin;
+  width: 84vmin;
+  aspect-ratio: 1;
+  color: var(--cyan);
+  opacity: 0.35;
+  animation: p3r-turn 240s linear infinite;
+}
+.p3r-caustic {
+  position: absolute;
+  inset: -20%;
+  background:
+    radial-gradient(ellipse 38% 10% at 30% 62%, rgba(143, 243, 255, 0.1), transparent 70%),
+    radial-gradient(ellipse 30% 8% at 72% 78%, rgba(63, 214, 255, 0.09), transparent 70%),
+    repeating-linear-gradient(112deg, rgba(143, 243, 255, 0.04) 0 2px, transparent 2px 41px),
+    repeating-linear-gradient(68deg, rgba(143, 243, 255, 0.035) 0 1px, transparent 1px 57px);
+  mix-blend-mode: screen;
+  animation: p3r-shimmer 16s ease-in-out infinite alternate;
+}
+@keyframes p3r-turn { to { transform: rotate(360deg); } }
+@keyframes p3r-shimmer {
+  0% { transform: translate(0, 0) scale(1); opacity: 0.8; }
+  50% { opacity: 1; }
+  100% { transform: translate(-4%, 2%) scale(1.06); opacity: 0.7; }
+}
+
+/* ---------------------------------------------------------------- layout */
+.p3r-main { position: relative; z-index: 1; max-width: 1280px; margin: 0 auto; padding: 1.25rem 1rem 4rem; }
+.p3r-top { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+.p3r-back {
+  font: italic 700 1rem "Barlow Condensed", sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  text-decoration: none;
+}
+.p3r-back:hover { color: #fff; }
+.p3r-title {
+  margin: 1.5rem 0 0.25rem;
+  font: italic 800 clamp(3rem, 9vw, 6.5rem) / 0.85 "Barlow Condensed", sans-serif;
+  text-transform: uppercase;
+  letter-spacing: -0.01em;
+  transform: rotate(-4deg);
+  transform-origin: left bottom;
+  color: #fff;
+  text-shadow: 4px 4px 0 var(--deep), 0 0 32px rgba(63, 214, 255, 0.45);
+}
+.p3r-title span { color: var(--cyan); }
+.p3r-sub { margin: 0 0 1.5rem; color: var(--muted); }
+.p3r-grid { display: grid; gap: 1.25rem; }
+@media (min-width: 960px) {
+  .p3r-grid { grid-template-columns: 400px minmax(0, 1fr); align-items: start; }
+}
+.p3r-side { display: grid; gap: 1.25rem; }
+
+/* ---------------------------------------------------------------- panels */
+.p3r-panel {
+  position: relative;
+  padding: 1.25rem;
+  background: linear-gradient(160deg, rgba(16, 56, 118, 0.82), rgba(4, 18, 43, 0.9));
+  border: 1px solid var(--edge);
+  clip-path: polygon(0 0, calc(100% - 22px) 0, 100% 22px, 100% 100%, 0 100%);
+  backdrop-filter: blur(6px);
+}
+.p3r-panel::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 22px;
+  height: 22px;
+  background: linear-gradient(to top right, transparent calc(50% - 1px), var(--cyan) calc(50% - 1px) calc(50% + 0.5px), transparent calc(50% + 0.5px));
+}
+.p3r-h {
+  margin: 0 0 0.75rem;
+  font: italic 800 1.75rem / 1 "Barlow Condensed", sans-serif;
+  text-transform: uppercase;
+  color: #fff;
+}
+.p3r-h::before { content: ""; display: inline-block; width: 0.5em; height: 0.12em; margin: 0 0.35em 0.2em 0; background: var(--cyan); transform: skewX(-30deg); }
+.p3r-field { margin-top: 1rem; }
+.p3r-label {
+  display: block;
+  margin-bottom: 0.35rem;
+  font: italic 700 0.95rem "Barlow Condensed", sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--aqua);
+}
+.p3r-note { margin: 0.25rem 0 0; font-size: 0.875rem; color: var(--muted); }
+.p3r-row { display: flex; gap: 0.5rem; align-items: center; }
+.p3r-row > * { flex: 1; min-width: 0; }
+.p3r input[type="text"], .p3r input[type="number"], .p3r input[type="url"], .p3r select {
+  width: 100%;
+  padding: 0.5rem 0.65rem;
+  background: rgba(2, 10, 28, 0.75);
+  border: 1px solid rgba(63, 214, 255, 0.4);
+  color: #fff;
+  font: inherit;
+}
+.p3r input::placeholder { color: #7c9bb5; }
+.p3r input[type="checkbox"], .p3r input[type="radio"], .p3r input[type="range"] { accent-color: var(--cyan); }
+.p3r input[type="range"] { width: 100%; }
+.p3r-check { display: flex; gap: 0.5rem; align-items: center; margin-top: 0.35rem; }
+
+/* ---------------------------------------------------------------- menu (rent / buy) */
+.p3r-menu { display: flex; gap: 0.25rem; transform: rotate(-3deg); margin: 0.25rem 0 0.5rem; }
+.p3r-menu button {
+  position: relative;
+  padding: 0.1rem 1.6rem 0.1rem 1.1rem;
+  font: italic 800 2.6rem / 1.05 "Barlow Condensed", sans-serif;
+  text-transform: uppercase;
+  color: var(--muted);
+  background: transparent;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 18px) 100%, 0 100%);
+  transition: transform 120ms ease-out, color 120ms;
+}
+.p3r-menu button:hover { color: #fff; transform: translateX(4px); }
+.p3r-menu button[aria-pressed="true"] { background: var(--cyan); color: var(--night); }
+.p3r-menu button[aria-pressed="true"]::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 22px;
+  width: 5px;
+  background: #fff;
+  transform: skewX(-18deg);
+}
+
+/* ---------------------------------------------------------------- chips */
+.p3r-chips { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.p3r-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.3rem 0.95rem;
+  background: rgba(63, 214, 255, 0.13);
+  color: var(--ice);
+  font: italic 700 1rem "Barlow Condensed", sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+  transition: background 120ms, transform 120ms;
+}
+.p3r-chip:hover { background: rgba(63, 214, 255, 0.28); }
+.p3r-chip[aria-pressed="true"], .p3r-chip.is-on { background: var(--cyan); color: var(--night); }
+.p3r-chip button { color: inherit; font-weight: 800; padding: 0 0.15rem; }
+.p3r-society label {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0 0.5rem;
+  padding: 0.4rem 0.5rem;
+  border-left: 3px solid transparent;
+  cursor: pointer;
+}
+.p3r-society label:has(input:checked) { border-left-color: var(--cyan); background: rgba(63, 214, 255, 0.1); }
+.p3r-society strong { font: italic 700 1.05rem "Barlow Condensed", sans-serif; text-transform: uppercase; }
+.p3r-society span { grid-column: 2; font-size: 0.875rem; color: var(--muted); }
+
+/* ---------------------------------------------------------------- buttons */
+.p3r-go {
+  position: relative;
+  display: inline-block;
+  margin-top: 1.25rem;
+  padding: 0.35rem 2.4rem 0.35rem 1.4rem;
+  background: var(--cyan);
+  color: var(--night);
+  font: italic 800 2rem / 1 "Barlow Condensed", sans-serif;
+  text-transform: uppercase;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 20px) 100%, 0 100%);
+  transition: transform 120ms ease-out, background 120ms;
+}
+.p3r-go::before { content: ""; position: absolute; top: 0; bottom: 0; right: 26px; width: 5px; background: #fff; transform: skewX(-18deg); }
+.p3r-go:hover:not(:disabled) { transform: translateX(5px); background: var(--aqua); }
+.p3r-go:disabled { opacity: 0.55; cursor: progress; }
+.p3r-small {
+  padding: 0.3rem 0.9rem;
+  background: rgba(63, 214, 255, 0.18);
+  color: #fff;
+  font: italic 700 1rem "Barlow Condensed", sans-serif;
+  text-transform: uppercase;
+  clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+}
+.p3r-small:hover { background: var(--cyan); color: var(--night); }
+
+/* ---------------------------------------------------------------- messages */
+.p3r-error { margin-top: 0.75rem; padding: 0.5rem 0.75rem; border-left: 3px solid #ff8fa3; background: rgba(255, 143, 163, 0.12); color: #ffe3e8; }
+.p3r-warn { margin: 0.35rem 0 0; padding: 0.35rem 0.75rem; border-left: 3px solid #fff; background: rgba(255, 255, 255, 0.07); font-size: 0.9375rem; }
+.p3r-ok { margin-top: 0.75rem; padding: 0.5rem 0.75rem; border-left: 3px solid var(--cyan); background: rgba(63, 214, 255, 0.12); }
+.p3r-progress { margin: 0.75rem 0 0; padding: 0; list-style: none; font-size: 0.9375rem; color: var(--muted); }
+.p3r-progress li:last-child { color: #fff; }
+.p3r-progress li:last-child::before { content: "▸ "; color: var(--cyan); }
+.p3r-counts { margin: 0; font: italic 700 1.15rem "Barlow Condensed", sans-serif; letter-spacing: 0.03em; text-transform: uppercase; }
+.p3r-counts b { color: var(--cyan); font-size: 1.4rem; }
+.p3r-bookmarklet {
+  display: inline-block;
+  margin: 0.5rem 0;
+  padding: 0.35rem 1.4rem 0.35rem 1rem;
+  background: #fff;
+  color: var(--night) !important;
+  font: italic 800 1.25rem "Barlow Condensed", sans-serif;
+  text-transform: uppercase;
+  text-decoration: none;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 12px) 100%, 0 100%);
+  cursor: grab;
+}
+
+/* ---------------------------------------------------------------- results */
+.p3r-tools { display: flex; flex-wrap: wrap; gap: 0.75rem; margin: 1rem 0; }
+.p3r-tools > * { flex: 1 1 12rem; }
+.p3r-cards { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); }
+.p3r-card { padding: 0; display: flex; flex-direction: column; }
+.p3r-photo { position: relative; aspect-ratio: 16 / 10; background: linear-gradient(180deg, #123a7a, var(--night)); overflow: hidden; }
+.p3r-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.p3r-photo svg { width: 100%; height: 100%; display: block; color: var(--cyan); }
+.p3r-badges { position: absolute; left: 0.5rem; top: 0.5rem; display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.p3r-badge {
+  padding: 0.05rem 0.55rem;
+  background: var(--night);
+  color: #fff;
+  font: italic 700 0.875rem "Barlow Condensed", sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%);
+}
+.p3r-badge.is-new { background: var(--new); color: #14240a; }
+.p3r-body { padding: 0.85rem 1rem 1rem; display: grid; gap: 0.35rem; }
+.p3r-price { margin: 0; font: italic 800 1.9rem / 1 "Barlow Condensed", sans-serif; color: #fff; }
+.p3r-price small { font: 500 0.9rem "Barlow", sans-serif; color: var(--muted); margin-left: 0.4rem; }
+.p3r-facts { margin: 0; color: var(--ice); }
+.p3r-meta { margin: 0; font-size: 0.9375rem; color: var(--muted); }
+.p3r-verdict {
+  justify-self: start;
+  display: inline-flex;
+  gap: 0.4rem;
+  align-items: center;
+  padding: 0.15rem 0.85rem;
+  font: italic 800 1rem "Barlow Condensed", sans-serif;
+  text-transform: uppercase;
+  border: 1px solid var(--cyan);
+  color: #fff;
+  background: transparent;
+}
+.p3r-verdict.is-society { background: var(--cyan); color: var(--night); }
+.p3r-verdict.is-standalone { border-color: var(--muted); color: var(--muted); }
+.p3r-reasons { margin: 0; padding-left: 1.1rem; font-size: 0.9rem; color: var(--ice); }
+.p3r-open { justify-self: start; margin-top: 0.25rem; font: italic 700 1.05rem "Barlow Condensed", sans-serif; text-transform: uppercase; }
+
+/* ---------------------------------------------------------------- motion */
+.p3r-in { animation: p3r-slide 260ms cubic-bezier(0.2, 0.9, 0.2, 1) both; animation-delay: calc(min(var(--i, 0), 12) * 35ms); }
+@keyframes p3r-slide {
+  from { opacity: 0; transform: translateX(-28px) skewX(-6deg); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .p3r-caustic, .p3r-rings, .p3r-in { animation: none !important; }
+  .p3r *, .p3r *::before { transition: none !important; }
+}

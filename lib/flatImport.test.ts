@@ -1,0 +1,102 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { act, renderHook, waitFor } from "@testing-library/react";
+import { bookmarklet, importPage, listenForImport, modeFromUrl, useFlatImport } from "./flatImport";
+import { asFetchMock } from "@/lib/testUtils";
+
+const PAGE = { type: "flat-import", url: "https://www.99acres.com/property-for-rent-in-baner-pune", html: "<html>x</html>" };
+
+function send(origin: string, data: unknown) {
+  const source = { postMessage: vi.fn() };
+  window.dispatchEvent(new MessageEvent("message", { origin, data, source: source as unknown as Window }));
+  return source;
+}
+
+describe("listenForImport", () => {
+  let stop = () => {};
+  afterEach(() => stop());
+
+  it("accepts the page from a property site and answers flat-import-ok", () => {
+    const onPage = vi.fn();
+    stop = listenForImport(window, onPage);
+    const source = send("https://www.99acres.com", PAGE);
+    expect(onPage).toHaveBeenCalledWith({ url: PAGE.url, html: PAGE.html, origin: "https://www.99acres.com" });
+    expect(source.postMessage).toHaveBeenCalledWith("flat-import-ok", "https://www.99acres.com");
+  });
+
+  it("ignores a message from any other origin, and does not answer it", () => {
+    const onPage = vi.fn();
+    stop = listenForImport(window, onPage);
+    for (const origin of ["https://evil.example", "http://www.99acres.com", "https://99acres.com.evil.example", "null"]) {
+      expect(send(origin, PAGE).postMessage).not.toHaveBeenCalled();
+    }
+    expect(onPage).not.toHaveBeenCalled();
+  });
+
+  it("ignores a wrong shape and hands a resent page over once", () => {
+    const onPage = vi.fn();
+    stop = listenForImport(window, onPage);
+    send("https://housing.com", { ...PAGE, html: 5 });
+    send("https://housing.com", "flat-import");
+    expect(onPage).not.toHaveBeenCalled();
+    send("https://housing.com", PAGE);
+    send("https://housing.com", PAGE);
+    expect(onPage).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("modeFromUrl", () => {
+  it("reads rent or buy from the address, null when it cannot tell", () => {
+    expect(modeFromUrl("https://www.99acres.com/property-for-rent-in-baner-pune")).toBe("rent");
+    expect(modeFromUrl("https://housing.com/in/buy/pune/baner")).toBe("buy");
+    expect(modeFromUrl("https://www.99acres.com/flats-for-sale-in-baner")).toBe("buy");
+    expect(modeFromUrl("https://housing.com/in/pune/baner")).toBeNull();
+  });
+});
+
+describe("bookmarklet", () => {
+  it("opens this site's /flats#import and posts only to this origin", () => {
+    const src = decodeURIComponent(bookmarklet("https://hub.example").slice("javascript:".length));
+    expect(src).toContain('"https://hub.example"');
+    expect(src).toContain('"/flats#import"');
+    expect(src).toContain("w.postMessage(m,o)");
+    expect(() => new Function(src)).not.toThrow(); // it parses
+  });
+});
+
+describe("useFlatImport", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    window.location.hash = "";
+  });
+
+  it("with #import, takes the bookmarklet's page, asks rent or buy when the address is silent, then imports", async () => {
+    window.location.hash = "#import";
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: () => Promise.resolve({ source: "housing", count: 7, mode: "buy" }) });
+    global.fetch = asFetchMock(fetchMock);
+    const { result } = renderHook(() => useFlatImport());
+    act(() => void send("https://evil.example", { ...PAGE, url: "https://housing.com/in/pune" }));
+    expect(result.current.askMode).toBeNull();
+    act(() => void send("https://housing.com", { ...PAGE, url: "https://housing.com/in/pune" }));
+    await waitFor(() => expect(result.current.askMode?.url).toBe("https://housing.com/in/pune"));
+    expect(fetchMock).not.toHaveBeenCalled();
+    act(() => void result.current.chooseMode("buy"));
+    await waitFor(() => expect(result.current.message).toBe("Imported 7 listings from Housing.com"));
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body).mode).toBe("buy");
+  });
+});
+
+describe("importPage", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("posts url, html and mode, and surfaces the backend's refusal", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true, json: () => Promise.resolve({ source: "acres99", count: 12, mode: "rent" }) })
+      .mockResolvedValueOnce({ ok: false, status: 400, json: () => Promise.resolve({ error: "say rent or buy" }) });
+    global.fetch = asFetchMock(fetchMock);
+    await expect(importPage("u", "h", "rent")).resolves.toEqual({ source: "acres99", count: 12, mode: "rent" });
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ url: "u", html: "h", mode: "rent" });
+    await expect(importPage("u", "h", null)).rejects.toThrow("say rent or buy");
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({ url: "u", html: "h" });
+  });
+});
