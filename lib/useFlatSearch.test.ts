@@ -1,0 +1,221 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { act, renderHook, waitFor } from "@testing-library/react";
+import { arrange, DEFAULT_QUERY, formatPrice, isNew, MAX_POLL_FAILS, pollDelay, sanitizeQuery, STORAGE_KEY, useFlatSearch, type Listing } from "./useFlatSearch";
+import { asFetchMock } from "@/lib/testUtils";
+
+const OPTIONS = { amenities: ["lift", "pool"], furnishing: ["furnished"], scraped: ["nobroker"], imported: ["acres99"], society: [], tenant: [], posted_by: [] };
+const RESULT = { counts: { found: 3, in_areas: 2, shown: 1, by_source: { nobroker: 3 } }, errors: {}, listings: [] };
+
+function backend(routes: Record<string, () => { status?: number; body: unknown }>) {
+  const mock = vi.fn((url: string, init?: RequestInit) => {
+    const key = `${init?.method ?? "GET"} ${url}`;
+    const r = routes[key]?.() ?? { status: 404, body: { error: "Not found" } };
+    const status = r.status ?? 200;
+    return Promise.resolve({ ok: status < 300, status, json: () => Promise.resolve(r.body) });
+  });
+  global.fetch = asFetchMock(mock);
+  return mock;
+}
+
+describe("useFlatSearch", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    localStorage.clear();
+  });
+
+  it("starts a search, polls the job, and shows the progress then the result", async () => {
+    let polls = 0;
+    const mock = backend({
+      "GET /api/flats/options": () => ({ body: OPTIONS }),
+      "POST /api/flats/search": () => ({ status: 202, body: { job: "j1" } }),
+      "GET /api/flats/search/j1": () =>
+        ++polls < 2
+          ? { body: { status: "running", progress: ["nobroker: Baner"], result: null, error: null } }
+          : { body: { status: "done", progress: ["nobroker: Baner"], result: RESULT, error: null } },
+    });
+    const { result } = renderHook(() => useFlatSearch({ pollMs: 5 }));
+    await waitFor(() => expect(result.current.options).toEqual(OPTIONS));
+
+    act(() => result.current.setQuery({ city: "Pune", areas: ["Baner"] }));
+    await act(async () => {
+      await result.current.search();
+    });
+    await waitFor(() => expect(result.current.job?.status).toBe("done"));
+    expect(result.current.job?.result?.counts.shown).toBe(1);
+    expect(result.current.running).toBe(false);
+    expect(polls).toBe(2);
+    const post = mock.mock.calls.find((c) => c[1]?.method === "POST")!;
+    expect(JSON.parse(String(post[1]!.body))).toMatchObject({ mode: "rent", city: "Pune", areas: ["Baner"] });
+  });
+
+  it("remembers the last search in localStorage", async () => {
+    backend({ "GET /api/flats/options": () => ({ body: OPTIONS }), "POST /api/flats/search": () => ({ status: 400, body: { error: "give a city" } }) });
+    const { result } = renderHook(() => useFlatSearch({ pollMs: 5 }));
+    act(() => result.current.setQuery({ mode: "buy", areas: ["Wakad"] }));
+    await act(async () => {
+      await result.current.search();
+    });
+    expect(result.current.error).toBe("give a city");
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).toMatchObject({ mode: "buy", areas: ["Wakad"] });
+
+    const again = renderHook(() => useFlatSearch({ pollMs: 5 }));
+    expect(again.result.current.query.mode).toBe("buy");
+    expect(again.result.current.query.areas).toEqual(["Wakad"]);
+  });
+
+  it("keeps polling through a network error, a non-JSON body and a 5xx, saying reconnecting", async () => {
+    let polls = 0;
+    let release = () => {};
+    const gate = new Promise<void>((r) => (release = r));
+    const running = { status: 200, json: () => Promise.resolve({ status: "running", progress: [], result: null, error: null }) };
+    const mock = vi.fn((url: string, init?: RequestInit) => {
+      if (url === "/api/flats/options") return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(OPTIONS) });
+      if (init?.method === "POST") return Promise.resolve({ ok: true, status: 202, json: () => Promise.resolve({ job: "j1" }) });
+      polls++;
+      if (polls === 1) return Promise.resolve({ ok: true, ...running });
+      if (polls === 2) return Promise.reject(new TypeError("Failed to fetch"));
+      if (polls === 3) return Promise.resolve({ ok: true, status: 200, json: () => Promise.reject(new SyntaxError("Unexpected token <")) });
+      if (polls === 4) return Promise.resolve({ ok: false, status: 502, json: () => Promise.resolve({ error: "Bad gateway" }) });
+      return gate.then(() => ({ ok: true, status: 200, json: () => Promise.resolve({ status: "done", progress: [], result: RESULT, error: null }) }));
+    });
+    global.fetch = asFetchMock(mock);
+    const { result } = renderHook(() => useFlatSearch({ pollMs: 2 }));
+    await act(async () => {
+      await result.current.search();
+    });
+    await waitFor(() => expect(result.current.reconnecting).toBe(true));
+    expect(result.current.job?.status).toBe("running");
+    expect(result.current.error).toBeNull();
+    release();
+    await waitFor(() => expect(result.current.job?.status).toBe("done"));
+    expect(result.current.reconnecting).toBe(false);
+    expect(polls).toBe(5);
+  });
+
+  it("ends the job when the server no longer knows it (404)", async () => {
+    backend({ "GET /api/flats/options": () => ({ body: OPTIONS }), "POST /api/flats/search": () => ({ status: 202, body: { job: "j1" } }) });
+    const { result } = renderHook(() => useFlatSearch({ pollMs: 2 }));
+    await act(async () => {
+      await result.current.search();
+    });
+    await waitFor(() => expect(result.current.job?.status).toBe("failed"));
+    expect(result.current.error).toMatch(/Lost the search/);
+  });
+
+  function pollWith(answer: () => Promise<unknown>) {
+    let polls = 0;
+    global.fetch = asFetchMock(
+      vi.fn((url: string, init?: RequestInit) => {
+        if (url === "/api/flats/options") return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(OPTIONS) });
+        if (init?.method === "POST") return Promise.resolve({ ok: true, status: 202, json: () => Promise.resolve({ job: "j1" }) });
+        polls++;
+        return answer();
+      }),
+    );
+    return () => polls;
+  }
+  const notJson = () => Promise.reject(new SyntaxError("Unexpected token <"));
+
+  it("ends the job on 401 and says the session expired", async () => {
+    const polls = pollWith(() => Promise.resolve({ ok: false, status: 401, json: () => Promise.resolve({ error: "Unauthorized" }) }));
+    const { result } = renderHook(() => useFlatSearch({ pollMs: 2 }));
+    await act(async () => {
+      await result.current.search();
+    });
+    await waitFor(() => expect(result.current.job?.status).toBe("failed"));
+    expect(result.current.error).toMatch(/session expired/);
+    expect(result.current.sessionExpired).toBe(true);
+    expect(result.current.running).toBe(false);
+    expect(polls()).toBe(1);
+  });
+
+  it("ends the job on a 404 whose body is HTML", async () => {
+    const polls = pollWith(() => Promise.resolve({ ok: false, status: 404, json: notJson }));
+    const { result } = renderHook(() => useFlatSearch({ pollMs: 2 }));
+    await act(async () => {
+      await result.current.search();
+    });
+    await waitFor(() => expect(result.current.job?.status).toBe("failed"));
+    expect(result.current.error).toMatch(/Lost the search/);
+    expect(result.current.sessionExpired).toBe(false);
+    expect(polls()).toBe(1);
+  });
+
+  it("gives up after MAX_POLL_FAILS failures in a row", async () => {
+    vi.useFakeTimers();
+    try {
+      const polls = pollWith(() => Promise.reject(new TypeError("Failed to fetch")));
+      const { result } = renderHook(() => useFlatSearch({ pollMs: 2 }));
+      await act(async () => {
+        await result.current.search();
+      });
+      await act(() => vi.advanceTimersByTimeAsync(MAX_POLL_FAILS * 15_000));
+      expect(result.current.job?.status).toBe("failed");
+      expect(result.current.error).toMatch(/too long/);
+      expect(result.current.reconnecting).toBe(false);
+      expect(polls()).toBe(MAX_POLL_FAILS);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("falls back field by field when the saved search has wrong types", () => {
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({ mode: "lease", city: "Pune", areas: "Baner", bhk: [2, "3"], must_have: ["pool"], price_max: "50000", price_min: 10000, society: "strict", tenant: 4, radius_km: null, include_imported: "yes", sources: [1] }),
+    );
+    backend({ "GET /api/flats/options": () => ({ body: OPTIONS }) });
+    const { result } = renderHook(() => useFlatSearch({ pollMs: 5 }));
+    expect(result.current.query).toEqual({ ...DEFAULT_QUERY, city: "Pune", must_have: ["pool"], price_min: 10000, society: "strict" });
+    for (const junk of [null, 5, "x", [1, 2], { areas: null }]) expect(sanitizeQuery(junk)).toEqual(DEFAULT_QUERY);
+  });
+
+  it("says a search is already running on 409", async () => {
+    backend({ "GET /api/flats/options": () => ({ body: OPTIONS }), "POST /api/flats/search": () => ({ status: 409, body: { error: "A search is already running" } }) });
+    const { result } = renderHook(() => useFlatSearch({ pollMs: 5 }));
+    await act(async () => {
+      await result.current.search();
+    });
+    expect(result.current.error).toMatch(/already running/);
+    expect(result.current.job).toBeNull();
+  });
+});
+
+const L = (p: Partial<Listing>): Listing =>
+  ({ source: "nobroker", id: "x", url: "", mode: "rent", price: null, bhk: 2, title: "", deposit: null, carpet_sqft: null, builtup_sqft: null, furnishing: null, floor: null, total_floors: null, society_name: null, locality: null, posted_by: null, posted_at: null, image: null, area: null, distance_km: null, society_score: 0, society_verdict: "standalone", society_reasons: [], unverified: [], also_on: [], first_seen: null, ...p }) as Listing;
+
+describe("helpers", () => {
+  it("backs off doubling up to 15 s", () => {
+    expect([0, 1, 2].map((f) => pollDelay(2000, f))).toEqual([2000, 4000, 8000]);
+    expect(pollDelay(2000, 10)).toBe(15000);
+  });
+
+  it("formats rent in rupees and buying in lakh/crore", () => {
+    expect(formatPrice(45000, "rent")).toBe("₹45,000/mo");
+    expect(formatPrice(8_500_000, "buy")).toBe("₹85 L");
+    expect(formatPrice(12_500_000, "buy")).toBe("₹1.25 Cr");
+    expect(formatPrice(null, "buy")).toBe("Price not stated");
+  });
+
+  it("calls a listing new only when first seen today", () => {
+    const today = new Date(2026, 11, 5, 15);
+    expect(isNew("2026-12-05T08:00:00", today)).toBe(true);
+    expect(isNew("2026-12-04", today)).toBe(false);
+    expect(isNew(null, today)).toBe(false);
+  });
+
+  it("sorts and filters without touching the input", () => {
+    const list = [
+      L({ id: "a", price: 30000, society_score: 1, carpet_sqft: 900, society_name: "Green Acres", first_seen: "2026-12-01" }),
+      L({ id: "b", price: 20000, society_score: 5, builtup_sqft: 1200, locality: "Baner", first_seen: "2026-12-05" }),
+      L({ id: "c", price: null, society_score: 5, first_seen: "2026-12-03" }),
+    ];
+    const ids = (ls: Listing[]) => ls.map((l) => l.id);
+    expect(ids(arrange(list, "society", ""))).toEqual(["b", "c", "a"]);
+    expect(ids(arrange(list, "price", ""))).toEqual(["b", "a", "c"]);
+    expect(ids(arrange(list, "area", ""))).toEqual(["b", "a", "c"]);
+    expect(ids(arrange(list, "newest", ""))).toEqual(["b", "c", "a"]);
+    expect(ids(arrange(list, "society", "green"))).toEqual(["a"]);
+    expect(ids(list)).toEqual(["a", "b", "c"]);
+  });
+});

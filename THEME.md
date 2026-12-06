@@ -104,3 +104,22 @@ from `e2e/mocks.ts` and answers every other `/api` call with canned data in the 
 - `admin-status.png`, `admin-settings.png`, `admin-break.png`.
 - `editor-home-desktop.png`, `editor-home-phone.png`, `editor-bell.png`, `editor-project.png`,
   `editor-tape.png` (versions), `editor-review.png` (review player with comments), `editor-dialog.png`.
+- `flats-desktop.png`, `flats-phone.png`: made by `e2e/flats.spec.ts` (`npx playwright test -c e2e flats.spec.ts`).
+
+## Flats page (its own look)
+
+`/flats` (the admin's flat finder) alone does not use the Persona 5 theme. It is styled after Persona 3 Reload:
+an original design in that style, with no Atlus logos, fonts, character art or assets. Every rule lives in
+`components/flats/flats.css` under the root class `.p3r`, so nothing leaks into the rest of the site.
+
+- **Colour:** deep night blue to near-black (`#0a2a5e` .. `#04122b`), electric cyan `#3fd6ff` and aqua `#8ff3ff`,
+  white. Warm yellow-green `#c8f56a` only for the "New" badge.
+- **Water and moonlight:** a large pale moon (radial gradient), thin clock-face rings (inline SVG, turning once
+  every four minutes) and a slow caustic shimmer (layered CSS gradients). `prefers-reduced-motion` stops both.
+- **Type:** Barlow Condensed (bold italic, uppercase) for headings, menus and badges; Barlow for reading. Loaded by
+  a `<link>` the page itself renders (React hoists it to `<head>`), never `next/font`, and only on this page.
+- **Menus:** big slanted condensed italic items; the selected one is a cyan slab with a sharp angled right edge
+  and a white sliver (`.p3r-menu`, `.p3r-go`, chips the same in small).
+- **Panels:** glassy dark-blue cards with a 1 px cyan edge and a cut top-right corner (`clip-path`, the diagonal
+  drawn by `::after`). Panels and cards slide in from the left (260 ms, staggered).
+- **Focus:** a 2 px aqua outline with a night-blue gap, overriding the site's red one inside `.p3r`.

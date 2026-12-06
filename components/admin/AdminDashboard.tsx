@@ -62,6 +62,9 @@ export function AdminDashboard() {
           <a href="/editor" className="menu-pop label px-2 py-1 text-xs hover:bg-ink hover:text-phosphor">
             Editor app
           </a>
+          <a href="/flats" className="menu-pop label px-2 py-1 text-xs hover:bg-ink hover:text-phosphor">
+            Flats
+          </a>
           <p className="osd flex items-center gap-2 bg-ink px-2 py-0.5 text-xl tabular-nums text-phosphor">
             {clock || " "}
           </p>
