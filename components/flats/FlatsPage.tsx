@@ -109,7 +109,7 @@ function Finder({ me }: { me: FlatMe }) {
   const s = useFlatSearch();
   const imp = useFlatImport();
   const hh = useHousehold();
-  const marks = useFlatMarks(me.username);
+  const marks = useFlatMarks(me.username, hh.reload);
   const { loadBook } = marks;
   const [view, setView] = useState<View>("search");
   const [detail, setDetail] = useState<Listing | null>(null);
@@ -219,10 +219,14 @@ function Finder({ me }: { me: FlatMe }) {
               text={text}
               setText={setText}
               showHidden={showHidden}
-              setShowHidden={(v) => {
+              setShowHidden={async (v) => {
                 setShowHidden(v);
-                // The hub sends hidden flats only when asked, so showing them runs the search again with them.
-                if (v && !s.withHidden) void s.search(true);
+                // The hub sends hidden flats only when asked, so showing them runs the last search again with them;
+                // if the hub refuses, the toggle goes back off and Results shows its error.
+                if (v && !s.withHidden) {
+                  if (await s.search(true, true)) marks.newSearch();
+                  else setShowHidden(false);
+                }
               }}
               withHidden={s.withHidden}
               marks={marks}
@@ -714,6 +718,11 @@ function Results({
           <button type="button" className="p3r-chip" aria-pressed={showHidden} onClick={() => setShowHidden(!showHidden)}>
             Show hidden ({hiddenN})
           </button>
+        )}
+        {error && (
+          <p className="p3r-error" role="alert">
+            {error}
+          </p>
         )}
       </div>
       {shown.length === 0 ? (

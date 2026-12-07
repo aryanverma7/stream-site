@@ -191,6 +191,15 @@ export function HouseholdPanel({ hh, me }: { hh: Household; me: string }) {
   const [name, setName] = useState("");
   const [user, setUser] = useState("");
   const m = hh.mem;
+  if (hh.loadError)
+    return (
+      <div className="p3r-error" role="alert">
+        Couldn&apos;t read your household: {hh.loadError}{" "}
+        <button type="button" className="p3r-small" onClick={() => hh.reload()}>
+          Retry
+        </button>
+      </div>
+    );
   if (m === undefined) return <p className="p3r-note">Reading your household…</p>;
   const owner = m?.my_role === "owner";
   const pending = m?.invites ?? [];

@@ -132,11 +132,13 @@ async function call(url: string, method = "GET", body?: unknown) {
   const b = await res.json().catch(() => ({}));
   if (!res.ok) {
     const wait = typeof b.retry_after === "number" && b.retry_after > 0 ? ` (try again in ${waitText(b.retry_after)})` : "";
-    throw new Error(`${b.error ?? `Failed (${res.status})`}${wait}`);
+    throw Object.assign(new Error(`${b.error ?? `Failed (${res.status})`}${wait}`), { status: res.status });
   }
   return b;
 }
 const message = (e: unknown) => (e instanceof Error ? e.message : "Failed");
+/** A 409: the household or a site sign-in changed under this request (e.g. cancelled by Disconnect or a delete). */
+const conflict = (e: unknown) => (e as { status?: number }).status === 409;
 
 export interface Toast {
   text: string;
@@ -151,7 +153,7 @@ export interface Toast {
  * rolled back if the hub refuses; a change the hub took shows "<what> · Undo" for 10 s. `version` goes up after each
  * change the hub took, so lists can re-read.
  */
-export function useFlatMarks(me: string) {
+export function useFlatMarks(me: string, onConflict?: () => void) {
   const [counts, setCounts] = useState<Record<string, { h: HouseholdCounts; v: number }>>({});
   const [contacts, setContacts] = useState<Record<string, Contact>>({});
   const [stay, setStay] = useState<string[]>([]); // revealed here: the card stays until the next search
@@ -194,43 +196,57 @@ export function useFlatMarks(me: string) {
     [counts, contacts, stay],
   );
 
-  const run = async (text: string, apply: () => void, revert: () => void, req: () => Promise<{ undo_token?: string }>) => {
+  /** `fail` undoes `apply` when the hub refuses; `revert` is what Undo does after the hub took it. */
+  const run = async (text: string, apply: () => void, revert: () => void, req: () => Promise<{ undo_token?: string }>, fail = revert) => {
     apply();
     try {
       const b = await req();
       setToast({ text, token: b.undo_token, apply, revert });
       bump();
     } catch (e) {
-      revert();
+      fail();
       setToast({ text: message(e), error: true });
     }
   };
 
-  const setCount = (k: string, h: HouseholdCounts) => setCounts((m) => ({ ...m, [k]: { h, v: versionRef.current } }));
-  const setContact = (c: Contact) => setContacts((m) => ({ ...m, [keyOf(c.source, c.listing_id)]: c }));
-
-  const mark = (l: Listing, kind: MarkKind) => {
+  type Entry = { h: HouseholdCounts; v: number };
+  const setCount = (k: string, h: HouseholdCounts): Entry => {
+    const e = { h, v: versionRef.current };
+    setCounts((m) => ({ ...m, [k]: e }));
+    return e;
+  };
+  /** Back to `before`, unless a later change (or a new search) has replaced `mine` since: that one is newer. */
+  const revertIf = (k: string, mine: Entry | null, before: HouseholdCounts) =>
+    setCounts((m) => (mine && m[k] === mine ? { ...m, [k]: { h: before, v: versionRef.current } } : m));
+  /** One optimistic change to a listing's counts. */
+  const change = (l: Listing, text: string, after: (h: HouseholdCounts) => HouseholdCounts, url: string, body: object) => {
     const k = keyOf(l.source, l.id);
     const before = l.household ?? EMPTY_COUNTS; // callers pass the listing as shown (from view())
-    const text = kind === "clear" ? (before.my_mark === "like" ? "Unliked" : "Dislike cleared") : MARK_TEXT[kind];
+    let mine: Entry | null = null;
     return run(
       text,
-      () => setCount(k, applyMark(before, kind)),
+      () => (mine = setCount(k, after(before))),
       () => setCount(k, before),
-      () => call("/api/flats/marks", "POST", { source: l.source, id: l.id, kind }),
+      () => call(url, "POST", body),
+      () => revertIf(k, mine, before),
     );
+  };
+  // A contact is kept under its own key and, once revealed here, under the listing's key too: every copy changes together.
+  const putContact = (source: string, id: string, f: (c: Contact) => Contact) =>
+    setContacts((m) => {
+      const n = { ...m };
+      for (const [key, x] of Object.entries(m)) if (x.source === source && x.listing_id === id) n[key] = f(x);
+      return n;
+    });
+  const setContact = (c: Contact) => putContact(c.source, c.listing_id, () => c);
+
+  const mark = (l: Listing, kind: MarkKind) => {
+    const before = l.household ?? EMPTY_COUNTS;
+    const text = kind === "clear" ? (before.my_mark === "like" ? "Unliked" : "Dislike cleared") : MARK_TEXT[kind];
+    return change(l, text, (h) => applyMark(h, kind), "/api/flats/marks", { source: l.source, id: l.id, kind });
   };
 
-  const called = (l: Listing) => {
-    const k = keyOf(l.source, l.id);
-    const before = l.household ?? EMPTY_COUNTS; // callers pass the listing as shown (from view())
-    return run(
-      "Marked called",
-      () => setCount(k, { ...before, called: true }),
-      () => setCount(k, before),
-      () => call("/api/flats/called", "POST", { source: l.source, id: l.id }),
-    );
-  };
+  const called = (l: Listing) => change(l, "Marked called", (h) => ({ ...h, called: true }), "/api/flats/called", { source: l.source, id: l.id });
 
   const hideContact = (c: Contact) =>
     run(
@@ -244,10 +260,10 @@ export function useFlatMarks(me: string) {
   const viewed = (l: Listing) => {
     const k = keyOf(l.source, l.id);
     const before = l.household ?? EMPTY_COUNTS; // callers pass the listing as shown (from view())
-    if (!before.viewed_by.includes(me)) setCount(k, { ...before, viewed_by: [...before.viewed_by, me] });
+    const mine = before.viewed_by.includes(me) ? null : setCount(k, { ...before, viewed_by: [...before.viewed_by, me] });
     call("/api/flats/viewed", "POST", { source: l.source, id: l.id }).then(
       () => bump(),
-      () => setCount(k, before),
+      () => revertIf(k, mine, before),
     );
   };
 
@@ -261,6 +277,8 @@ export function useFlatMarks(me: string) {
       bump();
     } catch (e) {
       setToast({ text: message(e), error: true });
+      // e.g. the site was disconnected or the household deleted while the site answered: show the household as it is now.
+      if (conflict(e)) onConflict?.();
     } finally {
       setBusy(null);
     }
@@ -270,10 +288,7 @@ export function useFlatMarks(me: string) {
     setContact(applyVote(c, v));
     try {
       const b = await call("/api/flats/votes", "POST", { phone: c.phone, verdict: v, source: c.source, listing_id: c.listing_id });
-      setContacts((m) => {
-        const k = keyOf(c.source, c.listing_id);
-        return { ...m, [k]: { ...m[k], votes: b.votes, likely_broker: b.likely_broker } };
-      });
+      putContact(c.source, c.listing_id, (x) => ({ ...x, votes: b.votes, likely_broker: b.likely_broker }));
     } catch (e) {
       setContact(c);
       setToast({ text: message(e), error: true });
@@ -299,8 +314,13 @@ export function useFlatMarks(me: string) {
     .filter((c, i, all) => all.findIndex((x) => x.source === c.source && x.listing_id === c.listing_id) === i)
     .sort((a, b) => b.revealed_at - a.revealed_at);
   const pending = book.filter((c) => c.revealed_by === me && c.my_vote === null && !c.hidden);
+  // A new search reads every count fresh, so this page's own copies would only be stale.
+  const newSearch = () => {
+    setStay([]);
+    setCounts({});
+  };
 
-  return { view, mark, called, hideContact, viewed, reveal, vote, undo, toast, dismiss: () => setToast(null), busy, version, loadBook, book, pending, newSearch: () => setStay([]) };
+  return { view, mark, called, hideContact, viewed, reveal, vote, undo, toast, dismiss: () => setToast(null), busy, version, loadBook, book, pending, newSearch };
 }
 
 export type FlatMarks = ReturnType<typeof useFlatMarks>;
@@ -330,6 +350,7 @@ export function useHousehold() {
   const [steps, setSteps] = useState<Record<string, Step>>({});
   const [siteMsg, setSiteMsg] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const alive = useRef(true);
 
   const loadSites = useCallback(async () => {
@@ -341,7 +362,9 @@ export function useHousehold() {
     }
   }, []);
 
+  // A failed read is never "no household": the last known one stays, with loadError and a Retry.
   const load = useCallback(async () => {
+    setLoadError(null);
     try {
       const b = await call("/api/flats/mem");
       if (!alive.current) return;
@@ -349,10 +372,7 @@ export function useHousehold() {
       setInvites(b.invites ?? []);
       if (b.mem) await loadSites();
     } catch (e) {
-      if (alive.current) {
-        setMem(null);
-        setError(message(e));
-      }
+      if (alive.current) setLoadError(message(e));
     }
   }, [loadSites]);
 
@@ -405,6 +425,14 @@ export function useHousehold() {
         setSiteMsg((m) => ({ ...m, [site]: s.message || "Connected" }));
       }
     } catch (e) {
+      // The hub's 409 "This sign-in was cancelled": Disconnect or a household delete came first, so re-read the
+      // household. (Its other 409, "Still waiting for the site", keeps the step.)
+      if (conflict(e) && /cancelled/i.test(message(e))) {
+        cancel(site);
+        setSiteMsg((m) => ({ ...m, [site]: "This sign-in was cancelled: the site was disconnected or the household deleted meanwhile." }));
+        await load();
+        return;
+      }
       setSiteMsg((m) => ({ ...m, [site]: message(e) }));
     }
     await loadSites();
@@ -425,7 +453,7 @@ export function useHousehold() {
   /** Whether this user may reveal a contact from that site (the household has it signed in). */
   const canReveal = (source: string) => !!mem && sites.some((s) => s.site === source && (s.status === "connected" || s.status === "blocked"));
 
-  return { mem, invites, sites, steps, siteMsg, error, create, invite, cancelInvite, accept, decline, removeMember, connect, answer, cancel, retry, canReveal };
+  return { mem, invites, sites, steps, siteMsg, error, loadError, reload: load, create, invite, cancelInvite, accept, decline, removeMember, connect, answer, cancel, retry, canReveal };
 }
 
 export type Household = ReturnType<typeof useHousehold>;

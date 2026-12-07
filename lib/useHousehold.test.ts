@@ -131,6 +131,58 @@ describe("useFlatMarks", () => {
     expect(result.current.toast?.text).toBe("nobroker refused the hub lately; try again later (try again in 25 min)");
     expect(result.current.view(L).contact).toBeNull();
   });
+
+  it("a contact revealed under another listing's key: votes and hiding change every copy, so a second vote is not counted twice", async () => {
+    const other = { ...L, id: "2" } as Listing; // the hub found this flat's contact under listing 1
+    hub((url) => (url === "/api/flats/contacts/reveal" ? [200, { contact: C }] : [200, { votes: { owner: 1, broker: 2, unsure: 0 }, likely_broker: true, undo_token: "h" }]));
+    const { result } = renderHook(() => useFlatMarks("sam"));
+    await act(() => result.current.reveal(other));
+    await act(() => result.current.vote(result.current.view(other).contact!, "broker"));
+    await act(() => result.current.vote(result.current.view(other).contact!, "broker"));
+    expect(result.current.view(other).contact).toMatchObject({ my_vote: "broker", votes: { owner: 1, broker: 2 } });
+    await act(() => result.current.hideContact(result.current.view(other).contact!));
+    expect(result.current.view(other).contact?.hidden).toBe(true);
+    expect(result.current.view(L).contact?.hidden).toBe(true);
+  });
+
+  it("an earlier refused mark does not undo a later one the hub took", async () => {
+    let fail: (v: unknown) => void = () => {};
+    let n = 0;
+    global.fetch = asFetchMock(
+      vi.fn(() =>
+        ++n === 1
+          ? new Promise((resolve) => (fail = resolve))
+          : Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ undo_token: "t2" }) }),
+      ),
+    );
+    const { result } = renderHook(() => useFlatMarks("sam"));
+    let first: Promise<void> = Promise.resolve();
+    act(() => void (first = result.current.mark(L, "like")));
+    await act(() => result.current.mark(result.current.view(L), "dislike"));
+    await act(async () => {
+      fail({ ok: false, status: 500, json: () => Promise.resolve({ error: "Busy" }) });
+      await first;
+    });
+    expect(result.current.view(L).household).toMatchObject({ likes: 1, dislikes: 1, my_mark: "dislike" });
+  });
+
+  it("a new search drops the page's own counts, so the fresh results show", async () => {
+    hub(() => [200, { undo_token: "t" }]);
+    const { result } = renderHook(() => useFlatMarks("sam"));
+    await act(() => result.current.mark(L, "like"));
+    act(() => result.current.newSearch());
+    const fresh = { ...L, household: { ...EMPTY_COUNTS, likes: 4 } };
+    expect(result.current.view(fresh).household?.likes).toBe(4);
+  });
+
+  it("a reveal cancelled by Disconnect (409) says so and asks for the household again", async () => {
+    hub(() => [409, { error: "nobroker was disconnected meanwhile; nothing was saved" }]);
+    const reload = vi.fn();
+    const { result } = renderHook(() => useFlatMarks("sam", reload));
+    await act(() => result.current.reveal(L));
+    expect(result.current.toast?.text).toBe("nobroker was disconnected meanwhile; nothing was saved");
+    expect(reload).toHaveBeenCalled();
+  });
 });
 
 describe("useHousehold", () => {
@@ -173,5 +225,34 @@ describe("useHousehold", () => {
     expect(result.current.canReveal("nobroker")).toBe(false);
     await act(async () => void (await result.current.create("Hunt")));
     expect(result.current.mem?.name).toBe("Hunt");
+  });
+
+  it("a failed read is an error with Retry, never 'no household'", async () => {
+    let up = false;
+    hub((url) => (url === "/api/flats/mem" ? (up ? [200, { mem: null }] : [500, { error: "Database is busy" }]) : [200, { sites: [] }]));
+    const { result } = renderHook(() => useHousehold());
+    await waitFor(() => expect(result.current.loadError).toBe("Database is busy"));
+    expect(result.current.mem).toBeUndefined();
+    up = true;
+    await act(() => result.current.reload());
+    expect(result.current.loadError).toBeNull();
+    expect(result.current.mem).toBeNull();
+  });
+
+  it("a sign-in cancelled meanwhile (409) drops the step, says why and re-reads the household", async () => {
+    let reads = 0;
+    hub((url) => {
+      if (url === "/api/flats/mem") return reads++ ? [200, { mem: null }] : [200, { mem: { id: 1, name: "Hunt", owner: "sam", my_role: "owner", members: [], max_members: 4 } }];
+      if (url === "/api/flats/mem/sites") return [200, { sites: [] }];
+      if (url.endsWith("/login")) return [200, { login_id: "L1", ask: "otp", captcha_image: null, message: "Type the code" }];
+      return [409, { error: "This sign-in was cancelled" }];
+    });
+    const { result } = renderHook(() => useHousehold());
+    await waitFor(() => expect(result.current.mem).toBeTruthy());
+    await act(() => result.current.connect("nobroker", "9800000001"));
+    await act(() => result.current.answer("nobroker", "1234"));
+    expect(result.current.steps.nobroker).toBeUndefined();
+    expect(result.current.siteMsg.nobroker).toMatch(/cancelled/);
+    expect(result.current.mem).toBeNull();
   });
 });

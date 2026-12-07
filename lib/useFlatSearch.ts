@@ -325,6 +325,7 @@ export function useFlatSearch({ pollMs = 2000, storage = globalThis.localStorage
   const [sessionExpired, setSessionExpired] = useState(false);
   const [keysMissing, setKeysMissing] = useState(false);
   const [withHidden, setWithHidden] = useState(false); // the running or last search asked for the hidden flats
+  const last = useRef<FlatQuery | null>(null); // the query of the search the hub last took
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const alive = useRef(true);
   const gen = useRef(0);
@@ -389,14 +390,18 @@ export function useFlatSearch({ pollMs = 2000, storage = globalThis.localStorage
     [pollMs],
   );
 
-  /** Starts a search (with the hidden flats too when `showHidden`); true once the hub took it, false when it refused. */
-  const search = useCallback(async (showHidden = false): Promise<boolean> => {
+  /**
+   * Starts a search (with the hidden flats too when `showHidden`); true once the hub took it, false when it refused.
+   * `again` repeats the last search's query, not the form's unsaved edits.
+   */
+  const search = useCallback(async (showHidden = false, again = false): Promise<boolean> => {
+    const q = again && last.current ? last.current : query;
     setStarting(true);
     setError(null);
     setSessionExpired(false);
     setKeysMissing(false);
-    try {
-      storage?.setItem(STORAGE_KEY, JSON.stringify(query));
+    if (!again) try {
+      storage?.setItem(STORAGE_KEY, JSON.stringify(q));
     } catch {
       /* private mode: not remembered, still searched */
     }
@@ -405,7 +410,7 @@ export function useFlatSearch({ pollMs = 2000, storage = globalThis.localStorage
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(toPayload(query, showHidden)),
+        body: JSON.stringify(toPayload(q, showHidden)),
       });
       const body = await res.json().catch(() => ({}));
       if (res.status === 409) throw new Error("A search is already running. Wait for it to finish.");
@@ -415,10 +420,11 @@ export function useFlatSearch({ pollMs = 2000, storage = globalThis.localStorage
         throw new Error("Your session expired. Log in again.");
       }
       // A commute search with no route key: "Add a TomTom key in Settings"; the page links Settings for the admin.
-      if (res.status === 400 && query.search_mode === "commute" && /\bkey\b/i.test(body.error ?? "")) setKeysMissing(true);
+      if (res.status === 400 && q.search_mode === "commute" && /\bkey\b/i.test(body.error ?? "")) setKeysMissing(true);
       if (!res.ok) throw new Error(body.error ?? `Search failed (${res.status})`);
       setJob({ status: "running", progress: [], result: null, error: null });
       setWithHidden(showHidden);
+      last.current = q;
       setReconnecting(false);
       void poll(body.job, ++gen.current);
       return true;

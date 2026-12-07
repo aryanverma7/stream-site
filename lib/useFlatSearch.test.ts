@@ -39,6 +39,26 @@ describe("useFlatSearch", () => {
     localStorage.clear();
   });
 
+  it("search again with the hidden flats repeats the last search's query, not the form's unsaved edits", async () => {
+    let refuse = false;
+    const mock = backend({
+      "GET /api/flats/options": () => ({ body: OPTIONS }),
+      "POST /api/flats/search": () => (refuse ? { status: 409, body: { error: "busy" } } : { status: 202, body: { job: "j1" } }),
+      "GET /api/flats/search/j1": () => ({ body: { status: "done", progress: [], result: RESULT, error: null } }),
+    });
+    const { result } = renderHook(() => useFlatSearch({ pollMs: 5 }));
+    act(() => result.current.setQuery({ city: "Pune", areas: ["Baner"] }));
+    await act(async () => void (await result.current.search()));
+    act(() => result.current.setQuery({ city: "Pune", areas: ["Wakad"] }));
+    await act(async () => expect(await result.current.search(true, true)).toBe(true));
+    const posts = mock.mock.calls.filter((c) => c[1]?.method === "POST").map((c) => JSON.parse(String(c[1]!.body)));
+    expect(posts[1]).toMatchObject({ areas: ["Baner"], show_hidden: true });
+    expect(result.current.withHidden).toBe(true);
+    refuse = true;
+    await act(async () => expect(await result.current.search(true, true)).toBe(false));
+    expect(result.current.error).toBe("A search is already running. Wait for it to finish.");
+  });
+
   it("starts a search, polls the job, and shows the progress then the result", async () => {
     let polls = 0;
     const mock = backend({

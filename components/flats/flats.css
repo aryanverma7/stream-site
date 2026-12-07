@@ -499,6 +499,7 @@ a.p3r-badge { text-decoration: underline; text-underline-offset: 2px; }
 .p3r-loadline { margin: 0.4rem 0 0; color: var(--ice); }
 .p3r-loadstep { margin: 0.2rem 0 0; font: italic 700 1rem "Barlow Condensed", sans-serif; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); }
 .p3r-loadstep b { color: var(--cyan); }
+/* No li:last-child highlight here on purpose: the current step is .p3r-loadword/.p3r-loadline, the list holds past steps. */
 .p3r-loading .p3r-progress { position: relative; text-align: center; }
 
 /* task 070: household marks, contacts, the undo toast */

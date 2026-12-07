@@ -118,6 +118,22 @@ describe("flats household", () => {
     expect(within(screen.getByRole("article", { name: "Lake View" })).getByRole("button", { name: "Reveal contact" })).toBeTruthy();
   }, 15_000); // two searches, each polled
 
+  it("Show hidden refused by the hub: the toggle goes back off and the error shows", async () => {
+    const ok = backend();
+    global.fetch = asFetchMock(
+      vi.fn((url: string, init?: RequestInit) =>
+        url === "/api/flats/search" && String(init?.body).includes("show_hidden")
+          ? Promise.resolve({ ok: false, status: 409, json: () => Promise.resolve({ error: "busy" }) })
+          : ok(url, init),
+      ),
+    );
+    await results();
+    fireEvent.click(screen.getByRole("button", { name: "Show hidden (1)" }));
+    expect(await screen.findByText("A search is already running. Wait for it to finish.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Show hidden (1)" }).getAttribute("aria-pressed")).toBe("false");
+    expect(screen.getByRole("article", { name: "Lake View" })).toBeTruthy();
+  });
+
   it("opening a listing marks it viewed; Mark called gives a toast", async () => {
     const mock = backend();
     const card = await results();
@@ -183,6 +199,23 @@ describe("flats household", () => {
     expect(await within(panel).findByText("Everyone in this household uses lee's site accounts.")).toBeTruthy();
     expect(within(panel).queryByText("lee invited you to Lee's hunt")).toBeNull();
     expect(mock).toHaveBeenCalledWith("/api/flats/mem/invites/7/accept", expect.objectContaining({ method: "POST" }));
+  });
+
+  it("a household that could not be read shows the error and Retry, not 'Create household'", async () => {
+    const ok = backend();
+    let down = true;
+    global.fetch = asFetchMock(
+      vi.fn((url: string, init?: RequestInit) =>
+        url === "/api/flats/mem" && down ? Promise.resolve({ ok: false, status: 500, json: () => Promise.resolve({ error: "Database is busy" }) }) : ok(url, init),
+      ),
+    );
+    render(<FlatsPage />);
+    fireEvent.click(await screen.findByRole("button", { name: "Household" }));
+    expect(await screen.findByText(/Couldn't read your household: Database is busy/)).toBeTruthy();
+    expect(screen.queryByLabelText("Household name")).toBeNull();
+    down = false;
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByText("Members · 3 of 4")).toBeTruthy();
   });
 
   it("an invited person may decline", async () => {
