@@ -158,6 +158,82 @@ test("flats: the loading screen names what is being fetched", async ({ page, bac
   await page.screenshot({ path: shot("loading") });
 });
 
+/** Task 070: the household on top of a done search; marks answer with an undo token. */
+const HH = { likes: 0, dislikes: 0, my_mark: null, viewed_by: [], called: false };
+const CONTACT = {
+  source: "nobroker", listing_id: "77", name: "Ravi K", phone: "+919800000001", said_role: "owner", virtual: false, revealed_by: "aryan",
+  revealed_at: 5, hidden: false, votes: { owner: 1, broker: 2, unsure: 0 }, my_vote: null, likely_broker: false, mismatch: true,
+};
+async function household(page: Page) {
+  const listings = RESULT.listings.map((l, i) => ({ ...l, household: i === 0 ? { ...HH, likes: 2, dislikes: 1, my_mark: "like", viewed_by: ["aryan", "kim"] } : HH, contact: null, hidden: false }));
+  await signedIn(page, { status: "done", progress: [], result: { ...RESULT, listings }, error: null });
+  await page.route("**/api/flats/mem", (r) =>
+    r.fulfill({ json: { mem: { id: 1, name: "Koramangala hunt", owner: "aryan", my_role: "owner", max_members: 4, members: [{ username: "aryan", role: "owner" }, { username: "kim", role: "contributor" }] } } }),
+  );
+  await page.route("**/api/flats/mem/sites", (r) =>
+    r.fulfill({
+      json: {
+        sites: [
+          { site: "nobroker", status: "connected", detail: null, phone_last4: "4821", plan: "Relax", retry_after: null },
+          { site: "magicbricks", status: "blocked", detail: "403 on validate-mobile", phone_last4: null, plan: null, retry_after: 1500 },
+          { site: "acres99", status: "signed_out", detail: null, phone_last4: null, plan: null, retry_after: null },
+          { site: "housing", status: "signed_out", detail: null, phone_last4: null, plan: null, retry_after: null },
+        ],
+      },
+    }),
+  );
+  await page.route("**/api/flats/contacts", (r) => r.fulfill({ json: { contacts: [CONTACT], pending_votes: [CONTACT] } }));
+  for (const p of ["marks", "called", "viewed", "contacts/hide"]) await page.route(`**/api/flats/${p}`, (r) => r.fulfill({ json: { undo_token: "u1" } }));
+  await page.route("**/api/flats/undo", (r) => r.fulfill({ json: { ok: true } }));
+  await page.route("**/api/flats/lists?**", (r) => {
+    const kind = new URL(r.request().url()).searchParams.get("kind");
+    const pick = { liked: [listings[0]], disliked: [{ ...listings[2], household: { ...HH, dislikes: 2, my_mark: "dislike" } }], viewed: [listings[0]], called: [{ ...listings[1], household: { ...HH, called: true } }] }[kind!] ?? [];
+    return r.fulfill({ json: { listings: pick } });
+  });
+}
+const report = (name: string) => path.join(__dirname, "..", ".duo", "reports", "070", `${name}.png`);
+
+for (const [name, size] of [["desktop", { width: 1440, height: 1000 }], ["phone", { width: 390, height: 844 }]] as const) {
+  test(`flats: household, counters, lists and undo, ${name}`, async ({ page, backend }) => {
+    await page.setViewportSize(size);
+    await household(page);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto(backend.origin + "/flats");
+    await page.evaluate(() => document.fonts.ready);
+
+    await page.getByRole("button", { name: "Household" }).click();
+    const panel = page.getByRole("region", { name: "Household" });
+    await expect(panel.getByText("Everyone in this household uses your site accounts.")).toBeVisible();
+    await expect(panel.getByText("Paused for 25 min")).toBeVisible();
+    await expect(panel.getByRole("button", { name: "Try again" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Contact book" }).getByText("Votes say broker")).toBeVisible();
+    await page.screenshot({ path: report(`household-${name}`), fullPage: true });
+
+    await page.getByRole("button", { name: "Find flats" }).click();
+    await commuteSearch(page);
+    const card = page.getByRole("article", { name: "Riverview Towers" });
+    await expect(card.getByRole("button", { name: "Like (2)" })).toHaveAttribute("aria-pressed", "true");
+    await expect(card.getByText("Viewed by aryan, kim")).toBeVisible();
+    await card.getByRole("button", { name: "Reveal contact" }).scrollIntoViewIfNeeded();
+    await page.locator(".p3r-frame").first().screenshot({ path: report(`card-${name}`) });
+
+    await page.getByRole("article", { name: "Sai Residency" }).getByRole("button", { name: "Dislike (0)" }).click();    await expect(page.getByRole("article", { name: "Sai Residency" })).toHaveCount(0);
+    const toast = page.getByRole("status").filter({ hasText: "Disliked" });
+    await expect(toast).toBeVisible();
+    await expect(page.getByRole("button", { name: "Show hidden (1)" })).toBeVisible();
+    await page.screenshot({ path: report(`undo-${name}`) });
+    await toast.getByRole("button", { name: "Undo" }).focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("article", { name: "Sai Residency" })).toBeVisible();
+
+    await page.getByRole("button", { name: "Our lists" }).click();
+    await expect(page.getByRole("button", { name: "Liked (1)", exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Disliked (1)" }).click();
+    await expect(page.getByRole("button", { name: "Clear my dislike" })).toBeVisible();
+    await page.screenshot({ path: report(`lists-${name}`), fullPage: name === "desktop" });
+  });
+}
+
 test("flats: reduced motion has no wipe and no sliding, only a fade", async ({ page, backend }) => {
   await signedIn(page);
   await page.emulateMedia({ reducedMotion: "reduce" });

@@ -1,11 +1,11 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { siteName } from "@/lib/flatImport";
 import { formatPrice, isNew, lakhCrore, NEARBY, PROVIDERS, sortOffers, type Commute, type FlatQuery, type Listing } from "@/lib/useFlatSearch";
 
 type Mode = FlatQuery["mode"];
-const words = (s: string) => s.replace(/_/g, " ");
+export const words = (s: string) => s.replace(/_/g, " ");
 export const FURNISHING_LABEL: Record<string, string> = { furnished: "Furnished", semi: "Semi-furnished", unfurnished: "Unfurnished" };
 
 /** "₹36,000 – ₹42,000/mo" over the sites' offers, else the listing's own price. */
@@ -200,7 +200,7 @@ function facts(l: Listing) {
  * One listing. `detail` is the full-screen view: the offers list, the society evidence open and the nearest places;
  * the card in the results grid has a Details button instead.
  */
-export function FlatCard({ l, mode, i, detail = false, onOpen }: { l: Listing; mode: Mode; i: number; detail?: boolean; onOpen?: () => void }) {
+export function FlatCard({ l, mode, i, detail = false, onOpen, extra }: { l: Listing; mode: Mode; i: number; detail?: boolean; onOpen?: () => void; extra?: ReactNode }) {
   const [open, setOpen] = useState(detail);
   const verdict = l.society_verdict || "standalone";
   const f = facts(l);
@@ -257,6 +257,7 @@ export function FlatCard({ l, mode, i, detail = false, onOpen }: { l: Listing; m
           <Nearby l={l} />
           {detail && <Offers l={l} mode={mode} />}
           {l.unverified.length > 0 && <p className="p3r-meta">Not stated: {l.unverified.map(words).join(", ")}</p>}
+          {extra}
           <div className="p3r-actions">
             {!detail && onOpen && (
               <button type="button" className="p3r-small" onClick={onOpen}>

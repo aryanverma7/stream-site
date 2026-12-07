@@ -17,12 +17,13 @@ import {
   type Listing,
   type SortKey,
 } from "@/lib/useFlatSearch";
-import { FlatCard, FURNISHING_LABEL } from "./FlatCard";
+import { inList, LIST_KINDS, useFlatLists, useFlatMarks, useHousehold, type FlatMarks, type ListKind } from "@/lib/useHousehold";
+import { FlatCard, FURNISHING_LABEL, words } from "./FlatCard";
+import { CardHousehold, ContactBook, HouseholdPanel, UndoToast } from "./Household";
 import { ImportPanel } from "./ImportPanel";
 
 const FONTS = "https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;1,700;1,800&family=Barlow:wght@400;500;600&display=swap";
 
-const words = (s: string) => s.replace(/_/g, " ");
 const SOCIETY = [
   { id: "strict", label: "Society only", line: "Only flats the evidence clearly puts in a society (score 4+)." },
   { id: "likely", label: "Likely too", line: "Also flats that are probably in a society (score 2-3)." },
@@ -33,7 +34,13 @@ const POSTED: [string | null, string][] = [[null, "Both"], ["owner", "Owner"], [
 const SORTS: [SortKey, string][] = [["sent", "Best match"], ["society", "Society score"], ["price", "Price, low first"], ["area", "Area, large first"], ["newest", "Newest"]];
 const ERROR_NAMES: Record<string, string> = { nearby: "Nearby places", commute: "Commute" };
 
-type View = "search" | "results" | "detail";
+type View = "search" | "results" | "detail" | "lists" | "household";
+type Section = "search" | "lists" | "household";
+const SECTIONS: [Section, string][] = [
+  ["search", "Find flats"],
+  ["lists", "Our lists"],
+  ["household", "Household"],
+];
 
 /** The flat finder in its Persona 3 Reload-style look: sign-in, then search -> results -> one listing. */
 export function FlatsPage() {
@@ -101,11 +108,20 @@ function Rings({ className = "p3r-rings" }: { className?: string }) {
 function Finder({ me }: { me: FlatMe }) {
   const s = useFlatSearch();
   const imp = useFlatImport();
+  const hh = useHousehold();
+  const marks = useFlatMarks(me.username);
+  const { loadBook } = marks;
   const [view, setView] = useState<View>("search");
   const [detail, setDetail] = useState<Listing | null>(null);
-  // Kept here, not in Results, so coming back from a listing keeps the sort and filter.
+  const [detailFrom, setDetailFrom] = useState<"results" | "lists">("results");
+  // Kept here, not in Results, so coming back from a listing keeps the sort, filter, hidden toggle and list tab.
   const [sort, setSort] = useState<SortKey | null>(null);
   const [text, setText] = useState("");
+  const [showHidden, setShowHidden] = useState(false);
+  const [tab, setTab] = useState<ListKind>("liked");
+  useEffect(() => {
+    if (hh.mem) void loadBook();
+  }, [hh.mem, loadBook]);
   const heading = useRef<HTMLHeadingElement>(null);
   const first = useRef(true);
   // A view change moves focus to the new view's heading, so a screen reader hears where it landed.
@@ -120,6 +136,14 @@ function Finder({ me }: { me: FlatMe }) {
     setView(v);
     window.scrollTo({ top: 0 });
   };
+  const open = (l: Listing, from: "results" | "lists") => {
+    setDetail(l);
+    setDetailFrom(from);
+    marks.viewed(l);
+    go("detail");
+  };
+  const extra = (l: Listing, clearDislike = false) => <CardHousehold l={l} marks={marks} canReveal={hh.canReveal(l.source)} clearDislike={clearDislike} />;
+  const section: Section = view === "lists" || view === "household" ? view : view === "detail" && detailFrom === "lists" ? "lists" : "search";
   // A page from the bookmarklet needs an answer on the search view, where the import panel is.
   // Adjusted during render (React's pattern for state that follows other state), not in an effect.
   const arrived = !!(imp.pending || imp.askMode);
@@ -149,6 +173,9 @@ function Finder({ me }: { me: FlatMe }) {
         </div>
       </div>
       <Title />
+      <nav aria-label="Flat finder">
+        <Menu small label="Sections" items={SECTIONS} value={section} onPick={(v) => go(v)} />
+      </nav>
       {/* The diagonal blue wipe: re-mounted on every view change, never takes the pointer. */}
       <div key={view} className="p3r-wipe" aria-hidden="true" />
       <div key={`v-${view}`} className="p3r-view">
@@ -165,6 +192,8 @@ function Finder({ me }: { me: FlatMe }) {
                   if (await s.search()) {
                     setSort(null);
                     setText("");
+                    setShowHidden(false);
+                    marks.newSearch();
                     go("results");
                   }
                 }}
@@ -189,21 +218,71 @@ function Finder({ me }: { me: FlatMe }) {
               setSort={setSort}
               text={text}
               setText={setText}
-              onOpen={(l) => {
-                setDetail(l);
-                go("detail");
-              }}
+              showHidden={showHidden}
+              setShowHidden={setShowHidden}
+              marks={marks}
+              extra={extra}
+              onOpen={(l) => open(l, "results")}
             />
           </>
         )}
         {view === "detail" && detail && (
           <>
-            <ViewBar heading={heading} name="Listing" back="‹ Results" onBack={() => go("results")} />
-            <FlatCard l={detail} mode={s.query.mode} i={0} detail />
+            <ViewBar heading={heading} name="Listing" back={detailFrom === "lists" ? "‹ Lists" : "‹ Results"} onBack={() => go(detailFrom)} />
+            <FlatCard l={marks.view(detail)} mode={detail.mode ?? s.query.mode} i={0} detail extra={extra(marks.view(detail))} />
+          </>
+        )}
+        {view === "lists" && (
+          <>
+            <h2 ref={heading} tabIndex={-1} className="p3r-viewname">
+              Lists
+            </h2>
+            <Lists marks={marks} tab={tab} setTab={setTab} extra={extra} onOpen={(l) => open(l, "lists")} />
+          </>
+        )}
+        {view === "household" && (
+          <>
+            <h2 ref={heading} tabIndex={-1} className="p3r-viewname">
+              Household
+            </h2>
+            <div className="p3r-grid">
+              <HouseholdPanel hh={hh} me={me.username} />
+              {hh.mem && <ContactBook marks={marks} />}
+            </div>
           </>
         )}
       </div>
+      <UndoToast marks={marks} />
     </>
+  );
+}
+
+/** The household's lists, one tab each with its count; a mark changes them at once. */
+function Lists({ marks, tab, setTab, extra, onOpen }: { marks: FlatMarks; tab: ListKind; setTab: (k: ListKind) => void; extra: (l: Listing, clearDislike?: boolean) => ReactNode; onOpen: (l: Listing) => void }) {
+  const { lists, readAt, error } = useFlatLists(marks.version);
+  const of = (k: ListKind) => (lists[k] ?? []).map((l) => ({ ...marks.view(l, readAt), hidden: false })).filter((l) => inList(l, k));
+  const items = LIST_KINDS.map(([k, label]) => [k, `${label} (${lists[k] ? of(k).length : "…"})`] as [ListKind, string]);
+  const shown = of(tab);
+  return (
+    <section aria-label="Lists">
+      <Menu small label="Lists" items={items} value={tab} onPick={setTab} />
+      {error && (
+        <p className="p3r-error" role="alert">
+          {error}
+        </p>
+      )}
+      {lists[tab] && shown.length === 0 ? (
+        <p className="p3r-note" style={{ marginTop: "1rem" }}>
+          Nothing here yet.
+        </p>
+      ) : (
+        <div className="p3r-cards" style={{ marginTop: "1rem" }}>
+          {shown.map((l, i) => (
+            <FlatCard key={`${l.source}:${l.id}`} l={l} mode={l.mode} i={i} onOpen={() => onOpen(l)} extra={extra(l, tab === "disliked")} />
+          ))}
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -559,6 +638,10 @@ function Results({
   setSort,
   text,
   setText,
+  showHidden,
+  setShowHidden,
+  marks,
+  extra,
   onOpen,
 }: {
   job: FlatJob | null;
@@ -570,6 +653,10 @@ function Results({
   setSort: (v: SortKey) => void;
   text: string;
   setText: (v: string) => void;
+  showHidden: boolean;
+  setShowHidden: (v: boolean) => void;
+  marks: FlatMarks;
+  extra: (l: Listing) => ReactNode;
   onOpen: (l: Listing) => void;
 }) {
   const commute = !!job?.result?.offices?.length;
@@ -592,7 +679,9 @@ function Results({
   }
   const r: FlatResult = job.result;
   const by = sort ?? (commute ? "sent" : "society");
-  const shown = arrange(r.listings, by, text);
+  const all = r.listings.map((l) => marks.view(l));
+  const hiddenN = all.filter((l) => l.hidden).length;
+  const shown = arrange(showHidden ? all : all.filter((l) => !l.hidden), by, text);
   const perSite = Object.entries(r.counts.by_source).map(([k, v]) => `${siteName(k)} ${v}`).join(", ");
   return (
     <section aria-label="Results">
@@ -618,6 +707,11 @@ function Results({
           </select>
           <input type="text" placeholder="Filter: society, locality…" aria-label="Filter results" value={text} onChange={(e) => setText(e.target.value)} />
         </div>
+        {(hiddenN > 0 || showHidden) && (
+          <button type="button" className="p3r-chip" aria-pressed={showHidden} onClick={() => setShowHidden(!showHidden)}>
+            Show hidden ({hiddenN})
+          </button>
+        )}
       </div>
       {shown.length === 0 ? (
         <p className="p3r-note" style={{ marginTop: "1rem" }}>
@@ -626,7 +720,7 @@ function Results({
       ) : (
         <div className="p3r-cards" style={{ marginTop: "1rem" }}>
           {shown.map((l, i) => (
-            <FlatCard key={`${l.source}:${l.id}`} l={l} mode={mode} i={i} onOpen={() => onOpen(l)} />
+            <FlatCard key={`${l.source}:${l.id}`} l={l} mode={mode} i={i} onOpen={() => onOpen(l)} extra={extra(l)} />
           ))}
         </div>
       )}

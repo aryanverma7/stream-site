@@ -120,6 +120,10 @@ an original design in that style, with no Atlus logos, fonts, character art or a
   a `<link>` the page itself renders (React hoists it to `<head>`), never `next/font`, and only on this page.
 - **Menus:** big slanted condensed italic items; the selected one is a cyan slab with a sharp angled right edge
   and a white sliver (`.p3r-menu`, `.p3r-go`, chips the same in small).
-- **Panels:** glassy dark-blue cards with a 1 px cyan edge and a cut top-right corner (`clip-path`, the diagonal
-  drawn by `::after`). Panels and cards slide in from the left (260 ms, staggered).
+- **Panels:** glassy dark-blue panels with a 1 px cyan edge and a cut top-right corner (`clip-path`, the diagonal
+  drawn by `::after`). Listing cards are skewed `.p3r-frame`s instead: an edge-coloured parallelogram holding a dark
+  one. Panels and cards slide in from the left (260 ms, staggered).
+- **Household (task 070):** a "Find flats / Our lists / Household" menu under the title; on each card 👍 n / 👎 n
+  slanted buttons (my mark cyan), "Viewed by", a Called badge, Reveal contact and the contact with its crowd votes; the
+  undo toast is a cyan slanted slab at the bottom centre ("Liked · Undo", 10 s, one at a time).
 - **Focus:** a 2 px aqua outline with a night-blue gap, overriding the site's red one inside `.p3r`.

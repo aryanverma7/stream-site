@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { SITE_NAMES, type Mode } from "./flatImport";
+import type { Contact, HouseholdCounts } from "./useHousehold";
 
 /** The backend's `Query` (flats/models.py), as the search form edits it. */
 export interface FlatQuery {
@@ -81,6 +82,10 @@ export interface Listing {
   nearby_score?: number | null;
   approx?: boolean;
   commute?: Commute | null;
+  // Task 069: the household's view of it, worked out on every poll.
+  household?: HouseholdCounts;
+  contact?: Contact | null;
+  hidden?: boolean;
 }
 
 export interface Offer {
@@ -204,12 +209,15 @@ const VALID: { [K in keyof FlatQuery]: (v: unknown) => boolean } = {
   nearby_required: strs,
 };
 
-/** The body POST /api/flats/search takes: the commute fields folded into `commute` (null in areas mode). */
+/**
+ * The body POST /api/flats/search takes: the commute fields folded into `commute` (null in areas mode). Hidden flats
+ * (disliked, called, revealed) always come back marked, so the page can count them and show them on request.
+ */
 export function toPayload(q: FlatQuery) {
   const { search_mode, offices, max_ttt_min, max_gap_min, travel_mode, ...rest } = q;
-  if (search_mode !== "commute") return { ...rest, commute: null };
+  if (search_mode !== "commute") return { ...rest, show_hidden: true, commute: null };
   const named = offices.map((o, i) => ({ label: o.label.trim() || DEFAULT_QUERY.offices[i].label, address: o.address.trim() }));
-  return { ...rest, commute: { offices: named, max_ttt_min, max_gap_min, travel_mode } };
+  return { ...rest, show_hidden: true, commute: { offices: named, max_ttt_min, max_gap_min, travel_mode } };
 }
 
 /** Offers cheapest first, unknown price last (the backend sends them so; an older one may not). */

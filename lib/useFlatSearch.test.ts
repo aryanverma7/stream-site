@@ -244,7 +244,7 @@ describe("commute search, offers and sign-in (task 067)", () => {
 
   it("sends commute null in areas mode and folds the office fields into commute otherwise", () => {
     const areas = toPayload({ ...DEFAULT_QUERY, city: "Bangalore", areas: ["HSR"] });
-    expect(areas).toMatchObject({ city: "Bangalore", areas: ["HSR"], commute: null, nearby_required: [] });
+    expect(areas).toMatchObject({ city: "Bangalore", areas: ["HSR"], commute: null, nearby_required: [], show_hidden: true });
     for (const k of ["search_mode", "offices", "max_ttt_min", "max_gap_min", "travel_mode"]) expect(areas).not.toHaveProperty(k);
 
     const q = {

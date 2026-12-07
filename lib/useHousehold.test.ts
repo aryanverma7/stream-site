@@ -1,0 +1,177 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { act, renderHook, waitFor } from "@testing-library/react";
+import { asFetchMock } from "./testUtils";
+import type { Listing } from "./useFlatSearch";
+import { applyMark, applyVote, EMPTY_COUNTS, inList, isHidden, useFlatMarks, useHousehold, waitText, type Contact } from "./useHousehold";
+
+const C: Contact = {
+  source: "nobroker", listing_id: "1", name: "Ravi", phone: "+919800000001", said_role: "owner", virtual: false, revealed_by: "sam",
+  revealed_at: 1, hidden: false, votes: { owner: 1, broker: 1, unsure: 0 }, my_vote: null, likely_broker: false, mismatch: false,
+};
+const L = { source: "nobroker", id: "1", mode: "rent", household: { ...EMPTY_COUNTS, likes: 1 }, contact: null } as unknown as Listing;
+
+/** A fake hub: `answer(url, method, body)` returns [status, body]. */
+function hub(answer: (url: string, method: string, body: Record<string, unknown> | undefined) => [number, unknown]) {
+  const mock = vi.fn((url: string, init?: RequestInit) => {
+    const [status, body] = answer(url, init?.method ?? "GET", init?.body ? JSON.parse(String(init.body)) : undefined);
+    return Promise.resolve({ ok: status < 300, status, json: () => Promise.resolve(body) });
+  });
+  global.fetch = asFetchMock(mock);
+  return mock;
+}
+
+describe("household helpers", () => {
+  it("a mark replaces the person's own: like, then dislike, then clear", () => {
+    const liked = applyMark({ ...EMPTY_COUNTS, likes: 1, dislikes: 1 }, "like");
+    expect(liked).toMatchObject({ likes: 2, dislikes: 1, my_mark: "like" });
+    const disliked = applyMark(liked, "dislike");
+    expect(disliked).toMatchObject({ likes: 1, dislikes: 2, my_mark: "dislike" });
+    expect(applyMark(disliked, "clear")).toMatchObject({ likes: 1, dislikes: 1, my_mark: null });
+  });
+
+  it("a vote replaces the person's own and flags an owner claim the votes deny", () => {
+    const b = applyVote(C, "broker");
+    expect(b.votes).toEqual({ owner: 1, broker: 2, unsure: 0 });
+    expect(b.mismatch).toBe(true);
+    expect(applyVote(b, "owner")).toMatchObject({ votes: { owner: 2, broker: 1, unsure: 0 }, my_vote: "owner", mismatch: false });
+  });
+
+  it("hides what the household leans against, called or has the number of", () => {
+    expect(isHidden({ ...EMPTY_COUNTS, likes: 1, dislikes: 1 }, null)).toBe(false);
+    expect(isHidden({ ...EMPTY_COUNTS, dislikes: 1 }, null)).toBe(true);
+    expect(isHidden({ ...EMPTY_COUNTS, called: true }, null)).toBe(true);
+    expect(isHidden(EMPTY_COUNTS, C)).toBe(true);
+    expect(inList({ ...L, household: { ...EMPTY_COUNTS, viewed_by: ["sam"] } }, "viewed")).toBe(true);
+    expect(inList({ ...L, contact: C }, "called")).toBe(true);
+    expect(inList(L, "disliked")).toBe(false);
+  });
+
+  it("says waits in minutes, then hours", () => {
+    expect(waitText(30)).toBe("1 min");
+    expect(waitText(1500)).toBe("25 min");
+    expect(waitText(7200)).toBe("2 h");
+  });
+});
+
+describe("useFlatMarks", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it("likes at once, shows Undo, and undo restores the card before the hub answers", async () => {
+    const mock = hub((url) => (url === "/api/flats/marks" ? [200, { undo_token: "t1" }] : [200, { ok: true }]));
+    const { result } = renderHook(() => useFlatMarks("sam"));
+    await act(() => result.current.mark(L, "like"));
+    expect(result.current.view(L).household).toMatchObject({ likes: 2, my_mark: "like" });
+    expect(result.current.toast).toMatchObject({ text: "Liked", token: "t1" });
+    expect(mock.mock.calls[0][1]?.body).toBe(JSON.stringify({ source: "nobroker", id: "1", kind: "like" }));
+
+    await act(() => result.current.undo());
+    expect(result.current.view(L).household).toMatchObject({ likes: 1, my_mark: null });
+    expect(result.current.toast).toBeNull();
+    expect(mock).toHaveBeenLastCalledWith("/api/flats/undo", expect.objectContaining({ body: JSON.stringify({ undo_token: "t1" }) }));
+  });
+
+  it("a listing read from the hub after a change wins over the page's copy of that change", async () => {
+    hub(() => [200, { undo_token: "t1" }]);
+    const { result } = renderHook(() => useFlatMarks("sam"));
+    await act(() => result.current.mark(L, "like"));
+    const fresher = { ...L, household: { ...EMPTY_COUNTS, likes: 3, my_mark: "like" as const } };
+    expect(result.current.view(fresher).household?.likes).toBe(2); // the search result, read before the like
+    expect(result.current.view(fresher, result.current.version).household?.likes).toBe(3); // a list read after it
+  });
+
+  it("rolls back when the hub refuses, and the error takes the toast", async () => {
+    hub(() => [500, { error: "Database is busy" }]);
+    const { result } = renderHook(() => useFlatMarks("sam"));
+    await act(() => result.current.mark(L, "dislike"));
+    expect(result.current.view(L).household).toMatchObject({ likes: 1, dislikes: 0, my_mark: null });
+    expect(result.current.toast).toMatchObject({ text: "Database is busy", error: true });
+  });
+
+  it("a refused undo (too late) puts the change back", async () => {
+    hub((url) => (url === "/api/flats/undo" ? [410, { error: "Too late to undo" }] : [200, { undo_token: "t" }]));
+    const { result } = renderHook(() => useFlatMarks("sam"));
+    await act(() => result.current.called(L));
+    expect(result.current.view(L).household?.called).toBe(true);
+    await act(() => result.current.undo());
+    expect(result.current.view(L).household?.called).toBe(true);
+    expect(result.current.toast?.text).toBe("Too late to undo");
+  });
+
+  it("one toast at a time, gone after 10 s", async () => {
+    vi.useFakeTimers();
+    hub(() => [200, { undo_token: "t" }]);
+    const { result } = renderHook(() => useFlatMarks("sam"));
+    await act(() => result.current.mark(L, "like"));
+    await act(() => result.current.mark(result.current.view(L), "clear"));
+    expect(result.current.toast?.text).toBe("Unliked");
+    act(() => void vi.advanceTimersByTime(9_900));
+    expect(result.current.toast).not.toBeNull();
+    act(() => void vi.advanceTimersByTime(200));
+    expect(result.current.toast).toBeNull();
+  });
+
+  it("reveal keeps the card shown and fills the book; a vote updates the tally", async () => {
+    hub((url) => (url === "/api/flats/contacts/reveal" ? [200, { contact: C }] : [200, { votes: { owner: 1, broker: 2, unsure: 0 }, likely_broker: true }]));
+    const { result } = renderHook(() => useFlatMarks("sam"));
+    await act(() => result.current.reveal(L));
+    expect(result.current.view(L)).toMatchObject({ contact: { phone: "+919800000001" }, hidden: false });
+    expect(result.current.pending).toHaveLength(1);
+    await act(() => result.current.vote(C, "broker"));
+    expect(result.current.book[0]).toMatchObject({ my_vote: "broker", likely_broker: true, votes: { broker: 2 } });
+    expect(result.current.pending).toHaveLength(0);
+  });
+
+  it("a failed reveal says why, with the wait", async () => {
+    hub(() => [429, { error: "nobroker refused the hub lately; try again later", retry_after: 1500 }]);
+    const { result } = renderHook(() => useFlatMarks("sam"));
+    await act(() => result.current.reveal(L));
+    expect(result.current.toast?.text).toBe("nobroker refused the hub lately; try again later (try again in 25 min)");
+    expect(result.current.view(L).contact).toBeNull();
+  });
+});
+
+describe("useHousehold", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("sign-in: phone, then the captcha picture the person types, then signed in", async () => {
+    const sites: Record<string, unknown>[] = [{ site: "magicbricks", status: "signed_out", detail: null, phone_last4: null, plan: null, retry_after: null }];
+    const mock = hub((url, method) => {
+      if (url === "/api/flats/mem") return [200, { mem: { id: 1, name: "Hunt", owner: "sam", my_role: "owner", members: [], max_members: 4 } }];
+      if (url === "/api/flats/mem/sites") return [200, { sites }];
+      if (url === "/api/flats/mem/sites/magicbricks/login" && method === "POST") return [200, { login_id: "L1", ask: "captcha", captcha_image: "data:image/png;base64,AA", message: "Type the letters" }];
+      if (url === "/api/flats/mem/sites/magicbricks/login/L1") return [200, { login_id: null, ask: null, captcha_image: null, message: "Signed in" }];
+      return [404, {}];
+    });
+    const { result } = renderHook(() => useHousehold());
+    await waitFor(() => expect(result.current.sites).toHaveLength(1));
+    expect(result.current.canReveal("magicbricks")).toBe(false);
+    await act(() => result.current.connect("magicbricks", "9800000001"));
+    expect(result.current.steps.magicbricks).toMatchObject({ ask: "captcha", captcha_image: "data:image/png;base64,AA" });
+    sites[0] = { ...sites[0], status: "connected", phone_last4: "0001" };
+    await act(() => result.current.answer("magicbricks", "x7k2"));
+    expect(result.current.steps.magicbricks).toBeUndefined();
+    expect(result.current.siteMsg.magicbricks).toBe("Signed in");
+    expect(result.current.canReveal("magicbricks")).toBe(true);
+    expect(mock.mock.calls.find((c) => c[0].endsWith("/login/L1"))?.[1]?.body).toBe(JSON.stringify({ answer: "x7k2" }));
+  });
+
+  it("no household: mem null, nothing to reveal with; create sets it", async () => {
+    let mem: unknown = null;
+    hub((url, method) => {
+      if (url === "/api/flats/mem" && method === "POST") {
+        mem = { id: 2, name: "Hunt", owner: "sam", my_role: "owner", members: [{ username: "sam", role: "owner" }], max_members: 4 };
+        return [201, { mem }];
+      }
+      if (url === "/api/flats/mem") return [200, { mem }];
+      return [200, { sites: [] }];
+    });
+    const { result } = renderHook(() => useHousehold());
+    await waitFor(() => expect(result.current.mem).toBeNull());
+    expect(result.current.canReveal("nobroker")).toBe(false);
+    await act(async () => void (await result.current.create("Hunt")));
+    expect(result.current.mem?.name).toBe("Hunt");
+  });
+});
