@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { FlatsPage } from "./FlatsPage";
 import { FlatCard } from "./FlatCard";
 import type { Listing } from "@/lib/useFlatSearch";
@@ -58,6 +58,7 @@ describe("FlatsPage", () => {
   afterEach(() => {
     vi.restoreAllMocks();
     localStorage.clear();
+    window.location.hash = "";
   });
 
   it("signed out: shows the look and a GitHub sign-in, no search form", async () => {
@@ -71,6 +72,7 @@ describe("FlatsPage", () => {
 
   it("signed in: name and log out; the commute form; search, loading screen, results and the detail view", async () => {
     const mock = backend({ status: 200, body: { username: "sam", role: "flats" } });
+    window.location.hash = "#import"; // opened by the bookmarklet: listens for its page
     render(<FlatsPage />);
     expect(await screen.findByText("sam")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Log out" })).toBeTruthy();
@@ -132,6 +134,16 @@ describe("FlatsPage", () => {
     expect(await screen.findByRole("article", { name: "Riverview Towers" })).toBeTruthy();
     expect((screen.getByLabelText("Sort") as HTMLSelectElement).value).toBe("price");
     expect((screen.getByLabelText("Filter results") as HTMLInputElement).value).toBe("river");
+
+    // the bookmarklet still gets an answer on Results, and its page brings the search view back
+    const source = { postMessage: vi.fn() };
+    const data = { type: "flat-import", id: "c1", url: "https://www.99acres.com/rent", html: "<html></html>" };
+    act(() => {
+      window.dispatchEvent(new MessageEvent("message", { origin: "https://www.99acres.com", data, source: source as unknown as Window }));
+    });
+    expect(source.postMessage).toHaveBeenCalledWith("flat-import-ok", "https://www.99acres.com");
+    expect(await screen.findByRole("group", { name: "Page received" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Search" })).toBeTruthy();
   });
 
   it("card: also_on badges link out when an older hub sends no offers; only https links", () => {

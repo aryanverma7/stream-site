@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { bookmarklet, originName, uploadHint, useFlatImport, type Mode } from "@/lib/flatImport";
+import { bookmarklet, originName, uploadHint, type Mode, type useFlatImport } from "@/lib/flatImport";
 
-/** Sending a 99acres/Housing page from the owner's own browser: a bookmarklet, or an uploaded saved page. */
-export function ImportPanel() {
-  const imp = useFlatImport();
+/**
+ * Sending a 99acres/Housing page from the owner's own browser: a bookmarklet, or an uploaded saved page.
+ * `imp` lives in the Finder, so the bookmarklet listener and a pending page survive switching views.
+ */
+export function ImportPanel({ imp }: { imp: ReturnType<typeof useFlatImport> }) {
   const link = useRef<HTMLAnchorElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [url, setUrl] = useState("");

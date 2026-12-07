@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import "./flats.css";
-import { siteName } from "@/lib/flatImport";
+import { siteName, useFlatImport } from "@/lib/flatImport";
 import {
   arrange,
   fetchingWhat,
@@ -100,6 +100,7 @@ function Rings({ className = "p3r-rings" }: { className?: string }) {
 
 function Finder({ me }: { me: FlatMe }) {
   const s = useFlatSearch();
+  const imp = useFlatImport();
   const [view, setView] = useState<View>("search");
   const [detail, setDetail] = useState<Listing | null>(null);
   // Kept here, not in Results, so coming back from a listing keeps the sort and filter.
@@ -119,6 +120,14 @@ function Finder({ me }: { me: FlatMe }) {
     setView(v);
     window.scrollTo({ top: 0 });
   };
+  // A page from the bookmarklet needs an answer on the search view, where the import panel is.
+  // Adjusted during render (React's pattern for state that follows other state), not in an effect.
+  const arrived = !!(imp.pending || imp.askMode);
+  const [wasArrived, setWasArrived] = useState(false);
+  if (arrived !== wasArrived) {
+    setWasArrived(arrived);
+    if (arrived) setView("search");
+  }
 
   return (
     <>
@@ -162,7 +171,7 @@ function Finder({ me }: { me: FlatMe }) {
                 onResults={s.job ? () => go("results") : undefined}
               />
               <div className="p3r-side">
-                <ImportPanel />
+                <ImportPanel imp={imp} />
               </div>
             </div>
           </>

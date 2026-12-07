@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { Mode } from "./flatImport";
+import { SITE_NAMES, type Mode } from "./flatImport";
 
 /** The backend's `Query` (flats/models.py), as the search form edits it. */
 export interface FlatQuery {
@@ -222,11 +222,7 @@ export function retryText(seconds: unknown): string {
 }
 
 const STEP_NAMES: Record<string, string> = {
-  magicbricks: "MagicBricks",
-  nobroker: "NoBroker",
-  squareyards: "SquareYards",
-  acres99: "99acres",
-  housing: "Housing",
+  ...SITE_NAMES,
   nearby: "Nearby places",
   overpass: "Nearby places",
   commute: "Commute routes",

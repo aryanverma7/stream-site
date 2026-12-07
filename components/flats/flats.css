@@ -84,16 +84,16 @@
   font: italic 800 clamp(3rem, 9vw, 6.5rem) / 0.85 "Barlow Condensed", sans-serif;
   text-transform: uppercase;
   letter-spacing: -0.01em;
-  transform: rotate(-4deg);
+  transform: rotate(-6deg) skewX(-8deg);
   transform-origin: left bottom;
   color: #fff;
   text-shadow: 4px 4px 0 var(--deep), 0 0 32px rgba(63, 214, 255, 0.45);
 }
 .p3r-title span { color: var(--cyan); }
 .p3r-sub { margin: 0 0 1.5rem; color: var(--muted); }
-.p3r-grid { display: grid; gap: 1.25rem; }
+.p3r-grid { display: grid; gap: 1.25rem; grid-template-columns: minmax(0, 1fr); }
 @media (min-width: 960px) {
-  .p3r-grid { grid-template-columns: 400px minmax(0, 1fr); align-items: start; }
+  .p3r-grid { grid-template-columns: minmax(0, 1fr) 380px; align-items: start; }
 }
 .p3r-side { display: grid; gap: 1.25rem; }
 
@@ -253,12 +253,12 @@
 /* ---------------------------------------------------------------- results */
 .p3r-tools { display: flex; flex-wrap: wrap; gap: 0.75rem; margin: 1rem 0; }
 .p3r-tools > * { flex: 1 1 12rem; }
-.p3r-cards { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); }
+.p3r-cards { display: grid; gap: 1.25rem; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
 .p3r-card { padding: 0; display: flex; flex-direction: column; }
 .p3r-photo { position: relative; aspect-ratio: 16 / 10; background: linear-gradient(180deg, #123a7a, var(--night)); overflow: hidden; }
 .p3r-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .p3r-photo svg { width: 100%; height: 100%; display: block; color: var(--cyan); }
-.p3r-badges { position: absolute; left: 0.5rem; top: 0.5rem; display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.p3r-badges { position: absolute; left: 1.2rem; top: 0.5rem; display: flex; flex-wrap: wrap; gap: 0.3rem; }
 .p3r-badge {
   padding: 0.05rem 0.55rem;
   background: var(--night);
@@ -271,7 +271,7 @@
 a.p3r-badge { text-decoration: underline; text-underline-offset: 2px; }
 .p3r-badge.is-new { background: var(--new); color: #14240a; }
 .p3r-body { padding: 0.85rem 1rem 1rem; display: grid; gap: 0.35rem; }
-.p3r-price { margin: 0; font: italic 800 1.9rem / 1 "Barlow Condensed", sans-serif; color: #fff; }
+.p3r-price { margin: 0; font: italic 800 clamp(1.45rem, 6.5vw, 1.9rem) / 1 "Barlow Condensed", sans-serif; color: #fff; }
 .p3r-price small { font: 500 0.9rem "Barlow", sans-serif; color: var(--muted); margin-left: 0.4rem; }
 .p3r-facts { margin: 0; color: var(--ice); }
 .p3r-meta { margin: 0; font-size: 0.9375rem; color: var(--muted); }
@@ -286,6 +286,7 @@ a.p3r-badge { text-decoration: underline; text-underline-offset: 2px; }
   border: 1px solid var(--cyan);
   color: #fff;
   background: transparent;
+  clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
 }
 .p3r-verdict.is-society { background: var(--cyan); color: var(--night); }
 .p3r-verdict.is-standalone { border-color: var(--muted); color: var(--muted); }
@@ -311,7 +312,6 @@ a.p3r-badge { text-decoration: underline; text-underline-offset: 2px; }
 }
 .p3r-hand-m { transform-origin: 100px 100px; transform: rotate(38deg); }
 .p3r-hand-h { transform-origin: 100px 100px; transform: rotate(-62deg); }
-.p3r-title { transform: rotate(-6deg) skewX(-8deg); }
 .p3r-title::after {
   content: "";
   display: block;
@@ -344,10 +344,6 @@ a.p3r-badge { text-decoration: underline; text-underline-offset: 2px; }
 .p3r-viewbar .p3r-viewname { margin: 0; }
 .p3r-viewname:focus { outline: none; }
 .p3r-viewname:focus-visible { outline: 2px solid var(--aqua); }
-.p3r-grid { grid-template-columns: minmax(0, 1fr); }
-@media (min-width: 960px) {
-  .p3r-grid { grid-template-columns: minmax(0, 1fr) 380px; }
-}
 .p3r-view { animation: p3r-slide 320ms cubic-bezier(0.2, 0.9, 0.2, 1) 120ms both; }
 .p3r-wipe {
   position: fixed;
@@ -384,7 +380,6 @@ a.p3r-badge { text-decoration: underline; text-underline-offset: 2px; }
 .p3r-office > :first-child { flex: 0 0 8.5rem; }
 
 /* cards: a skewed frame (an edge-coloured parallelogram holding a dark one) */
-.p3r-cards { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1.25rem; }
 .p3r-frame {
   --cut: 14px;
   padding: 1px;
@@ -418,14 +413,12 @@ a.p3r-badge { text-decoration: underline; text-underline-offset: 2px; }
 .p3r-arrow.is-prev { left: 1.1rem; }
 .p3r-arrow.is-next { right: 1.1rem; }
 .p3r-count { position: absolute; right: 1.6rem; bottom: 0.5rem; padding: 0 0.5rem; background: rgba(4, 18, 43, 0.85); font: italic 700 0.875rem "Barlow Condensed", sans-serif; text-transform: uppercase; }
-.p3r-badges { left: 1.2rem; }
 .p3r-stats { display: grid; gap: 0.25rem; margin: 0.25rem 0; }
 .p3r-stat { display: grid; grid-template-columns: 4.5rem 1fr 2.6rem; gap: 0.5rem; align-items: center; font: italic 700 0.95rem "Barlow Condensed", sans-serif; text-transform: uppercase; letter-spacing: 0.05em; color: var(--aqua); }
 .p3r-stat b { color: #fff; text-align: right; }
 .p3r-bar { height: 0.55rem; background: rgba(143, 243, 255, 0.14); clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%); }
 .p3r-bar i { display: block; height: 100%; background: linear-gradient(90deg, #1a8fff, var(--cyan) 70%, #fff); }
 .p3r-moonbadge { width: 1.1em; height: 1.1em; flex: none; }
-.p3r-verdict { clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); }
 .p3r-approx { display: inline-block; margin-left: 0.35rem; padding: 0 0.45rem; border: 1px dashed var(--aqua); font: italic 700 0.8rem "Barlow Condensed", sans-serif; text-transform: uppercase; letter-spacing: 0.05em; color: var(--aqua); }
 .p3r-near { display: grid; gap: 0.3rem; margin-top: 0.25rem; }
 .p3r-near .p3r-label { margin: 0; }
@@ -436,7 +429,6 @@ a.p3r-badge { text-decoration: underline; text-underline-offset: 2px; }
 .p3r-commute caption b { color: #fff; }
 .p3r-commute th, .p3r-commute td { padding: 0.15rem 0.35rem; text-align: right; border-bottom: 1px solid rgba(63, 214, 255, 0.15); }
 .p3r-commute th:first-child, .p3r-commute td:first-of-type, .p3r-commute thead th:nth-child(2) { text-align: left; }
-.p3r-price { font-size: clamp(1.45rem, 6.5vw, 1.9rem); }
 .p3r-commute thead th { font: italic 700 0.85rem "Barlow Condensed", sans-serif; text-transform: uppercase; color: var(--muted); }
 .p3r-commute tbody th { font: italic 700 1rem "Barlow Condensed", sans-serif; text-transform: uppercase; color: #fff; vertical-align: top; }
 .p3r-commute td:last-child { color: #fff; font-weight: 600; }
