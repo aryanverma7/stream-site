@@ -1,15 +1,28 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import "./flats.css";
 import { siteName } from "@/lib/flatImport";
-import { arrange, formatPrice, isNew, lakhCrore, useFlatSearch, type FlatQuery, type FlatResult, type Listing, type SortKey } from "@/lib/useFlatSearch";
+import {
+  arrange,
+  fetchingWhat,
+  lakhCrore,
+  NEARBY,
+  useFlatMe,
+  useFlatSearch,
+  type FlatJob,
+  type FlatMe,
+  type FlatQuery,
+  type FlatResult,
+  type Listing,
+  type SortKey,
+} from "@/lib/useFlatSearch";
+import { FlatCard, FURNISHING_LABEL } from "./FlatCard";
 import { ImportPanel } from "./ImportPanel";
 
 const FONTS = "https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;1,700;1,800&family=Barlow:wght@400;500;600&display=swap";
 
 const words = (s: string) => s.replace(/_/g, " ");
-const FURNISHING_LABEL: Record<string, string> = { furnished: "Furnished", semi: "Semi-furnished", unfurnished: "Unfurnished" };
 const SOCIETY = [
   { id: "strict", label: "Society only", line: "Only flats the evidence clearly puts in a society (score 4+)." },
   { id: "likely", label: "Likely too", line: "Also flats that are probably in a society (score 2-3)." },
@@ -17,11 +30,14 @@ const SOCIETY = [
 ] as const;
 const TENANTS: [string, string][] = [["", "Any"], ["family", "Family"], ["bachelor_male", "Bachelors (men)"], ["bachelor_female", "Bachelors (women)"]];
 const POSTED: [string | null, string][] = [[null, "Both"], ["owner", "Owner"], ["agent", "Agent"]];
-const SORTS: [SortKey, string][] = [["society", "Society score"], ["price", "Price, low first"], ["area", "Area, large first"], ["newest", "Newest"]];
+const SORTS: [SortKey, string][] = [["sent", "Best match"], ["society", "Society score"], ["price", "Price, low first"], ["area", "Area, large first"], ["newest", "Newest"]];
+const ERROR_NAMES: Record<string, string> = { nearby: "Nearby places", commute: "Commute" };
 
-/** The flat finder: search form, results and the import panel, in its own Persona 3 Reload-style look. */
+type View = "search" | "results" | "detail";
+
+/** The flat finder in its Persona 3 Reload-style look: sign-in, then search -> results -> one listing. */
 export function FlatsPage() {
-  const s = useFlatSearch();
+  const me = useFlatMe();
   return (
     <div className="p3r">
       {/* React hoists this into <head>; only this page loads these faces. */}
@@ -30,39 +46,157 @@ export function FlatsPage() {
         <div className="p3r-moon" />
         <Rings />
         <div className="p3r-caustic" />
+        <div className="p3r-ripples" />
       </div>
       <main className="p3r-main">
-        <div className="p3r-top">
-          <a href="/admin" className="p3r-back">‹ Control room</a>
-        </div>
-        <h1 className="p3r-title">
-          Flat <span>finder</span>
-        </h1>
-        <p className="p3r-sub">Societies, not standalone buildings. MagicBricks, NoBroker and SquareYards, plus pages you import.</p>
-        <div className="p3r-grid">
-          <div className="p3r-side">
-            <SearchPanel {...s} />
-            <ImportPanel />
-          </div>
-          <Results job={s.job} mode={s.query.mode} />
-        </div>
+        {me === undefined ? (
+          <p className="p3r-note" role="status">
+            Checking who you are…
+          </p>
+        ) : me === null ? (
+          <SignedOut />
+        ) : (
+          <Finder me={me} />
+        )}
       </main>
     </div>
   );
 }
 
-function Rings() {
+function Title() {
   return (
-    <svg className="p3r-rings" viewBox="0 0 200 200" fill="none" stroke="currentColor">
+    <h1 className="p3r-title">
+      Flat <span>finder</span>
+    </h1>
+  );
+}
+
+function SignedOut() {
+  return (
+    <section className="p3r-gate p3r-in" aria-label="Sign in">
+      <Title />
+      <p className="p3r-sub">Rental and resale flats in societies, from several sites at once, with the commute to two offices.</p>
+      <a className="p3r-go" href="/auth/login?next=/flats">
+        Sign in with GitHub
+      </a>
+    </section>
+  );
+}
+
+function Rings({ className = "p3r-rings" }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 200 200" fill="none" stroke="currentColor">
       <circle cx="100" cy="100" r="98" strokeWidth="0.4" />
       <circle cx="100" cy="100" r="88" strokeWidth="0.25" />
       <circle cx="100" cy="100" r="62" strokeWidth="0.3" strokeDasharray="1 3" />
       {Array.from({ length: 60 }, (_, i) => (
         <line key={i} x1="100" y1={i % 5 ? 4 : 2} x2="100" y2="10" strokeWidth={i % 5 ? 0.25 : 0.6} transform={`rotate(${i * 6} 100 100)`} />
       ))}
-      <line x1="100" y1="100" x2="100" y2="30" strokeWidth="0.5" transform="rotate(38 100 100)" />
-      <line x1="100" y1="100" x2="100" y2="48" strokeWidth="0.9" transform="rotate(-62 100 100)" />
+      <line className="p3r-hand-m" x1="100" y1="100" x2="100" y2="30" strokeWidth="0.5" />
+      <line className="p3r-hand-h" x1="100" y1="100" x2="100" y2="48" strokeWidth="0.9" />
     </svg>
+  );
+}
+
+function Finder({ me }: { me: FlatMe }) {
+  const s = useFlatSearch();
+  const [view, setView] = useState<View>("search");
+  const [detail, setDetail] = useState<Listing | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const first = useRef(true);
+  // A view change moves focus to the new view's heading, so a screen reader hears where it landed.
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    heading.current?.focus();
+  }, [view]);
+  const go = (v: View) => {
+    setView(v);
+    window.scrollTo({ top: 0 });
+  };
+
+  return (
+    <>
+      <div className="p3r-top">
+        {me.role === "admin" ? (
+          <a href="/admin" className="p3r-back">
+            ‹ Control room
+          </a>
+        ) : (
+          <span />
+        )}
+        <div className="p3r-who">
+          <span>{me.username}</span>
+          <form method="post" action="/auth/logout">
+            <button type="submit" className="p3r-small">
+              Log out
+            </button>
+          </form>
+        </div>
+      </div>
+      <Title />
+      {/* The diagonal blue wipe: re-mounted on every view change, never takes the pointer. */}
+      <div key={view} className="p3r-wipe" aria-hidden="true" />
+      <div key={`v-${view}`} className="p3r-view">
+        {view === "search" && (
+          <>
+            <h2 ref={heading} tabIndex={-1} className="p3r-viewname">
+              Search
+            </h2>
+            <div className="p3r-grid">
+              <SearchPanel
+                {...s}
+                admin={me.role === "admin"}
+                onSearch={async () => {
+                  if (await s.search()) go("results");
+                }}
+                onResults={s.job ? () => go("results") : undefined}
+              />
+              <div className="p3r-side">
+                <ImportPanel />
+              </div>
+            </div>
+          </>
+        )}
+        {view === "results" && (
+          <>
+            <ViewBar heading={heading} name="Results" back="‹ Search" onBack={() => go("search")} />
+            <Results
+              job={s.job}
+              error={s.error}
+              sessionExpired={s.sessionExpired}
+              reconnecting={s.reconnecting}
+              mode={s.query.mode}
+              onOpen={(l) => {
+                setDetail(l);
+                go("detail");
+              }}
+            />
+          </>
+        )}
+        {view === "detail" && detail && (
+          <>
+            <ViewBar heading={heading} name="Listing" back="‹ Results" onBack={() => go("results")} />
+            <FlatCard l={detail} mode={s.query.mode} i={0} detail />
+          </>
+        )}
+      </div>
+    </>
+  );
+}
+
+function ViewBar({ heading, name, back, onBack }: { heading: React.RefObject<HTMLHeadingElement | null>; name: string; back: string; onBack: () => void }) {
+  return (
+    <div className="p3r-viewbar">
+      <button type="button" className="p3r-small" onClick={onBack}>
+        {back}
+      </button>
+      <h2 ref={heading} tabIndex={-1} className="p3r-viewname">
+        {name}
+      </h2>
+    </div>
   );
 }
 
@@ -76,11 +210,24 @@ function Field({ label, note, children }: { label: string; note?: ReactNode; chi
   );
 }
 
-function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; children: ReactNode }) {
+function Chip({ on, onClick, children, label }: { on: boolean; onClick: () => void; children: ReactNode; label?: string }) {
   return (
-    <button type="button" className="p3r-chip" aria-pressed={on} onClick={onClick}>
+    <button type="button" className="p3r-chip" aria-pressed={on} aria-label={label} onClick={onClick}>
       {children}
     </button>
+  );
+}
+
+/** A big slanted menu: items slide in on a diagonal, staggered; the chosen one is a cyan bar that shakes once. */
+function Menu<T extends string>({ label, items, value, onPick, small = false }: { label: string; items: [T, string][]; value: T; onPick: (v: T) => void; small?: boolean }) {
+  return (
+    <div className={`p3r-menu${small ? " is-small" : ""}`} role="group" aria-label={label}>
+      {items.map(([v, l], i) => (
+        <button key={v} type="button" aria-pressed={value === v} style={{ ["--i" as string]: i }} onClick={() => onPick(v)}>
+          {l}
+        </button>
+      ))}
+    </div>
   );
 }
 
@@ -96,9 +243,47 @@ function MinMax({ min, max, onMin, onMax, unit }: { min: number | null; max: num
   );
 }
 
-function SearchPanel({ options, query: q, setQuery, error, sessionExpired, running, reconnecting, search, job }: ReturnType<typeof useFlatSearch>) {
+function Offices({ q, setQuery }: { q: FlatQuery; setQuery: (p: Partial<FlatQuery>) => void }) {
+  const set = (i: number, patch: Partial<FlatQuery["offices"][number]>) => setQuery({ offices: q.offices.map((o, k) => (k === i ? { ...o, ...patch } : o)) });
+  const minutes = (v: string, fallback: number) => (v === "" || !Number.isFinite(Number(v)) ? fallback : Math.max(0, Math.round(Number(v))));
+  return (
+    <>
+      {q.offices.map((o, i) => (
+        <Field key={i} label={`Office ${i + 1}`}>
+          <div className="p3r-row p3r-office">
+            <input type="text" value={o.label} aria-label={`Office ${i + 1} name`} placeholder={i ? "Roommate" : "Me"} onChange={(e) => set(i, { label: e.target.value })} />
+            <input type="text" value={o.address} aria-label={`Office ${i + 1} address`} placeholder="Office address" required onChange={(e) => set(i, { address: e.target.value })} />
+          </div>
+        </Field>
+      ))}
+      <div className="p3r-row">
+        <Field label="Max travel time" note="Average of Wednesday 9 and 10 am to the office and 4:30 and 5:30 pm back.">
+          <input type="number" min={5} max={240} aria-label="Max travel time in minutes" value={q.max_ttt_min} onChange={(e) => setQuery({ max_ttt_min: minutes(e.target.value, 60) })} />
+        </Field>
+        <Field label="Max difference" note="Minutes between the two commutes.">
+          <input type="number" min={0} max={240} aria-label="Max difference in minutes" value={q.max_gap_min} onChange={(e) => setQuery({ max_gap_min: minutes(e.target.value, 10) })} />
+        </Field>
+      </div>
+      <Field label="Travel by">
+        <div className="p3r-chips">
+          <Chip on={q.travel_mode === "car"} onClick={() => setQuery({ travel_mode: "car" })}>
+            Car
+          </Chip>
+          <Chip on={q.travel_mode === "motorcycle"} onClick={() => setQuery({ travel_mode: "motorcycle" })}>
+            Bike
+          </Chip>
+        </div>
+      </Field>
+    </>
+  );
+}
+
+type SearchProps = ReturnType<typeof useFlatSearch> & { admin: boolean; onSearch: () => void; onResults?: () => void };
+
+function SearchPanel({ options, query: q, setQuery, error, sessionExpired, keysMissing, running, onSearch, onResults, admin }: SearchProps) {
   const [area, setArea] = useState("");
   const buy = q.mode === "buy";
+  const commute = q.search_mode === "commute";
   const addArea = () => {
     const a = area.trim();
     if (a && !q.areas.includes(a) && q.areas.length < 10) setQuery({ areas: [...q.areas, a] });
@@ -109,25 +294,25 @@ function SearchPanel({ options, query: q, setQuery, error, sessionExpired, runni
   return (
     <form
       className="p3r-panel p3r-in"
+      aria-label="Search"
       onSubmit={(e) => {
         e.preventDefault();
-        void search();
+        onSearch();
       }}
     >
-      <h2 className="p3r-h">Search</h2>
-      <div className="p3r-menu" role="group" aria-label="Rent or buy">
-        {(["rent", "buy"] as const).map((m) => (
-          <button key={m} type="button" aria-pressed={q.mode === m} onClick={() => setQuery({ mode: m, ...(m === "buy" ? { tenant: null } : {}) })}>
-            {m}
-          </button>
-        ))}
-      </div>
+      <Menu label="Rent or buy" items={[["rent", "Rent"], ["buy", "Buy"]]} value={q.mode} onPick={(m) => setQuery({ mode: m, ...(m === "buy" ? { tenant: null } : {}) })} />
+      <Menu small label="Search by" items={[["areas", "Areas"], ["commute", "Between two offices"]]} value={q.search_mode} onPick={(m) => setQuery({ search_mode: m })} />
 
       <Field label="City">
-        <input type="text" value={q.city} placeholder="Pune" aria-label="City" onChange={(e) => setQuery({ city: e.target.value })} />
+        <input type="text" value={q.city} placeholder="Bangalore" aria-label="City" onChange={(e) => setQuery({ city: e.target.value })} />
       </Field>
 
-      <Field label="Areas" note={q.areas.length >= 10 ? "Ten areas at most." : "Add each locality; press Enter after each."}>
+      {commute && <Offices q={q} setQuery={setQuery} />}
+
+      <Field
+        label={commute ? "Areas (optional)" : "Areas"}
+        note={q.areas.length >= 10 ? "Ten areas at most." : commute ? "Leave empty to search the localities between the offices." : "Add each locality; press Enter after each."}
+      >
         <div className="p3r-row">
           <input
             type="text"
@@ -200,6 +385,16 @@ function SearchPanel({ options, query: q, setQuery, error, sessionExpired, runni
         </Field>
       )}
 
+      <Field label="Must be near (500 m)">
+        <div className="p3r-chips">
+          {NEARBY.map(([k, label, icon]) => (
+            <Chip key={k} label={label} on={q.nearby_required.includes(k)} onClick={() => setQuery({ nearby_required: toggle(q.nearby_required, k) })}>
+              <span aria-hidden="true">{icon}</span> {label}
+            </Chip>
+          ))}
+        </div>
+      </Field>
+
       <Field label="Society">
         <div className="p3r-society">
           {SOCIETY.map((o) => (
@@ -251,9 +446,16 @@ function SearchPanel({ options, query: q, setQuery, error, sessionExpired, runni
         </label>
       </Field>
 
-      <button type="submit" className="p3r-go" disabled={running}>
-        {running ? "Searching…" : "Search"}
-      </button>
+      <div className="p3r-actions">
+        <button type="submit" className="p3r-go" disabled={running}>
+          {running ? "Searching…" : "Search"}
+        </button>
+        {onResults && (
+          <button type="button" className="p3r-small" onClick={onResults}>
+            {running ? "Watch the search ›" : "Last results ›"}
+          </button>
+        )}
+      </div>
       {error && (
         <p className="p3r-error" role="alert">
           {error}
@@ -263,45 +465,89 @@ function SearchPanel({ options, query: q, setQuery, error, sessionExpired, runni
               <a href="/auth/login?next=/flats">Log in</a>
             </>
           )}
+          {keysMissing && admin && (
+            <>
+              {" "}
+              <a href="/admin">Open Settings</a>
+            </>
+          )}
         </p>
-      )}
-      {job?.status === "running" && reconnecting && (
-        <p className="p3r-note" role="status">
-          Lost touch with the hub, reconnecting…
-        </p>
-      )}
-      {job?.status === "running" && (
-        <ul className="p3r-progress" aria-live="polite">
-          {(job.progress.length ? job.progress.slice(-5) : ["Starting…"]).map((line, i) => (
-            <li key={i}>{line}</li>
-          ))}
-        </ul>
       )}
     </form>
   );
 }
 
-function Results({ job, mode }: { job: ReturnType<typeof useFlatSearch>["job"]; mode: FlatQuery["mode"] }) {
-  const [sort, setSort] = useState<SortKey>("society");
+/** The P3R-style loading screen: a turning clock face with the moon on its rim, sweeping bands, and what is being fetched. */
+function LoadingScreen({ progress, reconnecting }: { progress: string[]; reconnecting: boolean }) {
+  const line = progress.at(-1);
+  const what = fetchingWhat(line);
+  return (
+    <section className="p3r-loading" aria-label="Searching">
+      <div className="p3r-sweeps" aria-hidden="true">
+        <i />
+        <i />
+        <i />
+      </div>
+      <div className="p3r-dial" aria-hidden="true">
+        <Rings className="p3r-dial-face" />
+        <span className="p3r-dial-moon" />
+      </div>
+      <div className="p3r-loadtext" role="status" aria-live="polite">
+        <p className="p3r-loadword">{reconnecting ? "Reconnecting" : what ? `Fetching ${what}` : "Searching"}</p>
+        <p className="p3r-loadline">{reconnecting ? "Lost touch with the hub, trying again…" : (line ?? "Starting…")}</p>
+        <p className="p3r-loadstep">
+          Step <b>{progress.length}</b>
+        </p>
+      </div>
+      {progress.length > 1 && (
+        <ul className="p3r-progress" aria-hidden="true">
+          {progress.slice(-5, -1).map((p, i) => (
+            <li key={i}>{p}</li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function Results({
+  job,
+  error,
+  sessionExpired,
+  reconnecting,
+  mode,
+  onOpen,
+}: {
+  job: FlatJob | null;
+  error: string | null;
+  sessionExpired: boolean;
+  reconnecting: boolean;
+  mode: FlatQuery["mode"];
+  onOpen: (l: Listing) => void;
+}) {
+  const commute = !!job?.result?.offices?.length;
+  const [sort, setSort] = useState<SortKey | null>(null);
   const [text, setText] = useState("");
-  if (!job) {
-    return (
-      <section className="p3r-panel p3r-in" aria-label="Results">
-        <h2 className="p3r-h">Results</h2>
-        <p className="p3r-note">A search takes a minute or more: the hub waits between pages so the sites do not block it.</p>
-      </section>
-    );
-  }
+  if (!job) return <p className="p3r-note">No search yet.</p>;
+  if (job.status === "running") return <LoadingScreen progress={job.progress} reconnecting={reconnecting} />;
   if (job.status === "failed" || !job.result) {
     return (
       <section className="p3r-panel p3r-in" aria-label="Results">
-        <h2 className="p3r-h">Results</h2>
-        {job.status === "failed" ? <p className="p3r-error">The search failed{job.error ? `: ${job.error}` : "."}</p> : <p className="p3r-note">Searching…</p>}
+        <p className="p3r-error" role="alert">
+          {error ?? `The search failed${job.error ? `: ${job.error}` : "."}`}
+          {sessionExpired && (
+            <>
+              {" "}
+              <a href="/auth/login?next=/flats">Log in</a>
+            </>
+          )}
+        </p>
       </section>
     );
   }
   const r: FlatResult = job.result;
-  const shown = arrange(r.listings, sort, text);
+  const by = sort ?? (commute ? "sent" : "society");
+  const shown = arrange(r.listings, by, text);
   const perSite = Object.entries(r.counts.by_source).map(([k, v]) => `${siteName(k)} ${v}`).join(", ");
   return (
     <section aria-label="Results">
@@ -310,16 +556,18 @@ function Results({ job, mode }: { job: ReturnType<typeof useFlatSearch>["job"]; 
           <b>{r.counts.found}</b> scraped · <b>{r.counts.in_areas}</b> in your areas · <b>{r.counts.shown}</b> shown
         </p>
         {perSite && <p className="p3r-note">{perSite}</p>}
+        {r.offices && r.offices.length > 0 && <p className="p3r-note">Commute to: {r.offices.map((o) => o.label).join(" and ")}</p>}
+        {r.commute_areas && r.commute_areas.length > 0 && <p className="p3r-note">Localities searched: {r.commute_areas.join(", ")}</p>}
         {Object.entries(r.errors).map(([k, v]) => (
           <p key={k} className="p3r-warn">
-            {k.replace(/^(\w+)/, (m) => siteName(m))}: {v}
+            {ERROR_NAMES[k] ?? k.replace(/^(\w+)/, (m) => siteName(m))}: {v}
           </p>
         ))}
         <div className="p3r-tools">
-          <select aria-label="Sort" value={sort} onChange={(e) => setSort(e.target.value as SortKey)}>
+          <select aria-label="Sort" value={by} onChange={(e) => setSort(e.target.value as SortKey)}>
             {SORTS.map(([v, l]) => (
               <option key={v} value={v}>
-                Sort: {l}
+                Sort: {v === "sent" && commute ? "Best commute" : l}
               </option>
             ))}
           </select>
@@ -328,86 +576,15 @@ function Results({ job, mode }: { job: ReturnType<typeof useFlatSearch>["job"]; 
       </div>
       {shown.length === 0 ? (
         <p className="p3r-note" style={{ marginTop: "1rem" }}>
-          Nothing matched. Try a wider radius or a looser society filter.
+          Nothing matched. Try a wider radius, a longer travel time or a looser society filter.
         </p>
       ) : (
         <div className="p3r-cards" style={{ marginTop: "1rem" }}>
           {shown.map((l, i) => (
-            <FlatCard key={`${l.source}:${l.id}`} l={l} mode={mode} i={i} />
+            <FlatCard key={`${l.source}:${l.id}`} l={l} mode={mode} i={i} onOpen={() => onOpen(l)} />
           ))}
         </div>
       )}
     </section>
-  );
-}
-
-function Photo({ src }: { src: string | null }) {
-  const [broken, setBroken] = useState(false);
-  if (src && !broken) {
-    // eslint-disable-next-line @next/next/no-img-element -- remote listing photos on a static export
-    return <img src={src} alt="" referrerPolicy="no-referrer" loading="lazy" onError={() => setBroken(true)} />;
-  }
-  return (
-    <svg viewBox="0 0 160 100" aria-label="No photo" role="img" fill="none" stroke="currentColor">
-      <circle cx="122" cy="26" r="12" fill="currentColor" opacity="0.25" stroke="none" />
-      <path d="M20 80V44h22v36M50 80V30h26v50M84 80V52h20v28" strokeWidth="1.2" opacity="0.7" />
-      <path d="M0 86c20-6 40 6 60 0s40-6 60 0 30 4 40 0" strokeWidth="1" opacity="0.5" />
-    </svg>
-  );
-}
-
-function FlatCard({ l, mode, i }: { l: Listing; mode: FlatQuery["mode"]; i: number }) {
-  const [open, setOpen] = useState(false);
-  const area = l.carpet_sqft ? `${l.carpet_sqft.toLocaleString("en-IN")} sq ft carpet` : l.builtup_sqft ? `${l.builtup_sqft.toLocaleString("en-IN")} sq ft built-up` : null;
-  const floor = l.floor != null ? (l.total_floors ? `floor ${l.floor === 0 ? "G" : l.floor} of ${l.total_floors}` : `floor ${l.floor === 0 ? "G" : l.floor}`) : null;
-  const place = [l.locality, l.distance_km != null && l.area ? `${l.distance_km.toFixed(1)} km from ${l.area}` : null].filter(Boolean).join(" · ");
-  const verdict = l.society_verdict || "standalone";
-  const facts = [l.bhk ? `${l.bhk} BHK` : null, area, floor].filter(Boolean).join(" · ");
-  const extra = [l.furnishing ? FURNISHING_LABEL[l.furnishing] ?? words(l.furnishing) : null, l.posted_by ? `by ${l.posted_by}` : null].filter(Boolean).join(" · ");
-  return (
-    <article className="p3r-panel p3r-card p3r-in" style={{ ["--i" as string]: i }}>
-      <div className="p3r-photo">
-        <Photo src={l.image} />
-        <div className="p3r-badges">
-          {isNew(l.first_seen) && <span className="p3r-badge is-new">New</span>}
-          <span className="p3r-badge">{siteName(l.source)}</span>
-          {l.also_on.map((o, k) =>
-            o.url?.startsWith("https://") ? (
-              <a key={k} className="p3r-badge" href={o.url} target="_blank" rel="noopener noreferrer">
-                {siteName(o.source ?? "")}
-              </a>
-            ) : (
-              <span key={k} className="p3r-badge">
-                {siteName(o.source ?? "")}
-              </span>
-            ),
-          )}
-        </div>
-      </div>
-      <div className="p3r-body">
-        <p className="p3r-price">
-          {formatPrice(l.price, mode)}
-          {l.deposit ? <small>deposit {mode === "rent" ? `₹${l.deposit.toLocaleString("en-IN")}` : lakhCrore(l.deposit)}</small> : null}
-        </p>
-        {facts && <p className="p3r-facts">{facts}</p>}
-        {l.society_name && <p className="p3r-facts">{l.society_name}</p>}
-        {place && <p className="p3r-meta">{place}</p>}
-        {extra && <p className="p3r-meta">{extra}</p>}
-        <button type="button" className={`p3r-verdict is-${verdict}`} aria-expanded={open} onClick={() => setOpen(!open)}>
-          {verdict} · {l.society_score} {open ? "▴" : "▾"}
-        </button>
-        {open && (
-          <ul className="p3r-reasons">
-            {l.society_reasons.length ? l.society_reasons.map((r, k) => <li key={k}>{r}</li>) : <li>No evidence either way.</li>}
-          </ul>
-        )}
-        {l.unverified.length > 0 && <p className="p3r-meta">Not stated: {l.unverified.map(words).join(", ")}</p>}
-        {l.url && (
-          <a className="p3r-open" href={l.url} target="_blank" rel="noopener noreferrer">
-            Open listing ›
-          </a>
-        )}
-      </div>
-    </article>
   );
 }

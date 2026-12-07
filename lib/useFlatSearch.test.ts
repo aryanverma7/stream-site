@@ -1,6 +1,22 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { arrange, DEFAULT_QUERY, formatPrice, isNew, MAX_POLL_FAILS, pollDelay, sanitizeQuery, STORAGE_KEY, useFlatSearch, type Listing } from "./useFlatSearch";
+import {
+  arrange,
+  DEFAULT_QUERY,
+  fetchingWhat,
+  formatPrice,
+  isNew,
+  MAX_POLL_FAILS,
+  pollDelay,
+  retryText,
+  sanitizeQuery,
+  sortOffers,
+  STORAGE_KEY,
+  toPayload,
+  useFlatMe,
+  useFlatSearch,
+  type Listing,
+} from "./useFlatSearch";
 import { asFetchMock } from "@/lib/testUtils";
 
 const OPTIONS = { amenities: ["lift", "pool"], furnishing: ["furnished"], scraped: ["nobroker"], imported: ["acres99"], society: [], tenant: [], posted_by: [] };
@@ -217,5 +233,107 @@ describe("helpers", () => {
     expect(ids(arrange(list, "newest", ""))).toEqual(["b", "c", "a"]);
     expect(ids(arrange(list, "society", "green"))).toEqual(["a"]);
     expect(ids(list)).toEqual(["a", "b", "c"]);
+  });
+});
+
+describe("commute search, offers and sign-in (task 067)", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    localStorage.clear();
+  });
+
+  it("sends commute null in areas mode and folds the office fields into commute otherwise", () => {
+    const areas = toPayload({ ...DEFAULT_QUERY, city: "Bangalore", areas: ["HSR"] });
+    expect(areas).toMatchObject({ city: "Bangalore", areas: ["HSR"], commute: null, nearby_required: [] });
+    for (const k of ["search_mode", "offices", "max_ttt_min", "max_gap_min", "travel_mode"]) expect(areas).not.toHaveProperty(k);
+
+    const q = {
+      ...DEFAULT_QUERY,
+      search_mode: "commute" as const,
+      travel_mode: "motorcycle" as const,
+      max_ttt_min: 45,
+      offices: [
+        { label: " ", address: " ORR, Bellandur " },
+        { label: "Sam", address: "Whitefield" },
+      ],
+    };
+    expect(toPayload(q).commute).toEqual({
+      offices: [
+        { label: "Me", address: "ORR, Bellandur" },
+        { label: "Sam", address: "Whitefield" },
+      ],
+      max_ttt_min: 45,
+      max_gap_min: 10,
+      travel_mode: "motorcycle",
+    });
+  });
+
+  it("keeps saved commute fields of the right type and drops the rest", () => {
+    const ok = {
+      search_mode: "commute",
+      offices: [
+        { label: "A", address: "x" },
+        { label: "B", address: "y" },
+      ],
+      max_ttt_min: 50,
+      max_gap_min: 5,
+      travel_mode: "motorcycle",
+      nearby_required: ["metro"],
+    };
+    expect(sanitizeQuery(ok)).toMatchObject(ok);
+    const bad = sanitizeQuery({ search_mode: "boat", offices: [{ label: "A", address: "x" }], max_ttt_min: "60", travel_mode: "bus", nearby_required: [1] });
+    expect(bad).toMatchObject({ search_mode: "areas", offices: DEFAULT_QUERY.offices, max_ttt_min: 60, travel_mode: "car", nearby_required: [] });
+    expect(sanitizeQuery({ offices: [null, { label: "B", address: "y" }] }).offices).toEqual(DEFAULT_QUERY.offices);
+  });
+
+  it("sorts offers cheapest first with unknown prices last", () => {
+    const o = (source: string, price: number | null) => ({ source, url: null, price, posted_by: null });
+    expect(sortOffers([o("a", null), o("b", 40000), o("c", 38000)]).map((x) => x.source)).toEqual(["c", "b", "a"]);
+  });
+
+  it("says when to try again and what the loading screen is fetching", () => {
+    expect(retryText(1500)).toBe("Too many searches. Try again in 25 minutes.");
+    expect(retryText(30)).toBe("Too many searches. Try again in 1 minute.");
+    expect(retryText(undefined)).toBe("Too many searches. Try again in 1 minute.");
+    expect(fetchingWhat("nobroker: Baner page 1")).toBe("NoBroker");
+    expect(fetchingWhat("nearby: 2 tiles")).toBe("Nearby places");
+    expect(fetchingWhat("Merging duplicates")).toBeNull();
+    expect(fetchingWhat(undefined)).toBeNull();
+  });
+
+  it("keeps the backend's order with the 'sent' sort", () => {
+    const list = [L({ id: "x", price: 9 }), L({ id: "y", price: 1 }), L({ id: "z", price: 5 })];
+    expect(arrange(list, "sent", "").map((l) => l.id)).toEqual(["x", "y", "z"]);
+  });
+
+  it("turns a 429 into 'try again in N minutes' and a missing route key into keysMissing", async () => {
+    let answer: { status: number; body: unknown } = { status: 429, body: { error: "slow down", retry_after: 600 } };
+    backend({ "GET /api/flats/options": () => ({ body: OPTIONS }), "POST /api/flats/search": () => answer });
+    const { result } = renderHook(() => useFlatSearch({ pollMs: 5 }));
+    let ok = true;
+    await act(async () => {
+      ok = await result.current.search();
+    });
+    expect(ok).toBe(false);
+    expect(result.current.error).toBe("Too many searches. Try again in 10 minutes.");
+
+    answer = { status: 400, body: { error: "Add a TomTom key in Settings" } };
+    act(() => result.current.setQuery({ search_mode: "commute" }));
+    await act(async () => {
+      await result.current.search();
+    });
+    expect(result.current.keysMissing).toBe(true);
+    expect(result.current.error).toBe("Add a TomTom key in Settings");
+  });
+
+  it("reads who is signed in, and null on a 401", async () => {
+    backend({ "GET /api/flats/me": () => ({ body: { username: "sam", role: "flats" } }) });
+    const a = renderHook(() => useFlatMe());
+    expect(a.result.current).toBeUndefined();
+    await waitFor(() => expect(a.result.current).toEqual({ username: "sam", role: "flats" }));
+
+    backend({ "GET /api/flats/me": () => ({ status: 401, body: { error: "Login required" } }) });
+    const b = renderHook(() => useFlatMe());
+    await waitFor(() => expect(b.result.current).toBeNull());
   });
 });

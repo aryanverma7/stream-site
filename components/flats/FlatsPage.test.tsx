@@ -1,0 +1,140 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { FlatsPage } from "./FlatsPage";
+import { asFetchMock } from "@/lib/testUtils";
+
+const OPTIONS = { amenities: ["lift"], furnishing: ["furnished"], scraped: ["nobroker"], imported: [], society: [], tenant: [], posted_by: [] };
+const times = (login_min: number, logout_min: number) => ({ login_min, logout_min, ttt_min: Math.round((login_min + logout_min) / 2) });
+const LISTING = {
+  source: "nobroker", id: "1", url: "https://www.nobroker.in/x", mode: "rent", price: 42000, bhk: 2, title: "", deposit: null,
+  carpet_sqft: 980, builtup_sqft: null, furnishing: null, floor: null, total_floors: null, society_name: "Riverview Towers",
+  locality: "HSR", posted_by: "owner", posted_at: null, image: "https://img.example/a.jpg", area: null, distance_km: null,
+  society_score: 6, society_verdict: "society", society_reasons: [], unverified: [], also_on: [], first_seen: null,
+  images: ["https://img.example/a.jpg", "https://img.example/b.jpg", "http://plain.example/c.jpg"],
+  price_low: 40000, price_high: 42000, approx: true, nearby_score: 2,
+  nearby: { metro: { count: 1, nearest: { name: "HSR Metro", m: 320 } }, gym: { count: 2, nearest: { name: null, m: 90 } }, atm: { count: 0, nearest: null } },
+  offers: [
+    { source: "nobroker", url: "https://www.nobroker.in/x", price: 42000, posted_by: "owner" },
+    { source: "magicbricks", url: "https://www.magicbricks.com/y", price: 40000, posted_by: "agent" },
+  ],
+  commute: {
+    people: [
+      { label: "Me", ...times(30, 40), by_provider: { google: times(30, 40), tomtom: times(28, 36) } },
+      { label: "Roommate", ...times(32, 38), by_provider: { google: times(32, 38), tomtom: null } },
+    ],
+    gap_min: 0,
+    worst_min: 35,
+  },
+};
+const RESULT = {
+  counts: { found: 5, in_areas: 3, shown: 1, by_source: { nobroker: 5 } },
+  errors: { nearby: "Overpass is not answering; nearby places are missing" },
+  listings: [LISTING],
+  commute_areas: ["HSR Layout", "Koramangala"],
+  offices: [{ label: "Me", lat: 12.9, lon: 77.6 }, { label: "Roommate", lat: 12.97, lon: 77.7 }],
+};
+
+function backend(me: { status: number; body: unknown }) {
+  const mock = vi.fn((url: string, init?: RequestInit) => {
+    const r: { status: number; body: unknown } =
+      url === "/api/flats/me"
+        ? me
+        : url === "/api/flats/options"
+          ? { status: 200, body: OPTIONS }
+          : init?.method === "POST" && url === "/api/flats/search"
+            ? { status: 202, body: { job: "j1" } }
+            : url === "/api/flats/search/j1"
+              ? { status: 200, body: { status: "done", progress: ["nobroker: HSR"], result: RESULT, error: null } }
+              : { status: 404, body: {} };
+    return Promise.resolve({ ok: r.status < 300, status: r.status, json: () => Promise.resolve(r.body) });
+  });
+  global.fetch = asFetchMock(mock);
+  return mock;
+}
+
+describe("FlatsPage", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    localStorage.clear();
+  });
+
+  it("signed out: shows the look and a GitHub sign-in, no search form", async () => {
+    backend({ status: 401, body: { error: "Login required" } });
+    render(<FlatsPage />);
+    const link = await screen.findByRole("link", { name: "Sign in with GitHub" });
+    expect(link.getAttribute("href")).toBe("/auth/login?next=/flats");
+    expect(screen.queryByRole("form", { name: "Search" })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Control room/ })).toBeNull();
+  });
+
+  it("signed in: name and log out; the commute form; search, loading screen, results and the detail view", async () => {
+    const mock = backend({ status: 200, body: { username: "sam", role: "flats" } });
+    render(<FlatsPage />);
+    expect(await screen.findByText("sam")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Log out" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: /Control room/ })).toBeNull(); // only the admin has a control room
+
+    fireEvent.click(screen.getByRole("button", { name: "Between two offices" }));
+    expect((screen.getByLabelText("Office 1 name") as HTMLInputElement).value).toBe("Me");
+    expect((screen.getByLabelText("Office 2 name") as HTMLInputElement).value).toBe("Roommate");
+    fireEvent.change(screen.getByLabelText("Office 1 address"), { target: { value: "Bellandur" } });
+    fireEvent.change(screen.getByLabelText("Office 2 address"), { target: { value: "Whitefield" } });
+    fireEvent.click(screen.getByRole("button", { name: "Bike" }));
+    fireEvent.click(screen.getByRole("button", { name: "Metro" }));
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+
+    expect(await screen.findByRole("region", { name: "Searching" })).toBeTruthy();
+    const body = JSON.parse(String(mock.mock.calls.find((c) => c[1]?.method === "POST")![1]!.body));
+    expect(body.commute).toEqual({ offices: [{ label: "Me", address: "Bellandur" }, { label: "Roommate", address: "Whitefield" }], max_ttt_min: 60, max_gap_min: 10, travel_mode: "motorcycle" });
+    expect(body.nearby_required).toEqual(["metro"]);
+
+    const card = await screen.findByRole("article", { name: "Riverview Towers" }, { timeout: 4000 });
+    expect(screen.getByText("Localities searched: HSR Layout, Koramangala")).toBeTruthy();
+    expect(screen.getByText(/Nearby places: Overpass/)).toBeTruthy();
+    expect(within(card).getByText("₹40,000 – ₹42,000/mo")).toBeTruthy();
+    // both providers side by side; TomTom gave nothing for the roommate
+    const rows = within(card).getAllByRole("row").map((r) => r.textContent);
+    expect(rows).toContain("MeGoogle304035");
+    expect(rows).toContain("TomTom283632");
+    expect(rows).toContain("TomTom---");
+    expect(within(card).getAllByText("Approximate").length).toBeGreaterThan(0);
+    // the gallery keeps https photos only and drops a broken one
+    const photos = within(card).getByRole("region", { name: "Photos (2)" });
+    fireEvent.error(photos.querySelector("img")!);
+    expect(within(card).getByRole("region", { name: "Photos (1)" })).toBeTruthy();
+    // nearby: expand for the nearest names
+    fireEvent.click(within(card).getByRole("button", { name: /Metro 1/ }));
+    expect(within(card).getByText("Metro: HSR Metro, 320 m")).toBeTruthy();
+    expect(within(card).getByText("Gym: unnamed, 90 m")).toBeTruthy();
+
+    fireEvent.click(within(card).getByRole("button", { name: /Details/ }));
+    const offers = await screen.findByRole("list", { name: "Price per site" });
+    const items = within(offers).getAllByRole("listitem");
+    expect(items[0].textContent).toContain("MagicBricks");
+    expect(items[0].textContent).toContain("Cheapest");
+    expect(items[1].textContent).not.toContain("Cheapest");
+    fireEvent.click(screen.getByRole("button", { name: "‹ Results" }));
+    expect(await screen.findByRole("article", { name: "Riverview Towers" })).toBeTruthy();
+  });
+
+  it("links Settings for the admin when the route keys are missing", async () => {
+    const mock = vi.fn((url: string, init?: RequestInit) => {
+      const r =
+        url === "/api/flats/me"
+          ? { status: 200, body: { username: "owner", role: "admin" } }
+          : init?.method === "POST"
+            ? { status: 400, body: { error: "Add a TomTom or Google Routes key in Settings" } }
+            : { status: 200, body: OPTIONS };
+      return Promise.resolve({ ok: r.status < 300, status: r.status, json: () => Promise.resolve(r.body) });
+    });
+    global.fetch = asFetchMock(mock);
+    render(<FlatsPage />);
+    expect(await screen.findByRole("link", { name: /Control room/ })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Between two offices" }));
+    fireEvent.change(screen.getByLabelText("Office 1 address"), { target: { value: "a" } });
+    fireEvent.change(screen.getByLabelText("Office 2 address"), { target: { value: "b" } });
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    const alert = await screen.findByRole("alert");
+    expect(within(alert).getByRole("link", { name: "Open Settings" }).getAttribute("href")).toBe("/admin");
+  });
+});

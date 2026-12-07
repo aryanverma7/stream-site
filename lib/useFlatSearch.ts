@@ -21,6 +21,18 @@ export interface FlatQuery {
   radius_km: number;
   sources: string[];
   include_imported: boolean;
+  /** "areas": today's form; "commute": between two offices (sent as the backend's `commute` block). */
+  search_mode: "areas" | "commute";
+  offices: Office[];
+  max_ttt_min: number;
+  max_gap_min: number;
+  travel_mode: "car" | "motorcycle";
+  nearby_required: string[];
+}
+
+export interface Office {
+  label: string;
+  address: string;
 }
 
 export interface FlatOptions {
@@ -60,12 +72,65 @@ export interface Listing {
   unverified: string[];
   also_on: { source?: string; url?: string }[];
   first_seen: string | null;
+  // Newer backends (tasks 066/068); optional so an older hub still renders.
+  images?: string[];
+  offers?: Offer[];
+  price_low?: number | null;
+  price_high?: number | null;
+  nearby?: Record<string, { count: number; nearest: { name: string | null; m: number } | null }> | null;
+  nearby_score?: number | null;
+  approx?: boolean;
+  commute?: Commute | null;
 }
+
+export interface Offer {
+  source: string;
+  url: string | null;
+  price: number | null;
+  posted_by: string | null;
+  posted_on?: string | null;
+}
+
+export interface Times {
+  login_min: number;
+  logout_min: number;
+  ttt_min: number;
+}
+
+export interface Commute {
+  people: (Times & { label: string; by_provider?: Partial<Record<Provider, Times | null>> })[];
+  gap_min: number;
+  worst_min: number;
+}
+
+export type Provider = "google" | "tomtom";
+export const PROVIDERS: [Provider, string][] = [
+  ["google", "Google"],
+  ["tomtom", "TomTom"],
+];
+
+/** The backend's 500 m categories, with the icon the card shows. */
+export const NEARBY: [string, string, string][] = [
+  ["metro", "Metro", "🚇"],
+  ["bus_stop", "Bus stop", "🚌"],
+  ["grocery", "Grocery", "🛒"],
+  ["pharmacy", "Pharmacy", "💊"],
+  ["hospital", "Hospital", "🏥"],
+  ["atm", "ATM / bank", "🏧"],
+  ["gym", "Gym", "🏋"],
+  ["park", "Park", "🌳"],
+  ["school", "School", "🏫"],
+  ["restaurant", "Food", "🍽"],
+  ["salon", "Salon", "💇"],
+  ["petrol", "Petrol", "⛽"],
+];
 
 export interface FlatResult {
   counts: { found: number; in_areas: number; shown: number; by_source: Record<string, number> };
   errors: Record<string, string>;
   listings: Listing[];
+  commute_areas?: string[];
+  offices?: { label: string; lat: number; lon: number }[];
 }
 
 export interface FlatJob {
@@ -92,6 +157,15 @@ export const DEFAULT_QUERY: FlatQuery = {
   radius_km: 3,
   sources: ["magicbricks", "nobroker", "squareyards"],
   include_imported: true,
+  search_mode: "areas",
+  offices: [
+    { label: "Me", address: "" },
+    { label: "Roommate", address: "" },
+  ],
+  max_ttt_min: 60,
+  max_gap_min: 10,
+  travel_mode: "car",
+  nearby_required: [],
 };
 
 export const STORAGE_KEY = "flats.lastSearch";
@@ -119,7 +193,53 @@ const VALID: { [K in keyof FlatQuery]: (v: unknown) => boolean } = {
   radius_km: num,
   sources: strs,
   include_imported: (v) => typeof v === "boolean",
+  search_mode: (v) => v === "areas" || v === "commute",
+  offices: (v) =>
+    Array.isArray(v) &&
+    v.length === 2 &&
+    v.every((o) => o && typeof o === "object" && typeof o.label === "string" && typeof o.address === "string"),
+  max_ttt_min: num,
+  max_gap_min: num,
+  travel_mode: (v) => v === "car" || v === "motorcycle",
+  nearby_required: strs,
 };
+
+/** The body POST /api/flats/search takes: the commute fields folded into `commute` (null in areas mode). */
+export function toPayload(q: FlatQuery) {
+  const { search_mode, offices, max_ttt_min, max_gap_min, travel_mode, ...rest } = q;
+  if (search_mode !== "commute") return { ...rest, commute: null };
+  const named = offices.map((o, i) => ({ label: o.label.trim() || DEFAULT_QUERY.offices[i].label, address: o.address.trim() }));
+  return { ...rest, commute: { offices: named, max_ttt_min, max_gap_min, travel_mode } };
+}
+
+/** Offers cheapest first, unknown price last (the backend sends them so; an older one may not). */
+export const sortOffers = (offers: Offer[]) => [...offers].sort((a, b) => (a.price ?? Infinity) - (b.price ?? Infinity));
+
+/** A 429's retry_after seconds, as the page says it. */
+export function retryText(seconds: unknown): string {
+  const m = typeof seconds === "number" && seconds > 0 ? Math.ceil(seconds / 60) : 1;
+  return `Too many searches. Try again in ${m} minute${m === 1 ? "" : "s"}.`;
+}
+
+const STEP_NAMES: Record<string, string> = {
+  magicbricks: "MagicBricks",
+  nobroker: "NoBroker",
+  squareyards: "SquareYards",
+  acres99: "99acres",
+  housing: "Housing",
+  nearby: "Nearby places",
+  overpass: "Nearby places",
+  commute: "Commute routes",
+  route: "Commute routes",
+  routes: "Commute routes",
+  photos: "Photos",
+};
+
+/** The loading screen's headline: the source a job message is about, or null when it names none. */
+export function fetchingWhat(line: string | undefined): string | null {
+  const w = /^\s*([a-z0-9]+)/i.exec(line ?? "")?.[1]?.toLowerCase();
+  return (w && STEP_NAMES[w]) || null;
+}
 
 /** A saved search, field by field: a field of the wrong type gets its default, never a crash. */
 export function sanitizeQuery(saved: unknown): FlatQuery {
@@ -164,7 +284,7 @@ export function isNew(firstSeen: string | null, today = new Date()): boolean {
   return firstSeen.slice(0, 10) === d;
 }
 
-export type SortKey = "society" | "price" | "area" | "newest";
+export type SortKey = "sent" | "society" | "price" | "area" | "newest";
 
 /** The results view's client-side sort and quick text filter; never mutates its input. */
 export function arrange(listings: Listing[], sort: SortKey, text: string): Listing[] {
@@ -175,6 +295,7 @@ export function arrange(listings: Listing[], sort: SortKey, text: string): Listi
   const area = (l: Listing) => l.carpet_sqft ?? l.builtup_sqft ?? -1;
   const last = (v: number | null) => v ?? Infinity; // unknown price sorts last
   const cmp: Record<SortKey, (a: Listing, b: Listing) => number> = {
+    sent: () => 0, // the backend's order (commute mode: best commute first); sort is stable
     society: (a, b) => b.society_score - a.society_score || last(a.price) - last(b.price),
     price: (a, b) => last(a.price) - last(b.price),
     area: (a, b) => area(b) - area(a),
@@ -195,6 +316,7 @@ export function useFlatSearch({ pollMs = 2000, storage = globalThis.localStorage
   const [starting, setStarting] = useState(false);
   const [reconnecting, setReconnecting] = useState(false);
   const [sessionExpired, setSessionExpired] = useState(false);
+  const [keysMissing, setKeysMissing] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const alive = useRef(true);
   const gen = useRef(0);
@@ -259,10 +381,12 @@ export function useFlatSearch({ pollMs = 2000, storage = globalThis.localStorage
     [pollMs],
   );
 
-  const search = useCallback(async () => {
+  /** Starts a search; true once the hub took it (a job to poll), false when it refused. */
+  const search = useCallback(async (): Promise<boolean> => {
     setStarting(true);
     setError(null);
     setSessionExpired(false);
+    setKeysMissing(false);
     try {
       storage?.setItem(STORAGE_KEY, JSON.stringify(query));
     } catch {
@@ -273,21 +397,51 @@ export function useFlatSearch({ pollMs = 2000, storage = globalThis.localStorage
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(query),
+        body: JSON.stringify(toPayload(query)),
       });
       const body = await res.json().catch(() => ({}));
       if (res.status === 409) throw new Error("A search is already running. Wait for it to finish.");
+      if (res.status === 429) throw new Error(retryText(body.retry_after));
+      if (res.status === 401) {
+        setSessionExpired(true);
+        throw new Error("Your session expired. Log in again.");
+      }
+      // A commute search with no route key: "Add a TomTom key in Settings"; the page links Settings for the admin.
+      if (res.status === 400 && query.search_mode === "commute" && /\bkey\b/i.test(body.error ?? "")) setKeysMissing(true);
       if (!res.ok) throw new Error(body.error ?? `Search failed (${res.status})`);
       setJob({ status: "running", progress: [], result: null, error: null });
       setReconnecting(false);
       void poll(body.job, ++gen.current);
+      return true;
     } catch (err) {
       setError(err instanceof Error ? err.message : "Search failed");
+      return false;
     } finally {
       setStarting(false);
     }
   }, [query, storage, poll]);
 
   const running = starting || job?.status === "running";
-  return { options, query, setQuery, job, error, sessionExpired, running, reconnecting, search };
+  return { options, query, setQuery, job, error, sessionExpired, keysMissing, running, reconnecting, search };
+}
+
+export interface FlatMe {
+  username: string;
+  role: string;
+}
+
+/** GET /api/flats/me: undefined while asking, null when signed out (401) or the hub is unreachable. */
+export function useFlatMe(): FlatMe | null | undefined {
+  const [me, setMe] = useState<FlatMe | null | undefined>(undefined);
+  useEffect(() => {
+    let alive = true;
+    fetch("/api/flats/me", { credentials: "same-origin" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((b) => alive && setMe(b && typeof b.username === "string" && typeof b.role === "string" ? b : null))
+      .catch(() => alive && setMe(null));
+    return () => {
+      alive = false;
+    };
+  }, []);
+  return me;
 }

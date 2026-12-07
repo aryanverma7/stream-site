@@ -240,6 +240,8 @@ export async function startBackend(outDir: string, drive: Drive, fixtures: Fixtu
     const type = TYPES[path.extname(file)] ?? "application/octet-stream";
     const headers: Record<string, string> = { "Content-Type": type, "Content-Security-Policy": "frame-ancestors 'none'" };
     if (type.startsWith("text/html") && p !== "/" && p !== "/index.html") headers["Content-Security-Policy"] = pageCsp(drive.origin);
+    // the backend's FLATS_CSP: PAGE_CSP plus listing photos from any https host
+    if (p.startsWith("/flats")) headers["Content-Security-Policy"] = pageCsp(drive.origin).replace("img-src 'self'", "img-src 'self' https:");
     if (p === "/editor/media-sw.js") headers["Service-Worker-Allowed"] = "/editor";
     res.writeHead(200, headers);
     createReadStream(file).pipe(res);
