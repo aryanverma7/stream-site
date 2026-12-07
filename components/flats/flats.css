@@ -531,7 +531,9 @@ a.p3r-badge { text-decoration: underline; text-underline-offset: 2px; }
 .p3r-contact-line { margin: 0; display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
 .p3r-contact-line a { font: italic 800 1.3rem "Barlow Condensed", sans-serif; letter-spacing: 0.03em; color: #fff; }
 .p3r-contact .p3r-label { margin: 0 0.25rem 0 0; }
-.p3r-members, .p3r-sites, .p3r-book { list-style: none; margin: 0.35rem 0 0.75rem; padding: 0; display: grid; gap: 0.4rem; }
+.p3r-members, .p3r-sites, .p3r-book, .p3r-invites { list-style: none; margin: 0.35rem 0 0.75rem; padding: 0; display: grid; gap: 0.4rem; }
+.p3r-invites li { display: grid; gap: 0.4rem; padding: 0.5rem 0.75rem; background: rgba(4, 18, 43, 0.7); border-left: 3px solid var(--cyan); }
+.p3r-invites p { margin: 0; }
 .p3r-members li { display: flex; gap: 0.75rem; align-items: center; padding: 0.25rem 0.75rem; background: rgba(4, 18, 43, 0.6); border-left: 3px solid var(--edge); }
 .p3r-members li > :first-child { flex: 1; font: italic 700 1.1rem "Barlow Condensed", sans-serif; text-transform: uppercase; }
 .p3r-site { display: grid; gap: 0.4rem; padding: 0.5rem 0.75rem; background: rgba(4, 18, 43, 0.6); border-left: 3px solid var(--muted); }

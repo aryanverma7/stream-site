@@ -43,6 +43,15 @@ export interface Mem {
   my_role: "owner" | "contributor";
   members: { username: string; role: string }[];
   max_members: number;
+  /** The owner's pending invites (only the owner gets them); each holds a place. */
+  invites?: { id: number; username: string }[];
+}
+
+/** An invite to someone else's household, as the invitee sees it. */
+export interface Invite {
+  id: number;
+  name: string;
+  owner: string;
 }
 
 export interface SiteConn {
@@ -299,26 +308,24 @@ export type FlatMarks = ReturnType<typeof useFlatMarks>;
 /** The household's four lists, re-read whenever `version` changes; `readAt` is the version they were read at. */
 export function useFlatLists(version: number) {
   const [read, setRead] = useState<{ lists: Partial<Record<ListKind, Listing[]>>; readAt: number }>({ lists: {}, readAt: -1 });
-  const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     let alive = true;
-    Promise.all(LIST_KINDS.map(([k]) => call(`/api/flats/lists?kind=${k}`).then((b) => [k, b.listings ?? []] as const)))
-      .then((all) => {
-        if (!alive) return;
-        setRead({ lists: Object.fromEntries(all), readAt: version });
-        setError(null);
-      })
-      .catch((e) => alive && setError(message(e)));
+    // A list the hub will not give (no household yet) is an empty list, as for the contact book.
+    const one = (k: ListKind) => call(`/api/flats/lists?kind=${k}`).then((b) => (b.listings ?? []) as Listing[], () => []);
+    Promise.all(LIST_KINDS.map(([k]) => one(k).then((ls) => [k, ls] as const))).then((all) => {
+      if (alive) setRead({ lists: Object.fromEntries(all), readAt: version });
+    });
     return () => {
       alive = false;
     };
   }, [version]);
-  return { ...read, error };
+  return read;
 }
 
 /** The household (mem), its members and the owner's site sign-ins. */
 export function useHousehold() {
   const [mem, setMem] = useState<Mem | null | undefined>(undefined);
+  const [invites, setInvites] = useState<Invite[]>([]);
   const [sites, setSites] = useState<SiteConn[]>([]);
   const [steps, setSteps] = useState<Record<string, Step>>({});
   const [siteMsg, setSiteMsg] = useState<Record<string, string>>({});
@@ -339,6 +346,7 @@ export function useHousehold() {
       const b = await call("/api/flats/mem");
       if (!alive.current) return;
       setMem(b.mem ?? null);
+      setInvites(b.invites ?? []);
       if (b.mem) await loadSites();
     } catch (e) {
       if (alive.current) {
@@ -356,10 +364,11 @@ export function useHousehold() {
     };
   }, [load]);
 
-  const act = async (f: () => Promise<{ mem?: Mem }>) => {
+  const act = async (f: () => Promise<{ mem?: Mem; invites?: Invite[] }>) => {
     setError(null);
     try {
       const b = await f();
+      if (b.invites) setInvites(b.invites);
       if (b.mem) setMem(b.mem);
       if (b.mem) await loadSites();
       return true;
@@ -369,7 +378,15 @@ export function useHousehold() {
     }
   };
   const create = (name: string) => act(() => call("/api/flats/mem", "POST", { name }));
-  const addMember = (username: string) => act(() => call("/api/flats/mem/members", "POST", { username }));
+  const invite = (username: string) => act(() => call("/api/flats/mem/invites", "POST", { username }));
+  const cancelInvite = (id: number) => act(() => call(`/api/flats/mem/invites/${id}`, "DELETE"));
+  // Accepting joins that household, and every other invite lapses.
+  const accept = (id: number) =>
+    act(async () => {
+      const b = await call(`/api/flats/mem/invites/${id}/accept`, "POST");
+      return { ...b, invites: [] };
+    });
+  const decline = (id: number) => act(() => call(`/api/flats/mem/invites/${id}/decline`, "POST"));
   const removeMember = (username: string) => act(() => call(`/api/flats/mem/members/${encodeURIComponent(username)}`, "DELETE"));
 
   const cancel = (site: string) =>
@@ -408,7 +425,7 @@ export function useHousehold() {
   /** Whether this user may reveal a contact from that site (the household has it signed in). */
   const canReveal = (source: string) => !!mem && sites.some((s) => s.site === source && (s.status === "connected" || s.status === "blocked"));
 
-  return { mem, sites, steps, siteMsg, error, create, addMember, removeMember, connect, answer, cancel, retry, canReveal };
+  return { mem, invites, sites, steps, siteMsg, error, create, invite, cancelInvite, accept, decline, removeMember, connect, answer, cancel, retry, canReveal };
 }
 
 export type Household = ReturnType<typeof useHousehold>;

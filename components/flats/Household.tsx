@@ -193,9 +193,30 @@ export function HouseholdPanel({ hh, me }: { hh: Household; me: string }) {
   const m = hh.mem;
   if (m === undefined) return <p className="p3r-note">Reading your household…</p>;
   const owner = m?.my_role === "owner";
+  const pending = m?.invites ?? [];
   return (
     <section className="p3r-panel p3r-in" aria-label="Household">
       <h3 className="p3r-h">{m ? m.name : "Household"}</h3>
+      {hh.invites.length > 0 && (
+        <ul className="p3r-invites" aria-label="Invites">
+          {hh.invites.map((i) => (
+            <li key={i.id}>
+              <p className="p3r-ok">
+                {i.owner} invited you to {i.name}
+              </p>
+              <p className="p3r-note">Accepting shares your likes and dislikes with the household.</p>
+              <div className="p3r-row">
+                <button type="button" className="p3r-small" onClick={() => hh.accept(i.id)}>
+                  Accept
+                </button>
+                <button type="button" className="p3r-small" onClick={() => hh.decline(i.id)}>
+                  Decline
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
       {!m ? (
         <form
           onSubmit={async (e) => {
@@ -215,7 +236,7 @@ export function HouseholdPanel({ hh, me }: { hh: Household; me: string }) {
         <>
           <p className="p3r-ok">Everyone in this household uses {m.owner === me ? "your" : `${m.owner}'s`} site accounts.</p>
           <span className="p3r-label" style={{ marginTop: "1rem" }}>
-            Members · {m.members.length} of {m.max_members}
+            Members · {m.members.length + pending.length} of {m.max_members}
           </span>
           <ul className="p3r-members">
             {m.members.map((x) => (
@@ -229,18 +250,27 @@ export function HouseholdPanel({ hh, me }: { hh: Household; me: string }) {
                 )}
               </li>
             ))}
+            {pending.map((i) => (
+              <li key={`i-${i.id}`}>
+                <span>{i.username}</span>
+                <span className="p3r-meta">invited</span>
+                <button type="button" className="p3r-small" aria-label={`Cancel the invite to ${i.username}`} onClick={() => hh.cancelInvite(i.id)}>
+                  Cancel
+                </button>
+              </li>
+            ))}
           </ul>
-          {owner && m.members.length < m.max_members && (
+          {owner && m.members.length + pending.length < m.max_members && (
             <form
               className="p3r-row"
               onSubmit={async (e) => {
                 e.preventDefault();
-                if (await hh.addMember(user.trim())) setUser("");
+                if (await hh.invite(user.trim())) setUser("");
               }}
             >
-              <input type="text" aria-label="GitHub username to add" placeholder="GitHub username" value={user} onChange={(e) => setUser(e.target.value)} />
+              <input type="text" aria-label="GitHub username to invite" placeholder="GitHub username" value={user} onChange={(e) => setUser(e.target.value)} />
               <button type="submit" className="p3r-small" style={{ flex: "none" }} disabled={!user.trim()}>
-                Add
+                Invite
               </button>
             </form>
           )}

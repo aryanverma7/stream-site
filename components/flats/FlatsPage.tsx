@@ -219,7 +219,12 @@ function Finder({ me }: { me: FlatMe }) {
               text={text}
               setText={setText}
               showHidden={showHidden}
-              setShowHidden={setShowHidden}
+              setShowHidden={(v) => {
+                setShowHidden(v);
+                // The hub sends hidden flats only when asked, so showing them runs the search again with them.
+                if (v && !s.withHidden) void s.search(true);
+              }}
+              withHidden={s.withHidden}
               marks={marks}
               extra={extra}
               onOpen={(l) => open(l, "results")}
@@ -259,18 +264,13 @@ function Finder({ me }: { me: FlatMe }) {
 
 /** The household's lists, one tab each with its count; a mark changes them at once. */
 function Lists({ marks, tab, setTab, extra, onOpen }: { marks: FlatMarks; tab: ListKind; setTab: (k: ListKind) => void; extra: (l: Listing, clearDislike?: boolean) => ReactNode; onOpen: (l: Listing) => void }) {
-  const { lists, readAt, error } = useFlatLists(marks.version);
+  const { lists, readAt } = useFlatLists(marks.version);
   const of = (k: ListKind) => (lists[k] ?? []).map((l) => ({ ...marks.view(l, readAt), hidden: false })).filter((l) => inList(l, k));
   const items = LIST_KINDS.map(([k, label]) => [k, `${label} (${lists[k] ? of(k).length : "…"})`] as [ListKind, string]);
   const shown = of(tab);
   return (
     <section aria-label="Lists">
       <Menu small label="Lists" items={items} value={tab} onPick={setTab} />
-      {error && (
-        <p className="p3r-error" role="alert">
-          {error}
-        </p>
-      )}
       {lists[tab] && shown.length === 0 ? (
         <p className="p3r-note" style={{ marginTop: "1rem" }}>
           Nothing here yet.
@@ -640,6 +640,7 @@ function Results({
   setText,
   showHidden,
   setShowHidden,
+  withHidden,
   marks,
   extra,
   onOpen,
@@ -655,6 +656,7 @@ function Results({
   setText: (v: string) => void;
   showHidden: boolean;
   setShowHidden: (v: boolean) => void;
+  withHidden: boolean;
   marks: FlatMarks;
   extra: (l: Listing) => ReactNode;
   onOpen: (l: Listing) => void;
@@ -680,7 +682,8 @@ function Results({
   const r: FlatResult = job.result;
   const by = sort ?? (commute ? "sent" : "society");
   const all = r.listings.map((l) => marks.view(l));
-  const hiddenN = all.filter((l) => l.hidden).length;
+  // The hub's count of what it left out, plus what this page has hidden since (marked here, still in the list).
+  const hiddenN = (withHidden ? 0 : (r.hidden_count ?? 0)) + all.filter((l) => l.hidden).length;
   const shown = arrange(showHidden ? all : all.filter((l) => !l.hidden), by, text);
   const perSite = Object.entries(r.counts.by_source).map(([k, v]) => `${siteName(k)} ${v}`).join(", ");
   return (

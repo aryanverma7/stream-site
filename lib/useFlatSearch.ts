@@ -134,6 +134,8 @@ export interface FlatResult {
   counts: { found: number; in_areas: number; shown: number; by_source: Record<string, number> };
   errors: Record<string, string>;
   listings: Listing[];
+  /** How many listings the household's rules left out of `listings` (absent from an older hub). */
+  hidden_count?: number;
   commute_areas?: string[];
   offices?: { label: string; lat: number; lon: number }[];
 }
@@ -211,13 +213,14 @@ const VALID: { [K in keyof FlatQuery]: (v: unknown) => boolean } = {
 
 /**
  * The body POST /api/flats/search takes: the commute fields folded into `commute` (null in areas mode). Hidden flats
- * (disliked, called, revealed) always come back marked, so the page can count them and show them on request.
+ * (disliked, called, revealed) come back, marked, only when `showHidden` is asked for; otherwise only their count.
  */
-export function toPayload(q: FlatQuery) {
+export function toPayload(q: FlatQuery, showHidden = false) {
   const { search_mode, offices, max_ttt_min, max_gap_min, travel_mode, ...rest } = q;
-  if (search_mode !== "commute") return { ...rest, show_hidden: true, commute: null };
+  const hidden = showHidden ? { show_hidden: true } : {};
+  if (search_mode !== "commute") return { ...rest, ...hidden, commute: null };
   const named = offices.map((o, i) => ({ label: o.label.trim() || DEFAULT_QUERY.offices[i].label, address: o.address.trim() }));
-  return { ...rest, show_hidden: true, commute: { offices: named, max_ttt_min, max_gap_min, travel_mode } };
+  return { ...rest, ...hidden, commute: { offices: named, max_ttt_min, max_gap_min, travel_mode } };
 }
 
 /** Offers cheapest first, unknown price last (the backend sends them so; an older one may not). */
@@ -321,6 +324,7 @@ export function useFlatSearch({ pollMs = 2000, storage = globalThis.localStorage
   const [reconnecting, setReconnecting] = useState(false);
   const [sessionExpired, setSessionExpired] = useState(false);
   const [keysMissing, setKeysMissing] = useState(false);
+  const [withHidden, setWithHidden] = useState(false); // the running or last search asked for the hidden flats
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const alive = useRef(true);
   const gen = useRef(0);
@@ -385,8 +389,8 @@ export function useFlatSearch({ pollMs = 2000, storage = globalThis.localStorage
     [pollMs],
   );
 
-  /** Starts a search; true once the hub took it (a job to poll), false when it refused. */
-  const search = useCallback(async (): Promise<boolean> => {
+  /** Starts a search (with the hidden flats too when `showHidden`); true once the hub took it, false when it refused. */
+  const search = useCallback(async (showHidden = false): Promise<boolean> => {
     setStarting(true);
     setError(null);
     setSessionExpired(false);
@@ -401,7 +405,7 @@ export function useFlatSearch({ pollMs = 2000, storage = globalThis.localStorage
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(toPayload(query)),
+        body: JSON.stringify(toPayload(query, showHidden)),
       });
       const body = await res.json().catch(() => ({}));
       if (res.status === 409) throw new Error("A search is already running. Wait for it to finish.");
@@ -414,6 +418,7 @@ export function useFlatSearch({ pollMs = 2000, storage = globalThis.localStorage
       if (res.status === 400 && query.search_mode === "commute" && /\bkey\b/i.test(body.error ?? "")) setKeysMissing(true);
       if (!res.ok) throw new Error(body.error ?? `Search failed (${res.status})`);
       setJob({ status: "running", progress: [], result: null, error: null });
+      setWithHidden(showHidden);
       setReconnecting(false);
       void poll(body.job, ++gen.current);
       return true;
@@ -426,7 +431,7 @@ export function useFlatSearch({ pollMs = 2000, storage = globalThis.localStorage
   }, [query, storage, poll]);
 
   const running = starting || job?.status === "running";
-  return { options, query, setQuery, job, error, sessionExpired, keysMissing, running, reconnecting, search };
+  return { options, query, setQuery, job, error, sessionExpired, keysMissing, running, reconnecting, search, withHidden };
 }
 
 export interface FlatMe {

@@ -166,10 +166,10 @@ const CONTACT = {
 };
 async function household(page: Page) {
   const listings = RESULT.listings.map((l, i) => ({ ...l, household: i === 0 ? { ...HH, likes: 2, dislikes: 1, my_mark: "like", viewed_by: ["aryan", "kim"] } : HH, contact: null, hidden: false }));
-  await signedIn(page, { status: "done", progress: [], result: { ...RESULT, listings }, error: null });
-  await page.route("**/api/flats/mem", (r) =>
-    r.fulfill({ json: { mem: { id: 1, name: "Koramangala hunt", owner: "aryan", my_role: "owner", max_members: 4, members: [{ username: "aryan", role: "owner" }, { username: "kim", role: "contributor" }] } } }),
-  );
+  await signedIn(page, { status: "done", progress: [], result: { ...RESULT, listings, hidden_count: 1 }, error: null });
+  const members = [{ username: "aryan", role: "owner" }, { username: "kim", role: "contributor" }];
+  const mem = { id: 1, name: "Koramangala hunt", owner: "aryan", my_role: "owner", max_members: 4, members, invites: [{ id: 3, username: "ana" }] };
+  await page.route("**/api/flats/mem", (r) => r.fulfill({ json: { mem, invites: [] } }));
   await page.route("**/api/flats/mem/sites", (r) =>
     r.fulfill({
       json: {
@@ -204,6 +204,8 @@ for (const [name, size] of [["desktop", { width: 1440, height: 1000 }], ["phone"
     await page.getByRole("button", { name: "Household" }).click();
     const panel = page.getByRole("region", { name: "Household" });
     await expect(panel.getByText("Everyone in this household uses your site accounts.")).toBeVisible();
+    await expect(panel.getByText("Members · 3 of 4")).toBeVisible();
+    await expect(panel.getByRole("button", { name: "Cancel the invite to ana" })).toBeVisible();
     await expect(panel.getByText("Paused for 25 min")).toBeVisible();
     await expect(panel.getByRole("button", { name: "Try again" })).toBeVisible();
     await expect(page.getByRole("region", { name: "Contact book" }).getByText("Votes say broker")).toBeVisible();
@@ -217,10 +219,12 @@ for (const [name, size] of [["desktop", { width: 1440, height: 1000 }], ["phone"
     await card.getByRole("button", { name: "Reveal contact" }).scrollIntoViewIfNeeded();
     await page.locator(".p3r-frame").first().screenshot({ path: report(`card-${name}`) });
 
-    await page.getByRole("article", { name: "Sai Residency" }).getByRole("button", { name: "Dislike (0)" }).click();    await expect(page.getByRole("article", { name: "Sai Residency" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Show hidden (1)" })).toBeVisible(); // the hub's hidden_count
+    await page.getByRole("article", { name: "Sai Residency" }).getByRole("button", { name: "Dislike (0)" }).click();
+    await expect(page.getByRole("article", { name: "Sai Residency" })).toHaveCount(0);
     const toast = page.getByRole("status").filter({ hasText: "Disliked" });
     await expect(toast).toBeVisible();
-    await expect(page.getByRole("button", { name: "Show hidden (1)" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Show hidden (2)" })).toBeVisible();
     await page.screenshot({ path: report(`undo-${name}`) });
     await toast.getByRole("button", { name: "Undo" }).focus();
     await page.keyboard.press("Enter");
@@ -231,6 +235,39 @@ for (const [name, size] of [["desktop", { width: 1440, height: 1000 }], ["phone"
     await page.getByRole("button", { name: "Disliked (1)" }).click();
     await expect(page.getByRole("button", { name: "Clear my dislike" })).toBeVisible();
     await page.screenshot({ path: report(`lists-${name}`), fullPage: name === "desktop" });
+  });
+
+  test(`flats: an invite to someone's household, accepted, ${name}`, async ({ page, backend }) => {
+    await page.setViewportSize(size);
+    await signedIn(page);
+    let mem: unknown = null;
+    const joined = { id: 1, name: "Koramangala hunt", owner: "kim", my_role: "contributor", max_members: 4, members: [{ username: "kim", role: "owner" }, { username: "aryan", role: "contributor" }] };
+    await page.route("**/api/flats/mem", (r) => r.fulfill({ json: { mem, invites: mem ? [] : [{ id: 7, name: "Koramangala hunt", owner: "kim" }] } }));
+    await page.route("**/api/flats/mem/invites/7/accept", (r) => {
+      mem = joined;
+      return r.fulfill({ json: { mem } });
+    });
+    await page.route("**/api/flats/mem/sites", (r) => r.fulfill({ json: { sites: [] } }));
+    await page.route("**/api/flats/contacts", (r) => r.fulfill({ json: { contacts: [] } }));
+    await page.route("**/api/flats/lists?**", (r) => r.fulfill(mem ? { json: { listings: [] } } : { status: 403, json: { error: "Join or create a household first" } }));
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto(backend.origin + "/flats");
+    await page.evaluate(() => document.fonts.ready);
+
+    await page.getByRole("button", { name: "Our lists" }).click();
+    await expect(page.getByRole("button", { name: "Liked (0)", exact: true })).toBeVisible(); // no household: empty, not an error
+    await expect(page.getByRole("region", { name: "Lists" }).getByRole("alert")).toHaveCount(0);
+    await expect(page.getByText("Nothing here yet.")).toBeVisible();
+
+    await page.getByRole("button", { name: "Household" }).click();
+    const panel = page.getByRole("region", { name: "Household" });
+    await expect(panel.getByText("kim invited you to Koramangala hunt")).toBeVisible();
+    await expect(panel.getByText("Accepting shares your likes and dislikes with the household.")).toBeVisible();
+    await page.waitForTimeout(700); // past the view wipe
+    await page.screenshot({ path: report(`invite-${name}`), fullPage: true });
+    await panel.getByRole("button", { name: "Accept" }).click();
+    await expect(panel.getByText("Everyone in this household uses kim's site accounts.")).toBeVisible();
+    await page.screenshot({ path: report(`invite-accepted-${name}`), fullPage: true });
   });
 }
 
