@@ -102,6 +102,9 @@ function Finder({ me }: { me: FlatMe }) {
   const s = useFlatSearch();
   const [view, setView] = useState<View>("search");
   const [detail, setDetail] = useState<Listing | null>(null);
+  // Kept here, not in Results, so coming back from a listing keeps the sort and filter.
+  const [sort, setSort] = useState<SortKey | null>(null);
+  const [text, setText] = useState("");
   const heading = useRef<HTMLHeadingElement>(null);
   const first = useRef(true);
   // A view change moves focus to the new view's heading, so a screen reader hears where it landed.
@@ -150,7 +153,11 @@ function Finder({ me }: { me: FlatMe }) {
                 {...s}
                 admin={me.role === "admin"}
                 onSearch={async () => {
-                  if (await s.search()) go("results");
+                  if (await s.search()) {
+                    setSort(null);
+                    setText("");
+                    go("results");
+                  }
                 }}
                 onResults={s.job ? () => go("results") : undefined}
               />
@@ -169,6 +176,10 @@ function Finder({ me }: { me: FlatMe }) {
               sessionExpired={s.sessionExpired}
               reconnecting={s.reconnecting}
               mode={s.query.mode}
+              sort={sort}
+              setSort={setSort}
+              text={text}
+              setText={setText}
               onOpen={(l) => {
                 setDetail(l);
                 go("detail");
@@ -243,9 +254,28 @@ function MinMax({ min, max, onMin, onMax, unit }: { min: number | null; max: num
   );
 }
 
+/** A minutes box that may be cleared while typing: an empty box searches with the fallback and shows it again on blur. */
+function Minutes({ min, label, value, fallback, onChange }: { min: number; label: string; value: number; fallback: number; onChange: (v: number) => void }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  return (
+    <input
+      type="number"
+      min={min}
+      max={240}
+      aria-label={label}
+      value={draft ?? value}
+      onChange={(e) => {
+        const v = e.target.value;
+        setDraft(v);
+        onChange(v === "" || !Number.isFinite(Number(v)) ? fallback : Math.max(0, Math.round(Number(v))));
+      }}
+      onBlur={() => setDraft(null)}
+    />
+  );
+}
+
 function Offices({ q, setQuery }: { q: FlatQuery; setQuery: (p: Partial<FlatQuery>) => void }) {
   const set = (i: number, patch: Partial<FlatQuery["offices"][number]>) => setQuery({ offices: q.offices.map((o, k) => (k === i ? { ...o, ...patch } : o)) });
-  const minutes = (v: string, fallback: number) => (v === "" || !Number.isFinite(Number(v)) ? fallback : Math.max(0, Math.round(Number(v))));
   return (
     <>
       {q.offices.map((o, i) => (
@@ -258,10 +288,10 @@ function Offices({ q, setQuery }: { q: FlatQuery; setQuery: (p: Partial<FlatQuer
       ))}
       <div className="p3r-row">
         <Field label="Max travel time" note="Average of Wednesday 9 and 10 am to the office and 4:30 and 5:30 pm back.">
-          <input type="number" min={5} max={240} aria-label="Max travel time in minutes" value={q.max_ttt_min} onChange={(e) => setQuery({ max_ttt_min: minutes(e.target.value, 60) })} />
+          <Minutes min={5} label="Max travel time in minutes" value={q.max_ttt_min} fallback={60} onChange={(v) => setQuery({ max_ttt_min: v })} />
         </Field>
         <Field label="Max difference" note="Minutes between the two commutes.">
-          <input type="number" min={0} max={240} aria-label="Max difference in minutes" value={q.max_gap_min} onChange={(e) => setQuery({ max_gap_min: minutes(e.target.value, 10) })} />
+          <Minutes min={0} label="Max difference in minutes" value={q.max_gap_min} fallback={10} onChange={(v) => setQuery({ max_gap_min: v })} />
         </Field>
       </div>
       <Field label="Travel by">
@@ -516,6 +546,10 @@ function Results({
   sessionExpired,
   reconnecting,
   mode,
+  sort,
+  setSort,
+  text,
+  setText,
   onOpen,
 }: {
   job: FlatJob | null;
@@ -523,11 +557,13 @@ function Results({
   sessionExpired: boolean;
   reconnecting: boolean;
   mode: FlatQuery["mode"];
+  sort: SortKey | null;
+  setSort: (v: SortKey) => void;
+  text: string;
+  setText: (v: string) => void;
   onOpen: (l: Listing) => void;
 }) {
   const commute = !!job?.result?.offices?.length;
-  const [sort, setSort] = useState<SortKey | null>(null);
-  const [text, setText] = useState("");
   if (!job) return <p className="p3r-note">No search yet.</p>;
   if (job.status === "running") return <LoadingScreen progress={job.progress} reconnecting={reconnecting} />;
   if (job.status === "failed" || !job.result) {

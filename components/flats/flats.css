@@ -268,6 +268,7 @@
   letter-spacing: 0.04em;
   clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%);
 }
+a.p3r-badge { text-decoration: underline; text-underline-offset: 2px; }
 .p3r-badge.is-new { background: var(--new); color: #14240a; }
 .p3r-body { padding: 0.85rem 1rem 1rem; display: grid; gap: 0.35rem; }
 .p3r-price { margin: 0; font: italic 800 1.9rem / 1 "Barlow Condensed", sans-serif; color: #fff; }
@@ -399,7 +400,7 @@
 .p3r-frame.is-detail { max-width: 920px; }
 .p3r-frame.is-detail .p3r-photo { aspect-ratio: 16 / 9; }
 .p3r-society-name { font: italic 700 1.3rem "Barlow Condensed", sans-serif; text-transform: uppercase; letter-spacing: 0.02em; }
-.p3r-strip { display: flex; width: 100%; height: 100%; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.p3r-strip { display: flex; width: 100%; height: 100%; overflow-x: auto; scroll-snap-type: x mandatory; scroll-behavior: smooth; scrollbar-width: none; }
 .p3r-strip::-webkit-scrollbar { display: none; }
 .p3r-strip img { flex: 0 0 100%; width: 100%; height: 100%; object-fit: cover; scroll-snap-align: start; }
 .p3r-arrow {

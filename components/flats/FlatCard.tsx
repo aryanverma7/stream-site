@@ -57,7 +57,7 @@ export function Gallery({ l }: { l: Listing }) {
   const all = l.images?.length ? l.images : l.image ? [l.image] : [];
   const shown = all.filter((u) => u.startsWith("https://") && !broken.includes(u));
   if (!shown.length) return <NoPhoto />;
-  const step = (dir: number) => strip.current?.scrollBy({ left: dir * strip.current.clientWidth, behavior: "smooth" });
+  const step = (dir: number) => strip.current?.scrollBy({ left: dir * strip.current.clientWidth });
   return (
     <>
       <div ref={strip} className="p3r-strip" role="region" aria-label={`Photos (${shown.length})`} tabIndex={0}>
@@ -204,19 +204,27 @@ export function FlatCard({ l, mode, i, detail = false, onOpen }: { l: Listing; m
   const [open, setOpen] = useState(detail);
   const verdict = l.society_verdict || "standalone";
   const f = facts(l);
-  const sites = [l.source, ...l.also_on.map((o) => o.source ?? "")].filter(Boolean);
+  // An older hub sends no offers: then the also_on badges are the links to the other sites.
+  const links = !l.offers?.length;
   return (
     <div className={`p3r-frame p3r-in${detail ? " is-detail" : ""}`} style={{ ["--i" as string]: i }}>
-      <article className="p3r-card" aria-label={l.society_name ?? l.title ?? "Listing"}>
+      <article className="p3r-card" aria-label={l.society_name || l.title || "Listing"}>
         <div className="p3r-photo">
           <Gallery l={l} />
           <div className="p3r-badges">
             {isNew(l.first_seen) && <span className="p3r-badge is-new">New</span>}
-            {sites.map((s, k) => (
-              <span key={k} className="p3r-badge">
-                {siteName(s)}
-              </span>
-            ))}
+            {l.source && <span className="p3r-badge">{siteName(l.source)}</span>}
+            {l.also_on.map((o, k) =>
+              !o.source ? null : links && o.url?.startsWith("https://") ? (
+                <a key={k} className="p3r-badge" href={o.url} target="_blank" rel="noopener noreferrer" aria-label={`Also on ${siteName(o.source)}`}>
+                  {siteName(o.source)}
+                </a>
+              ) : (
+                <span key={k} className="p3r-badge">
+                  {siteName(o.source)}
+                </span>
+              ),
+            )}
           </div>
         </div>
         <div className="p3r-body">
@@ -255,7 +263,7 @@ export function FlatCard({ l, mode, i, detail = false, onOpen }: { l: Listing; m
                 Details{(l.offers?.length ?? 0) > 1 ? ` · ${l.offers?.length} sites` : ""}
               </button>
             )}
-            {l.url && (
+            {l.url?.startsWith("https://") && (
               <a className="p3r-open" href={l.url} target="_blank" rel="noopener noreferrer">
                 Open listing ›
               </a>

@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { FlatsPage } from "./FlatsPage";
+import { FlatCard } from "./FlatCard";
+import type { Listing } from "@/lib/useFlatSearch";
 import { asFetchMock } from "@/lib/testUtils";
 
 const OPTIONS = { amenities: ["lift"], furnishing: ["furnished"], scraped: ["nobroker"], imported: [], society: [], tenant: [], posted_by: [] };
@@ -80,12 +82,22 @@ describe("FlatsPage", () => {
     fireEvent.change(screen.getByLabelText("Office 1 address"), { target: { value: "Bellandur" } });
     fireEvent.change(screen.getByLabelText("Office 2 address"), { target: { value: "Whitefield" } });
     fireEvent.click(screen.getByRole("button", { name: "Bike" }));
+    // clearing the box keeps it empty while typing, not snapped back to 60
+    const ttt = screen.getByLabelText("Max travel time in minutes") as HTMLInputElement;
+    fireEvent.change(ttt, { target: { value: "" } });
+    expect(ttt.value).toBe("");
+    fireEvent.change(ttt, { target: { value: "45" } });
+    expect(ttt.value).toBe("45");
+    const gap = screen.getByLabelText("Max difference in minutes") as HTMLInputElement;
+    fireEvent.change(gap, { target: { value: "" } });
+    fireEvent.blur(gap);
+    expect(gap.value).toBe("10");
     fireEvent.click(screen.getByRole("button", { name: "Metro" }));
     fireEvent.click(screen.getByRole("button", { name: "Search" }));
 
     expect(await screen.findByRole("region", { name: "Searching" })).toBeTruthy();
     const body = JSON.parse(String(mock.mock.calls.find((c) => c[1]?.method === "POST")![1]!.body));
-    expect(body.commute).toEqual({ offices: [{ label: "Me", address: "Bellandur" }, { label: "Roommate", address: "Whitefield" }], max_ttt_min: 60, max_gap_min: 10, travel_mode: "motorcycle" });
+    expect(body.commute).toEqual({ offices: [{ label: "Me", address: "Bellandur" }, { label: "Roommate", address: "Whitefield" }], max_ttt_min: 45, max_gap_min: 10, travel_mode: "motorcycle" });
     expect(body.nearby_required).toEqual(["metro"]);
 
     const card = await screen.findByRole("article", { name: "Riverview Towers" }, { timeout: 4000 });
@@ -107,7 +119,10 @@ describe("FlatsPage", () => {
     expect(within(card).getByText("Metro: HSR Metro, 320 m")).toBeTruthy();
     expect(within(card).getByText("Gym: unnamed, 90 m")).toBeTruthy();
 
-    fireEvent.click(within(card).getByRole("button", { name: /Details/ }));
+    // sort and filter survive a trip to the detail view and back
+    fireEvent.change(screen.getByLabelText("Sort"), { target: { value: "price" } });
+    fireEvent.change(screen.getByLabelText("Filter results"), { target: { value: "river" } });
+    fireEvent.click(within(screen.getByRole("article", { name: "Riverview Towers" })).getByRole("button", { name: /Details/ }));
     const offers = await screen.findByRole("list", { name: "Price per site" });
     const items = within(offers).getAllByRole("listitem");
     expect(items[0].textContent).toContain("MagicBricks");
@@ -115,6 +130,16 @@ describe("FlatsPage", () => {
     expect(items[1].textContent).not.toContain("Cheapest");
     fireEvent.click(screen.getByRole("button", { name: "‹ Results" }));
     expect(await screen.findByRole("article", { name: "Riverview Towers" })).toBeTruthy();
+    expect((screen.getByLabelText("Sort") as HTMLSelectElement).value).toBe("price");
+    expect((screen.getByLabelText("Filter results") as HTMLInputElement).value).toBe("river");
+  });
+
+  it("card: also_on badges link out when an older hub sends no offers; only https links", () => {
+    const l = { ...LISTING, offers: undefined, url: "http://plain.example/x", society_name: "", title: "", also_on: [{ source: "magicbricks", url: "https://www.magicbricks.com/y" }] };
+    render(<FlatCard l={l as unknown as Listing} mode="rent" i={0} />);
+    const card = screen.getByRole("article", { name: "Listing" });
+    expect(within(card).getByRole("link", { name: "Also on MagicBricks" }).getAttribute("href")).toBe("https://www.magicbricks.com/y");
+    expect(within(card).queryByRole("link", { name: /Open listing/ })).toBeNull();
   });
 
   it("links Settings for the admin when the route keys are missing", async () => {

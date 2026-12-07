@@ -104,7 +104,7 @@ from `e2e/mocks.ts` and answers every other `/api` call with canned data in the 
 - `admin-status.png`, `admin-settings.png`, `admin-break.png`.
 - `editor-home-desktop.png`, `editor-home-phone.png`, `editor-bell.png`, `editor-project.png`,
   `editor-tape.png` (versions), `editor-review.png` (review player with comments), `editor-dialog.png`.
-- `flats-desktop.png`, `flats-phone.png`: made by `e2e/flats.spec.ts` (`npx playwright test -c e2e flats.spec.ts`).
+- `flats-p3r-desktop.png`, `flats-p3r-phone.png`, `flats-p3r-loading.png`, `flats-p3r-card.png`: made by `e2e/flats.spec.ts` (`npx playwright test -c e2e flats.spec.ts`).
 
 ## Flats page (its own look)
 
