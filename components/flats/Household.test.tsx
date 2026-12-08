@@ -58,7 +58,8 @@ function backend(me = "sam", mem: unknown = memFor(me)) {
       "POST /api/flats/votes": [200, { votes: { owner: 1, broker: 2, unsure: 0 }, likely_broker: true }],
       "GET /api/flats/lists?kind=liked": [200, { listings: [flat("1", "Lake View", { household: { ...HH, likes: 1 } })] }],
       "GET /api/flats/lists?kind=disliked": [200, { listings: [flat("4", "Damp Court", { household: { ...HH, dislikes: 1, my_mark: "dislike" } })] }],
-      "GET /api/flats/lists?kind=viewed": [200, { listings: [] }],
+      // A flat the hub kept no copy of: only its site, id and the household's view.
+      "GET /api/flats/lists?kind=viewed": [200, { listings: [{ source: "nobroker", id: "77", household: { ...HH, viewed_by: ["sam"] }, contact: null }] }],
       "GET /api/flats/lists?kind=called": [200, { listings: [flat("9", "Old Mill", { contact: CONTACT })] }],
     };
     const noHousehold: [number, unknown] = [403, { error: "Join or create a household first" }];
@@ -284,5 +285,17 @@ describe("flats household", () => {
     expect(await screen.findByText("Dislike cleared")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
     expect(screen.getByRole("article", { name: "Damp Court" })).toBeTruthy();
+  });
+
+  it("lists: a flat the hub kept no copy of shows as a small card with its site, id and actions", async () => {
+    backend();
+    render(<FlatsPage />);
+    fireEvent.click(await screen.findByRole("button", { name: "Our lists" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Viewed (1)" }));
+    const card = screen.getByRole("article", { name: "NoBroker listing 77" });
+    expect(within(card).getByText("Details no longer kept")).toBeTruthy();
+    expect(within(card).getByText("Listing 77")).toBeTruthy();
+    expect(within(card).queryByRole("button", { name: /Details/ })).toBeNull();
+    expect(within(card).getAllByRole("button").length).toBeGreaterThan(0); // the household's actions
   });
 });

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { asFetchMock } from "./testUtils";
 import type { Listing } from "./useFlatSearch";
-import { applyMark, applyVote, EMPTY_COUNTS, inList, isHidden, useFlatLists, useFlatMarks, useHousehold, waitText, type Contact } from "./useHousehold";
+import { applyMark, applyVote, EMPTY_COUNTS, filled, inList, isHidden, useFlatLists, useFlatMarks, useHousehold, waitText, type Contact } from "./useHousehold";
 
 const C: Contact = {
   source: "nobroker", listing_id: "1", name: "Ravi", phone: "+919800000001", said_role: "owner", virtual: false, revealed_by: "sam",
@@ -125,7 +125,8 @@ describe("useFlatMarks", () => {
     expect(failing.result.current.lists.liked).toBeUndefined(); // never "Liked (0)"
     status = 200;
     act(() => failing.result.current.retry());
-    await waitFor(() => expect(failing.result.current.lists.liked).toEqual([L]));
+    await waitFor(() => expect(failing.result.current.lists.liked).toEqual([filled(L)]));
+    expect(failing.result.current.lists.liked?.[0]).toMatchObject({ source: "nobroker", id: "1", also_on: [], unverified: [], stub: true });
     expect(failing.result.current.error).toBeNull();
   });
 

@@ -359,6 +359,30 @@ export type FlatMarks = ReturnType<typeof useFlatMarks>;
  * The household's four lists, re-read whenever `version` changes; `readAt` is the version they were read at.
  * `error` is a failed read (never shown as empty lists); `retry` reads again.
  */
+/**
+ * A list entry with every field a card reads. The hub sends only `{source, id, household, contact}` for a flat it kept
+ * no copy of: that one is marked `stub`, and the card shows just its site, id, counts and actions.
+ */
+export function filled(l: Partial<Listing>): Listing {
+  const blank: Listing = {
+    source: "", id: "", url: "", mode: "rent", price: null, bhk: null, title: "", deposit: null, carpet_sqft: null,
+    builtup_sqft: null, furnishing: null, floor: null, total_floors: null, society_name: null, locality: null,
+    posted_by: null, posted_at: null, image: null, area: null, distance_km: null, society_score: 0, society_verdict: "",
+    society_reasons: [], unverified: [], also_on: [], first_seen: null, images: [], offers: [],
+  };
+  return {
+    ...blank,
+    ...l,
+    mode: l.mode ?? "rent",
+    society_reasons: l.society_reasons ?? [],
+    unverified: l.unverified ?? [],
+    also_on: l.also_on ?? [],
+    images: l.images ?? [],
+    offers: l.offers ?? [],
+    stub: !l.url && !l.title,
+  };
+}
+
 export function useFlatLists(version: number) {
   const [read, setRead] = useState<{ lists: Partial<Record<ListKind, Listing[]>>; readAt: number }>({ lists: {}, readAt: -1 });
   const [error, setError] = useState<string | null>(null);
@@ -368,7 +392,7 @@ export function useFlatLists(version: number) {
     // A list the hub will not give because there is no household yet is an empty list, as for the contact book.
     const one = (k: ListKind) =>
       call(`/api/flats/lists?kind=${k}`).then(
-        (b) => (b.listings ?? []) as Listing[],
+        (b) => ((b.listings ?? []) as Partial<Listing>[]).map(filled),
         (e) => {
           if (noHousehold(e)) return [];
           throw e;

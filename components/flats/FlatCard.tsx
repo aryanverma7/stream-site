@@ -206,6 +206,21 @@ export function FlatCard({ l, mode, i, detail = false, onOpen, extra }: { l: Lis
   const f = facts(l);
   // An older hub sends no offers: then the also_on badges are the links to the other sites.
   const links = !l.offers?.length;
+  if (l.stub)
+    return (
+      <div className="p3r-frame p3r-in" style={{ ["--i" as string]: i }}>
+        <article className="p3r-card" aria-label={`${siteName(l.source)} listing ${l.id}`}>
+          <div className="p3r-body">
+            <div className="p3r-badges">
+              <span className="p3r-badge">{siteName(l.source)}</span>
+            </div>
+            <p className="p3r-facts">Listing {l.id}</p>
+            <p className="p3r-meta">Details no longer kept</p>
+            {extra}
+          </div>
+        </article>
+      </div>
+    );
   return (
     <div className={`p3r-frame p3r-in${detail ? " is-detail" : ""}`} style={{ ["--i" as string]: i }}>
       <article className="p3r-card" aria-label={l.society_name || l.title || "Listing"}>

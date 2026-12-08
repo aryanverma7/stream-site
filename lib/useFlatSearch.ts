@@ -86,6 +86,8 @@ export interface Listing {
   household?: HouseholdCounts;
   contact?: Contact | null;
   hidden?: boolean;
+  /** Set by useFlatLists: the hub kept no copy of this listing, only its site, id and the household's view of it. */
+  stub?: boolean;
 }
 
 export interface Offer {
