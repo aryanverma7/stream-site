@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 /** A time from the backend: epoch seconds, or an ISO string. */
 export type When = number | string | null;
@@ -46,32 +46,44 @@ export function useScraperHealth() {
   const [error, setError] = useState(false);
   const [tooOld, setTooOld] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  // Only the newest load may write: an older answer arriving late must not overwrite a newer one.
+  const seq = useRef(0);
 
   const load = useCallback((visible: boolean) => {
+    const mine = ++seq.current;
+    const current = () => mine === seq.current;
     if (visible) setLoading(true);
     return fetch(URL, { credentials: "same-origin" })
       .then((res) => {
+        if (!current()) return;
         if (res.status === 404) {
           setTooOld(true);
           return;
         }
         if (!res.ok) throw new Error(`status ${res.status}`);
         return res.json().then((data: ScraperHealth) => {
+          if (!current()) return;
           setHealth({ ...data, fetched_at: Date.now() / 1000 });
           setTooOld(false);
           setError(false);
         });
       })
-      .catch(() => setError(true))
+      .catch(() => {
+        if (current()) setError(true);
+      })
       .finally(() => {
-        if (visible) setLoading(false);
+        // The newest load ends `loading`, even a background one that superseded a visible one.
+        if (current()) setLoading(false);
       });
   }, []);
 
-  /** POST/DELETE an admin action, then reload. */
+  /** POST/DELETE an admin action, then reload. A failure stays in `actionError` until the next action. */
   const act = useCallback(
     async (path: string, method: "POST" | "DELETE" = "POST", body?: unknown) => {
       setBusy(true);
+      setActionError(null);
+      let ok = false;
       try {
         const res = await fetch(`/api/flats/admin/${path}`, {
           method,
@@ -79,15 +91,14 @@ export function useScraperHealth() {
           headers: body === undefined ? undefined : { "Content-Type": "application/json" },
           body: body === undefined ? undefined : JSON.stringify(body),
         });
-        if (!res.ok) setError(true);
-        await load(false);
-        return res.ok;
+        ok = res.ok;
+        if (!ok) setActionError(`That did not work (status ${res.status}).`);
       } catch {
-        setError(true);
-        return false;
-      } finally {
-        setBusy(false);
+        setActionError("That did not work (no answer from the backend).");
       }
+      await load(false); // never rejects
+      setBusy(false);
+      return ok;
     },
     [load],
   );
@@ -98,6 +109,7 @@ export function useScraperHealth() {
   }, [load]);
 
   useEffect(() => {
+    if (tooOld) return;
     const hidden = () => document.visibilityState === "hidden";
     const timer = setInterval(() => {
       if (!hidden()) load(false);
@@ -110,9 +122,9 @@ export function useScraperHealth() {
       clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [load]);
+  }, [load, tooOld]);
 
-  return { health, loading, error, tooOld, busy, act, refresh: () => load(true) };
+  return { health, loading, error, actionError, tooOld, busy, act };
 }
 
 export type ScraperHealthState = ReturnType<typeof useScraperHealth>;

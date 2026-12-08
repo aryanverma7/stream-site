@@ -68,7 +68,7 @@ function AlertRow({ a }: { a: ScraperAlert }) {
 
 /** The flat finder's scrapers: per-source backoff, and the alerts they raised. */
 export function ScraperHealthPanel({ state }: { state: ScraperHealthState }) {
-  const { health, loading, error, tooOld, busy, act } = state;
+  const { health, loading, error, actionError, tooOld, busy, act } = state;
 
   if (tooOld) return <p className="text-dim">The backend is too old for scraper health. Update it to see this tab.</p>;
   if (loading && !health) return <p className="text-dim">Loading scraper health...</p>;
@@ -80,6 +80,11 @@ export function ScraperHealthPanel({ state }: { state: ScraperHealthState }) {
     <div className="flex flex-col gap-8">
       <section>
         <h2 className="stencil tilt mb-4 text-4xl text-phosphor">Scraper health</h2>
+        {actionError && (
+          <p role="alert" className="mb-3 text-sm text-rec">
+            {actionError}
+          </p>
+        )}
         {error && <p className="mb-3 text-sm text-rec">Last update failed; showing the previous answer.</p>}
         {sources.length === 0 ? (
           <p className="text-dim">No sources reported.</p>

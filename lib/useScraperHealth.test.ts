@@ -70,5 +70,74 @@ describe("useScraperHealth", () => {
       expect.objectContaining({ method: "POST", body: JSON.stringify({ all: true }) }),
     );
     expect(fetchMock).toHaveBeenLastCalledWith("/api/flats/admin/health", expect.anything());
+    expect(result.current.actionError).toBeNull();
+  });
+
+  it("a failed action keeps its error through the reload, and keeps the data", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockImplementation((url: string) =>
+        Promise.resolve(url.includes("clear-wait") ? { ok: false, status: 500 } : ok(health)),
+      );
+    global.fetch = asFetchMock(fetchMock);
+    const { result } = renderHook(() => useScraperHealth());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    let answer: boolean | undefined;
+    await act(async () => {
+      answer = await result.current.act("sources/nobroker/clear-wait");
+    });
+    expect(answer).toBe(false);
+    expect(fetchMock).toHaveBeenLastCalledWith("/api/flats/admin/health", expect.anything());
+    expect(result.current.actionError).toMatch(/status 500/);
+    expect(result.current.error).toBe(false);
+    expect(result.current.health).toMatchObject(health);
+
+    fetchMock.mockImplementation(() => Promise.reject(new Error("down")));
+    await act(async () => {
+      await result.current.act("alerts", "DELETE");
+    });
+    expect(result.current.actionError).toMatch(/no answer/);
+    expect(result.current.health).toMatchObject(health);
+
+    fetchMock.mockImplementation(() => Promise.resolve(ok(health)));
+    await act(async () => {
+      await result.current.act("alerts/ack", "POST", { all: true });
+    });
+    expect(result.current.actionError).toBeNull();
+  });
+
+  it("stops polling once the backend is too old", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const fetchMock = vi.fn().mockResolvedValue({ ok: false, status: 404 });
+    global.fetch = asFetchMock(fetchMock);
+    const { result } = renderHook(() => useScraperHealth());
+    await waitFor(() => expect(result.current.tooOld).toBe(true));
+    await act(async () => {
+      vi.advanceTimersByTime(SCRAPER_POLL_INTERVAL_MS * 3);
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("an older load answering late never overwrites a newer one", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let releaseFirst: (v: unknown) => void = () => {};
+    const newer = { ...health, unacked: 9 };
+    const fetchMock = vi
+      .fn()
+      .mockReturnValueOnce(new Promise((r) => (releaseFirst = r)))
+      .mockResolvedValueOnce(ok(newer));
+    global.fetch = asFetchMock(fetchMock);
+    const { result } = renderHook(() => useScraperHealth());
+
+    await act(async () => {
+      vi.advanceTimersByTime(SCRAPER_POLL_INTERVAL_MS);
+    });
+    await waitFor(() => expect(result.current.health?.unacked).toBe(9));
+    expect(result.current.loading).toBe(false);
+    await act(async () => {
+      releaseFirst(ok({ ...health, unacked: 1 }));
+    });
+    expect(result.current.health?.unacked).toBe(9);
   });
 });

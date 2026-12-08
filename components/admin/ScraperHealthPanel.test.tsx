@@ -62,6 +62,28 @@ describe("Scraper health tab", () => {
     );
   });
 
+  it("a failed action shows its error and keeps the data", async () => {
+    const reply = { ok: true, status: 200, json: () => Promise.resolve(health) };
+    const fn = vi.fn((url: string) =>
+      Promise.resolve(
+        url === "/api/flats/admin/health"
+          ? reply
+          : url.includes("clear-wait")
+            ? { ok: false, status: 500 }
+            : { ok: true, status: 200, json: () => Promise.resolve({ widget_connections: {} }) },
+      ),
+    );
+    global.fetch = asFetchMock(fn);
+    const { getByText, getAllByText, getByRole } = render(<AdminDashboard />);
+    fireEvent.click(getAllByText("Scraper health")[0]);
+    await waitFor(() => expect(getByText("Try again now")).toBeTruthy());
+    fireEvent.click(getByText("Try again now"));
+    await waitFor(() => expect(getByRole("alert").textContent).toMatch(/status 500/));
+    await waitFor(() => expect((getByText("Try again now") as HTMLButtonElement).disabled).toBe(false));
+    expect(getByRole("alert").textContent).toMatch(/status 500/);
+    expect(getByText("403 on page 2")).toBeTruthy();
+  });
+
   it("an older backend (404) gets a plain line", async () => {
     mockFetch({ ok: false, status: 404 });
     const { getByText, getAllByText } = render(<AdminDashboard />);
