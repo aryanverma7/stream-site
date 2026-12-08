@@ -403,7 +403,13 @@ function Offices({ q, setQuery }: { q: FlatQuery; setQuery: (p: Partial<FlatQuer
 /** The import panel, folded away: the hub reads every site itself now, so this is only a fallback (and the only way in for sites it may not search). */
 function ImportToggle({ imp, open }: { imp: ReturnType<typeof useFlatImport>; open: boolean }) {
   const [pick, setPick] = useState<boolean | null>(null);
-  const shown = pick ?? open; // a page that just arrived opens it; a click decides after that
+  // A page that just arrived opens it (dropping an older click); a click decides after that.
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) setPick(null);
+  }
+  const shown = pick ?? open;
   return (
     <div className="p3r-importbar">
       <button type="button" className="p3r-small" aria-expanded={shown} onClick={() => setPick(!shown)}>

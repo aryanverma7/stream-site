@@ -5,7 +5,7 @@ import { FlatCard } from "./FlatCard";
 import type { Listing } from "@/lib/useFlatSearch";
 import { asFetchMock } from "@/lib/testUtils";
 
-const OPTIONS = { amenities: ["lift"], furnishing: ["furnished"], scraped: ["nobroker"], imported: [], society: [], tenant: [], posted_by: [] };
+const OPTIONS = { amenities: ["lift"], furnishing: ["furnished"], scraped: ["magicbricks", "nobroker", "squareyards", "acres99"], imported: [], society: [], tenant: [], posted_by: [] };
 const times = (login_min: number, logout_min: number) => ({ login_min, logout_min, ttt_min: Math.round((login_min + logout_min) / 2) });
 const LISTING = {
   source: "nobroker", id: "1", url: "https://www.nobroker.in/x", mode: "rent", price: 42000, bhk: 2, title: "", deposit: null,
@@ -88,6 +88,7 @@ describe("FlatsPage", () => {
     expect(screen.getByRole("button", { name: /More filters/ }).querySelector("b")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /More filters/ }));
     fireEvent.click(screen.getByRole("checkbox", { name: /NoBroker/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /99acres/ })); // still three sites, one swapped
     fireEvent.click(screen.getByRole("button", { name: /More filters/ }));
     expect(screen.getByRole("button", { name: /More filters/ }).querySelector("b")?.textContent).toBe("1");
     // the import panel folds and unfolds by hand

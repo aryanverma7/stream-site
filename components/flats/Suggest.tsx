@@ -11,6 +11,7 @@ interface Hint {
 /**
  * A text box with a pick-list under it. `kind` "city" suggests from a fixed list; "area" and "place" ask the hub
  * (which asks OpenStreetMap) after a short pause. The box stays a plain text box when nothing comes back.
+ * The route is stream-backend's `GET /api/flats/suggest` (flats/suggest.py), served by the same hub as the page.
  * Enter picks the highlighted hint; with none highlighted it goes to `onEnter` (the area box adds its chip there).
  */
 export function Suggest({
