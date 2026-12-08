@@ -82,7 +82,7 @@ export interface Listing {
   nearby_score?: number | null;
   approx?: boolean;
   commute?: Commute | null;
-  // Task 069: the household's view of it, worked out on every poll.
+  // Task 070: the household's view of it, worked out on every poll.
   household?: HouseholdCounts;
   contact?: Contact | null;
   hidden?: boolean;
@@ -326,6 +326,7 @@ export function useFlatSearch({ pollMs = 2000, storage = globalThis.localStorage
   const [keysMissing, setKeysMissing] = useState(false);
   const [withHidden, setWithHidden] = useState(false); // the running or last search asked for the hidden flats
   const last = useRef<FlatQuery | null>(null); // the query of the search the hub last took
+  const [lastMode, setLastMode] = useState<FlatQuery["mode"] | null>(null); // its mode, for rendering its results
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const alive = useRef(true);
   const gen = useRef(0);
@@ -427,6 +428,7 @@ export function useFlatSearch({ pollMs = 2000, storage = globalThis.localStorage
       setJob({ status: "running", progress: [], result: null, error: null });
       setWithHidden(showHidden);
       last.current = q;
+      setLastMode(q.mode);
       setReconnecting(false);
       void poll(body.job, ++gen.current);
       return true;
@@ -439,7 +441,7 @@ export function useFlatSearch({ pollMs = 2000, storage = globalThis.localStorage
   }, [query, storage, poll]);
 
   const running = starting || job?.status === "running";
-  return { options, query, setQuery, job, error, sessionExpired, keysMissing, running, reconnecting, search, withHidden };
+  return { options, query, setQuery, job, error, sessionExpired, keysMissing, running, reconnecting, search, withHidden, lastMode };
 }
 
 export interface FlatMe {

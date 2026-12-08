@@ -164,6 +164,7 @@ export function useFlatMarks(me: string, onConflict?: () => void) {
   const [version, setVersion] = useState(0);
   const [bookError, setBookError] = useState<string | null>(null);
   const versionRef = useRef(0);
+  const searchGen = useRef(0);
   const bump = () => setVersion(++versionRef.current);
 
   useEffect(() => {
@@ -203,8 +204,10 @@ export function useFlatMarks(me: string, onConflict?: () => void) {
   /** `fail` undoes `apply` when the hub refuses; `revert` is what Undo does after the hub took it. */
   const run = async (text: string, apply: () => void, revert: () => void, req: () => Promise<{ undo_token?: string }>, fail = revert) => {
     apply();
+    const gen = searchGen.current;
     try {
       const b = await req();
+      if (gen !== searchGen.current) return; // a new search came first: its results already show this, no Undo
       setToast({ text, token: b.undo_token, apply, revert });
       bump();
     } catch (e) {
@@ -340,6 +343,7 @@ export function useFlatMarks(me: string, onConflict?: () => void) {
     setStay([]);
     setCounts({});
     setToast(null);
+    searchGen.current++;
   };
 
   return { view, mark, called, hideContact, viewed, reveal, vote, undo, toast, dismiss: () => setToast(null), busy, version, loadBook, bookError, book, pending, newSearch };

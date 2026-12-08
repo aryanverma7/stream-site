@@ -10,7 +10,6 @@ const VERDICTS: [Verdict, string][] = [
   ["broker", "Broker"],
   ["unsure", "Not sure"],
 ];
-const ROLE: Record<string, string> = { owner: "owner", agent: "agent", builder: "builder" };
 
 /** A revealed number with the crowd's verdict, and "Who answered?" for the person who called it. */
 export function ContactBox({ c, marks, onHide }: { c: Contact; marks: FlatMarks; onHide?: () => void }) {
@@ -20,7 +19,7 @@ export function ContactBox({ c, marks, onHide }: { c: Contact; marks: FlatMarks;
         {c.name && <b>{c.name}</b>}
         <a href={`tel:${c.phone}`}>{c.phone}</a>
         {c.virtual && <span className="p3r-badge">Relay number</span>}
-        {c.said_role && <span className="p3r-badge">Site says {ROLE[c.said_role] ?? c.said_role}</span>}
+        {c.said_role && <span className="p3r-badge">Site says {c.said_role}</span>}
         {c.likely_broker && <span className="p3r-badge is-warn">Likely broker</span>}
         {c.mismatch && <span className="p3r-badge is-warn">Votes say broker</span>}
       </p>

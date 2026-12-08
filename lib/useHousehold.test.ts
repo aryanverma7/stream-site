@@ -269,6 +269,22 @@ describe("useFlatMarks", () => {
     expect(mock.mock.calls.some((c) => c[0].endsWith("/undo"))).toBe(false);
   });
 
+  it("a mark answered after a new search opens no Undo", async () => {
+    let answer: (v: unknown) => void = () => {};
+    global.fetch = asFetchMock(
+      vi.fn(() => new Promise((r) => (answer = r))) as unknown as Parameters<typeof asFetchMock>[0],
+    );
+    const { result } = renderHook(() => useFlatMarks("sam"));
+    let marking: Promise<void> = Promise.resolve();
+    act(() => void (marking = result.current.mark(L, "like")));
+    act(() => result.current.newSearch());
+    await act(async () => {
+      answer({ ok: true, status: 200, json: () => Promise.resolve({ undo_token: "t" }) });
+      await marking;
+    });
+    expect(result.current.toast).toBeNull();
+  });
+
   it("a new search drops the page's own counts, so the fresh results show", async () => {
     hub(() => [200, { undo_token: "t" }]);
     const { result } = renderHook(() => useFlatMarks("sam"));

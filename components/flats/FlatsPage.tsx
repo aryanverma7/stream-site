@@ -152,6 +152,12 @@ function Finder({ me }: { me: FlatMe }) {
     setWasArrived(arrived);
     if (arrived) setView("search");
   }
+  // A Show hidden rerun the hub took but whose job then failed: the toggle goes back off beside the failure.
+  const [seenJob, setSeenJob] = useState(s.job);
+  if (s.job !== seenJob) {
+    setSeenJob(s.job);
+    if (s.job?.status === "failed" && s.withHidden) setShowHidden(false);
+  }
 
   return (
     <>
@@ -213,7 +219,7 @@ function Finder({ me }: { me: FlatMe }) {
               error={s.error}
               sessionExpired={s.sessionExpired}
               reconnecting={s.reconnecting}
-              mode={s.query.mode}
+              mode={s.lastMode ?? s.query.mode}
               sort={sort}
               setSort={setSort}
               text={text}

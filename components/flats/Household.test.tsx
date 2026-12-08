@@ -136,6 +136,36 @@ describe("flats household", () => {
     expect(screen.getByRole("article", { name: "Lake View" })).toBeTruthy();
   });
 
+  it("Show hidden taken by the hub but its job failed: the toggle is off when results come back", async () => {
+    const ok = backend();
+    global.fetch = asFetchMock(
+      vi.fn((url: string, init?: RequestInit) =>
+        url === "/api/flats/search/j2"
+          ? Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ status: "failed", progress: [], result: null, error: "Source down" }) })
+          : ok(url, init),
+      ),
+    );
+    await results();
+    fireEvent.click(screen.getByRole("button", { name: "Show hidden (1)" }));
+    expect(await screen.findByText("The search failed: Source down", {}, { timeout: 4000 })).toBeTruthy();
+    // Show hidden again from the failure's last query: the hub is asked afresh, not skipped as already shown.
+    global.fetch = asFetchMock(ok);
+    fireEvent.click(screen.getByRole("button", { name: "‹ Search" }));
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    await screen.findByRole("article", { name: "Lake View" }, { timeout: 4000 });
+    expect(screen.getByRole("button", { name: "Show hidden (1)" }).getAttribute("aria-pressed")).toBe("false");
+  }, 15_000);
+
+  it("Results keep the last search's mode when the form's mode changes", async () => {
+    backend();
+    const card = await results();
+    expect(within(card).getByText("₹30,000/mo")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "‹ Search" }));
+    fireEvent.click(within(screen.getByRole("group", { name: "Rent or buy" })).getByRole("button", { name: "Buy" }));
+    fireEvent.click(screen.getByRole("button", { name: "Last results ›" }));
+    expect(within(screen.getByRole("article", { name: "Lake View" })).getByText("₹30,000/mo")).toBeTruthy();
+  });
+
   it("opening a listing marks it viewed; Mark called gives a toast", async () => {
     const mock = backend();
     const card = await results();
