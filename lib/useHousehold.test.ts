@@ -213,6 +213,59 @@ describe("useFlatMarks", () => {
     expect(result.current.view(L).household).toMatchObject({ likes: 1, dislikes: 1, my_mark: "dislike" });
   });
 
+  it("an earlier refused vote does not undo a later one the hub took", async () => {
+    let fail: (v: unknown) => void = () => {};
+    let n = 0;
+    global.fetch = asFetchMock(
+      vi.fn(() =>
+        ++n === 1
+          ? new Promise((resolve) => (fail = resolve))
+          : Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ votes: { owner: 2, broker: 1, unsure: 0 }, likely_broker: false }) }),
+      ),
+    );
+    const { result } = renderHook(() => useFlatMarks("sam"));
+    const withC = { ...L, contact: C };
+    let first: Promise<void> = Promise.resolve();
+    act(() => void (first = result.current.vote(C, "broker")));
+    await act(() => result.current.vote(result.current.view(withC).contact!, "owner"));
+    await act(async () => {
+      fail({ ok: false, status: 500, json: () => Promise.resolve({ error: "Busy" }) });
+      await first;
+    });
+    expect(result.current.view(withC).contact).toMatchObject({ my_vote: "owner", votes: { owner: 2, broker: 1 } });
+  });
+
+  it("a refused hide does not unhide a contact changed since", async () => {
+    let fail: (v: unknown) => void = () => {};
+    global.fetch = asFetchMock(
+      vi.fn((url: string) =>
+        url === "/api/flats/contacts/hide"
+          ? new Promise((resolve) => (fail = resolve))
+          : Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ votes: C.votes, likely_broker: false }) }),
+      ),
+    );
+    const { result } = renderHook(() => useFlatMarks("sam"));
+    const withC = { ...L, contact: C };
+    let hiding: Promise<void> = Promise.resolve();
+    act(() => void (hiding = result.current.hideContact(C)));
+    await act(() => result.current.vote(result.current.view(withC).contact!, "unsure")); // replaces the hidden copy
+    await act(async () => {
+      fail({ ok: false, status: 500, json: () => Promise.resolve({ error: "Busy" }) });
+      await hiding;
+    });
+    expect(result.current.view(withC).contact).toMatchObject({ hidden: true, my_vote: "unsure" });
+  });
+
+  it("Undo after a new search leaves the fresh results alone", async () => {
+    hub(() => [200, { undo_token: "t" }]);
+    const { result } = renderHook(() => useFlatMarks("sam"));
+    await act(() => result.current.mark(L, "like"));
+    act(() => result.current.newSearch());
+    const fresh = { ...L, household: { ...EMPTY_COUNTS, likes: 5, my_mark: "like" as const } };
+    await act(() => result.current.undo());
+    expect(result.current.view(fresh).household?.likes).toBe(5);
+  });
+
   it("a new search drops the page's own counts, so the fresh results show", async () => {
     hub(() => [200, { undo_token: "t" }]);
     const { result } = renderHook(() => useFlatMarks("sam"));

@@ -186,7 +186,6 @@ function SiteRow({ s, hh, owner }: { s: SiteConn; hh: Household; owner: boolean 
   );
 }
 
-/** Create a household, its members (owner manages), and the owner's site sign-ins. */
 /** A read that failed: what, why, and a Retry. Never shown as an empty result. */
 export function ReadError({ what, error, onRetry }: { what: string; error: string; onRetry: () => void }) {
   return (
@@ -199,17 +198,19 @@ export function ReadError({ what, error, onRetry }: { what: string; error: strin
   );
 }
 
+/** Create a household, its members (owner manages), and the owner's site sign-ins. */
 export function HouseholdPanel({ hh, me }: { hh: Household; me: string }) {
   const [name, setName] = useState("");
   const [user, setUser] = useState("");
   const m = hh.mem;
-  if (hh.loadError) return <ReadError what="your household" error={hh.loadError} onRetry={() => void hh.reload()} />;
-  if (m === undefined) return <p className="p3r-note">Reading your household…</p>;
+  const readError = hh.loadError && <ReadError what="your household" error={hh.loadError} onRetry={() => void hh.reload()} />;
+  if (m === undefined) return readError || <p className="p3r-note">Reading your household…</p>;
   const owner = m?.my_role === "owner";
   const pending = m?.invites ?? [];
   return (
     <section className="p3r-panel p3r-in" aria-label="Household">
       <h3 className="p3r-h">{m ? m.name : "Household"}</h3>
+      {readError}
       {hh.invites.length > 0 && (
         <ul className="p3r-invites" aria-label="Invites">
           {hh.invites.map((i) => (

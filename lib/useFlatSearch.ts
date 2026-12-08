@@ -400,10 +400,12 @@ export function useFlatSearch({ pollMs = 2000, storage = globalThis.localStorage
     setError(null);
     setSessionExpired(false);
     setKeysMissing(false);
-    if (!again) try {
-      storage?.setItem(STORAGE_KEY, JSON.stringify(q));
-    } catch {
-      /* private mode: not remembered, still searched */
+    if (!again) {
+      try {
+        storage?.setItem(STORAGE_KEY, JSON.stringify(q));
+      } catch {
+        /* private mode: not remembered, still searched */
+      }
     }
     try {
       const res = await fetch("/api/flats/search", {

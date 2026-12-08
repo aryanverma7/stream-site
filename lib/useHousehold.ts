@@ -230,9 +230,8 @@ export function useFlatMarks(me: string, onConflict?: () => void) {
     return run(
       text,
       () => (mine = setCount(k, after(before))),
-      () => setCount(k, before),
+      () => revertIf(k, mine, before), // Undo after a new search or a later change leaves those alone
       () => call(url, "POST", body),
-      () => revertIf(k, mine, before),
     );
   };
   // A contact is kept under its own key and, once revealed here, under the listing's key too: every copy changes together.
@@ -250,6 +249,13 @@ export function useFlatMarks(me: string, onConflict?: () => void) {
       return n;
     });
   const setContact = (c: Contact) => putContact(c, () => c);
+  /** Every copy back to `before`, unless something later (another vote, the hub's reply) has replaced `mine` since. */
+  const revertContact = (mine: Contact, before: Contact) =>
+    setContacts((m) => {
+      const n = { ...m };
+      for (const [key, x] of Object.entries(m)) if (x === mine) n[key] = before;
+      return n;
+    });
 
   const mark = (l: Listing, kind: MarkKind) => {
     const before = l.household ?? EMPTY_COUNTS;
@@ -259,13 +265,15 @@ export function useFlatMarks(me: string, onConflict?: () => void) {
 
   const called = (l: Listing) => change(l, "Marked called", (h) => ({ ...h, called: true }), "/api/flats/called", { source: l.source, id: l.id });
 
-  const hideContact = (c: Contact) =>
-    run(
+  const hideContact = (c: Contact) => {
+    const mine = { ...c, hidden: true };
+    return run(
       "Contact hidden",
-      () => setContact({ ...c, hidden: true }),
-      () => setContact(c),
+      () => setContact(mine),
+      () => revertContact(mine, c),
       () => call("/api/flats/contacts/hide", "POST", { source: c.source, id: c.listing_id, hidden: true }),
     );
+  };
 
   /** Sent when a listing's detail opens; no toast (opening it again is the same fact). */
   const viewed = (l: Listing) => {
@@ -296,12 +304,13 @@ export function useFlatMarks(me: string, onConflict?: () => void) {
   };
 
   const vote = async (c: Contact, v: Verdict) => {
-    setContact(applyVote(c, v));
+    const mine = applyVote(c, v);
+    setContact(mine);
     try {
       const b = await call("/api/flats/votes", "POST", { phone: c.phone, verdict: v, source: c.source, listing_id: c.listing_id });
-      putContact(applyVote(c, v), (x) => ({ ...x, votes: b.votes, likely_broker: b.likely_broker }));
+      putContact(mine, (x) => ({ ...x, votes: b.votes, likely_broker: b.likely_broker }));
     } catch (e) {
-      setContact(c);
+      revertContact(mine, c);
       setToast({ text: message(e), error: true });
     }
   };

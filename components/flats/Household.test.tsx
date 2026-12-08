@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { FlatsPage } from "./FlatsPage";
+import { HouseholdPanel } from "./Household";
+import type { Household } from "@/lib/useHousehold";
 import { asFetchMock } from "@/lib/testUtils";
 
 const OPTIONS = { amenities: [], furnishing: [], scraped: ["nobroker"], imported: [], society: [], tenant: [], posted_by: [] };
@@ -216,6 +218,16 @@ describe("flats household", () => {
     down = false;
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     expect(await screen.findByText("Members · 3 of 4")).toBeTruthy();
+  });
+
+  it("a failed re-read keeps the household on screen, with the error and Retry above it", () => {
+    const reload = vi.fn();
+    const hh = { mem: MEM, invites: [], sites: [], steps: {}, siteMsg: {}, error: null, loadError: "Database is busy", reload } as unknown as Household;
+    render(<HouseholdPanel hh={hh} me="sam" />);
+    expect(screen.getByText(/Couldn't read your household: Database is busy/)).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Our hunt" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(reload).toHaveBeenCalled();
   });
 
   it("an invited person may decline", async () => {
