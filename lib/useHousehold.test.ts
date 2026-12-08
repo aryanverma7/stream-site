@@ -256,14 +256,17 @@ describe("useFlatMarks", () => {
     expect(result.current.view(withC).contact).toMatchObject({ hidden: true, my_vote: "unsure" });
   });
 
-  it("Undo after a new search leaves the fresh results alone", async () => {
-    hub(() => [200, { undo_token: "t" }]);
+  it("a new search closes the Undo, so neither the page nor the hub is undone", async () => {
+    const mock = hub(() => [200, { undo_token: "t" }]);
     const { result } = renderHook(() => useFlatMarks("sam"));
     await act(() => result.current.mark(L, "like"));
+    expect(result.current.toast).not.toBeNull();
     act(() => result.current.newSearch());
+    expect(result.current.toast).toBeNull();
     const fresh = { ...L, household: { ...EMPTY_COUNTS, likes: 5, my_mark: "like" as const } };
     await act(() => result.current.undo());
     expect(result.current.view(fresh).household?.likes).toBe(5);
+    expect(mock.mock.calls.some((c) => c[0].endsWith("/undo"))).toBe(false);
   });
 
   it("a new search drops the page's own counts, so the fresh results show", async () => {

@@ -334,10 +334,12 @@ export function useFlatMarks(me: string, onConflict?: () => void) {
     .filter((c, i, all) => all.findIndex((x) => x.source === c.source && x.listing_id === c.listing_id) === i)
     .sort((a, b) => b.revealed_at - a.revealed_at);
   const pending = book.filter((c) => c.revealed_by === me && c.my_vote === null && !c.hidden);
-  // A new search reads every count fresh, so this page's own copies would only be stale.
+  // A new search reads every count fresh, so this page's own copies would only be stale. The open Undo goes too:
+  // undoing on the hub what the new results already show would leave the cards wrong.
   const newSearch = () => {
     setStay([]);
     setCounts({});
+    setToast(null);
   };
 
   return { view, mark, called, hideContact, viewed, reveal, vote, undo, toast, dismiss: () => setToast(null), busy, version, loadBook, bookError, book, pending, newSearch };
