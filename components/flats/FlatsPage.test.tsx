@@ -78,6 +78,12 @@ describe("FlatsPage", () => {
     expect(screen.getByRole("button", { name: "Log out" })).toBeTruthy();
     expect(screen.queryByRole("link", { name: /Control room/ })).toBeNull(); // only the admin has a control room
 
+    // the long tail of filters and the import panel start folded; the radius belongs to an area search only
+    expect(screen.queryByLabelText("Radius in km")).toBeNull();
+    expect(screen.queryByRole("region", { name: "Import a page" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /More filters/ }));
+    expect(screen.getByLabelText("Radius in km")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /More filters/ }));
     fireEvent.click(screen.getByRole("button", { name: "Between two offices" }));
     expect((screen.getByLabelText("Office 1 name") as HTMLInputElement).value).toBe("Me");
     expect((screen.getByLabelText("Office 2 name") as HTMLInputElement).value).toBe("Roommate");
@@ -90,6 +96,8 @@ describe("FlatsPage", () => {
     expect(ttt.value).toBe("");
     fireEvent.change(ttt, { target: { value: "45" } });
     expect(ttt.value).toBe("45");
+    fireEvent.click(screen.getByRole("button", { name: /More filters/ }));
+    expect(screen.queryByLabelText("Radius in km")).toBeNull();
     const gap = screen.getByLabelText("Max difference in minutes") as HTMLInputElement;
     fireEvent.change(gap, { target: { value: "" } });
     fireEvent.blur(gap);

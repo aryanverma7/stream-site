@@ -577,3 +577,21 @@ a.p3r-badge { text-decoration: underline; text-underline-offset: 2px; }
   .p3r-view { animation: p3r-fade 150ms ease-out both !important; }
   .p3r-strip { scroll-behavior: auto; }
 }
+
+/* ---------------------------------------------------------------- type-ahead, more filters, import */
+.p3r-suggest { position: relative; flex: 1; min-width: 0; }
+.p3r-suggest ul {
+  position: absolute; z-index: 20; left: 0; right: 0; top: 100%; margin: 0; padding: 0; list-style: none;
+  background: rgba(2, 10, 28, 0.97); border: 1px solid var(--cyan); border-top: 0; max-height: 15rem; overflow-y: auto;
+}
+.p3r-suggest li { padding: 0.5rem 0.65rem; cursor: pointer; border-left: 4px solid transparent; }
+.p3r-suggest li:hover, .p3r-suggest li[aria-selected="true"] { background: var(--cyan); color: var(--night); border-left-color: #fff; }
+.p3r-more {
+  display: flex; align-items: center; justify-content: space-between; width: 100%; margin-top: 1.25rem; padding: 0.55rem 0.8rem;
+  font: italic 700 1.1rem "Barlow Condensed", sans-serif; text-transform: uppercase; letter-spacing: 0.08em; color: var(--aqua);
+  background: rgba(63, 214, 255, 0.08); border: 1px solid rgba(63, 214, 255, 0.4); border-left: 4px solid var(--cyan);
+}
+.p3r-more:hover { background: rgba(63, 214, 255, 0.2); }
+.p3r-more b { color: var(--night); background: var(--cyan); padding: 0 0.45rem; margin-left: 0.5rem; font-style: normal; }
+.p3r-extra { padding-left: 0.9rem; border-left: 1px solid rgba(63, 214, 255, 0.3); }
+.p3r-importbar { margin-top: 1.25rem; }

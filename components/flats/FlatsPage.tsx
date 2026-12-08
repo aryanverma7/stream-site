@@ -5,6 +5,7 @@ import "./flats.css";
 import { siteName, useFlatImport } from "@/lib/flatImport";
 import {
   arrange,
+  DEFAULT_QUERY,
   fetchingWhat,
   lakhCrore,
   NEARBY,
@@ -21,6 +22,7 @@ import { inList, LIST_KINDS, useFlatLists, useFlatMarks, useHousehold, type Flat
 import { FlatCard, FURNISHING_LABEL, words } from "./FlatCard";
 import { CardHousehold, ContactBook, HouseholdPanel, ReadError, UndoToast } from "./Household";
 import { ImportPanel } from "./ImportPanel";
+import { Suggest } from "./Suggest";
 
 const FONTS = "https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;1,700;1,800&family=Barlow:wght@400;500;600&display=swap";
 
@@ -190,8 +192,7 @@ function Finder({ me }: { me: FlatMe }) {
             <h2 ref={heading} tabIndex={-1} className="p3r-viewname">
               Search
             </h2>
-            <div className="p3r-grid">
-              <SearchPanel
+            <SearchPanel
                 {...s}
                 admin={me.role === "admin"}
                 onSearch={async () => {
@@ -205,10 +206,7 @@ function Finder({ me }: { me: FlatMe }) {
                 }}
                 onResults={s.job ? () => go("results") : undefined}
               />
-              <div className="p3r-side">
-                <ImportPanel imp={imp} />
-              </div>
-            </div>
+            <ImportToggle imp={imp} open={arrived} />
           </>
         )}
         {view === "results" && (
@@ -381,18 +379,13 @@ function Offices({ q, setQuery }: { q: FlatQuery; setQuery: (p: Partial<FlatQuer
         <Field key={i} label={`Office ${i + 1}`}>
           <div className="p3r-row p3r-office">
             <input type="text" value={o.label} aria-label={`Office ${i + 1} name`} placeholder={i ? "Roommate" : "Me"} onChange={(e) => set(i, { label: e.target.value })} />
-            <input type="text" value={o.address} aria-label={`Office ${i + 1} address`} placeholder="Office address" required onChange={(e) => set(i, { address: e.target.value })} />
+            <Suggest kind="place" label={`Office ${i + 1} address`} placeholder="Office address" required value={o.address} onChange={(v) => set(i, { address: v })} />
           </div>
         </Field>
       ))}
-      <div className="p3r-row">
-        <Field label="Max travel time" note="Average of Wednesday 9 and 10 am to the office and 4:30 and 5:30 pm back.">
-          <Minutes min={5} label="Max travel time in minutes" value={q.max_ttt_min} fallback={60} onChange={(v) => setQuery({ max_ttt_min: v })} />
-        </Field>
-        <Field label="Max difference" note="Minutes between the two commutes.">
-          <Minutes min={0} label="Max difference in minutes" value={q.max_gap_min} fallback={10} onChange={(v) => setQuery({ max_gap_min: v })} />
-        </Field>
-      </div>
+      <Field label="Max travel time" note="Average of Wednesday 9 and 10 am to the office and 4:30 and 5:30 pm back.">
+        <Minutes min={5} label="Max travel time in minutes" value={q.max_ttt_min} fallback={60} onChange={(v) => setQuery({ max_ttt_min: v })} />
+      </Field>
       <Field label="Travel by">
         <div className="p3r-chips">
           <Chip on={q.travel_mode === "car"} onClick={() => setQuery({ travel_mode: "car" })}>
@@ -407,17 +400,38 @@ function Offices({ q, setQuery }: { q: FlatQuery; setQuery: (p: Partial<FlatQuer
   );
 }
 
+/** The import panel, folded away: the hub reads every site itself now, so this is only a fallback (and the only way in for sites it may not search). */
+function ImportToggle({ imp, open }: { imp: ReturnType<typeof useFlatImport>; open: boolean }) {
+  const [pick, setPick] = useState<boolean | null>(null);
+  const shown = pick ?? open; // a page that just arrived opens it; a click decides after that
+  return (
+    <div className="p3r-importbar">
+      <button type="button" className="p3r-small" aria-expanded={shown} onClick={() => setPick(!shown)}>
+        {shown ? "Hide import" : "Can’t find a site’s flats? Import a page"}
+      </button>
+      {shown && <ImportPanel imp={imp} />}
+    </div>
+  );
+}
+
 type SearchProps = ReturnType<typeof useFlatSearch> & { admin: boolean; onSearch: () => void; onResults?: () => void };
 
 function SearchPanel({ options, query: q, setQuery, error, sessionExpired, keysMissing, running, onSearch, onResults, admin }: SearchProps) {
   const [area, setArea] = useState("");
+  const [more, setMore] = useState(false);
   const buy = q.mode === "buy";
   const commute = q.search_mode === "commute";
-  const addArea = () => {
-    const a = area.trim();
+  const addArea = (picked?: string) => {
+    const a = (picked ?? area).trim();
     if (a && !q.areas.includes(a) && q.areas.length < 10) setQuery({ areas: [...q.areas, a] });
     setArea("");
   };
+  // Filters hidden behind "More filters" that differ from their defaults, so a folded form never hides a narrowing.
+  const extras = [
+    q.carpet_min || q.carpet_max, q.furnishing.length, q.must_have.length, q.nearby_required.length, q.tenant, q.posted_by,
+    q.society !== DEFAULT_QUERY.society, !commute && q.radius_km !== DEFAULT_QUERY.radius_km, commute && q.max_gap_min !== DEFAULT_QUERY.max_gap_min,
+    q.sources.length !== DEFAULT_QUERY.sources.length || !q.include_imported,
+  ].filter(Boolean).length;
   const priceNote = buy && (q.price_min || q.price_max) ? `${q.price_min ? lakhCrore(q.price_min) : "any"} to ${q.price_max ? lakhCrore(q.price_max) : "any"}` : undefined;
 
   return (
@@ -433,7 +447,7 @@ function SearchPanel({ options, query: q, setQuery, error, sessionExpired, keysM
       <Menu small label="Search by" items={[["areas", "Areas"], ["commute", "Between two offices"]]} value={q.search_mode} onPick={(m) => setQuery({ search_mode: m })} />
 
       <Field label="City">
-        <input type="text" value={q.city} placeholder="Bangalore" aria-label="City" onChange={(e) => setQuery({ city: e.target.value })} />
+        <Suggest kind="city" label="City" placeholder="Bangalore" value={q.city} onChange={(v) => setQuery({ city: v })} />
       </Field>
 
       {commute && <Offices q={q} setQuery={setQuery} />}
@@ -443,20 +457,8 @@ function SearchPanel({ options, query: q, setQuery, error, sessionExpired, keysM
         note={q.areas.length >= 10 ? "Ten areas at most." : commute ? "Leave empty to search the localities between the offices." : "Add each locality; press Enter after each."}
       >
         <div className="p3r-row">
-          <input
-            type="text"
-            value={area}
-            placeholder="Baner"
-            aria-label="Add an area"
-            onChange={(e) => setArea(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                addArea();
-              }
-            }}
-          />
-          <button type="button" className="p3r-small" style={{ flex: "none" }} onClick={addArea}>
+          <Suggest kind="area" city={q.city} label="Add an area" placeholder="Baner" value={area} onChange={setArea} onPick={addArea} onEnter={addArea} />
+          <button type="button" className="p3r-small" style={{ flex: "none" }} onClick={() => addArea()}>
             Add
           </button>
         </div>
@@ -488,6 +490,12 @@ function SearchPanel({ options, query: q, setQuery, error, sessionExpired, keysM
         <MinMax unit="₹" min={q.price_min} max={q.price_max} onMin={(v) => setQuery({ price_min: v })} onMax={(v) => setQuery({ price_max: v })} />
       </Field>
 
+      <button type="button" className="p3r-more" aria-expanded={more} onClick={() => setMore(!more)}>
+        <span>More filters</span>
+        {!more && extras > 0 && <b aria-label={`${extras} filters set`}>{extras}</b>}
+        <span aria-hidden="true">{more ? "−" : "+"}</span>
+      </button>
+      {more && <div className="p3r-extra">
       <Field label="Carpet area (sq ft)">
         <MinMax unit="sq ft" min={q.carpet_min} max={q.carpet_max} onMin={(v) => setQuery({ carpet_min: v })} onMax={(v) => setQuery({ carpet_max: v })} />
       </Field>
@@ -558,9 +566,16 @@ function SearchPanel({ options, query: q, setQuery, error, sessionExpired, keysM
         </div>
       </Field>
 
-      <Field label={`Within ${q.radius_km} km of an area`}>
-        <input type="range" min={0.5} max={15} step={0.5} aria-label="Radius in km" value={q.radius_km} onChange={(e) => setQuery({ radius_km: Number(e.target.value) })} />
-      </Field>
+      {!commute && (
+        <Field label={`Within ${q.radius_km} km of an area`}>
+          <input type="range" min={0.5} max={15} step={0.5} aria-label="Radius in km" value={q.radius_km} onChange={(e) => setQuery({ radius_km: Number(e.target.value) })} />
+        </Field>
+      )}
+      {commute && (
+        <Field label="Max difference" note="Minutes between the two commutes.">
+          <Minutes min={0} label="Max difference in minutes" value={q.max_gap_min} fallback={10} onChange={(v) => setQuery({ max_gap_min: v })} />
+        </Field>
+      )}
 
       <Field label="Sites">
         {(options?.scraped ?? ["magicbricks", "nobroker", "squareyards"]).map((src) => (
@@ -574,6 +589,7 @@ function SearchPanel({ options, query: q, setQuery, error, sessionExpired, keysM
           Include imported pages (last 14 days)
         </label>
       </Field>
+      </div>}
 
       <div className="p3r-actions">
         <button type="submit" className="p3r-go" disabled={running}>
