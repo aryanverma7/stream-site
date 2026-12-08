@@ -1,0 +1,284 @@
+/**
+ * The flats page (Persona 3 Reload look) against canned answers: signed out, a two-office commute result with both
+ * route providers, the photo gallery, the per-site offers, the loading screen and reduced motion.
+ * Screenshots land in screenshots/flats-p3r-*.png.
+ */
+import path from "node:path";
+import { test as base, expect, type Page } from "@playwright/test";
+import { OUT } from "./global-setup";
+import { startBackend, startDrive, type Backend } from "./mocks";
+
+const test = base.extend<{ backend: Backend }>({
+  backend: async ({}, provide) => {
+    const drive = await startDrive({});
+    const backend = await startBackend(OUT, drive, []);
+    await provide(backend);
+    await backend.close();
+    await drive.close();
+  },
+});
+
+const shot = (name: string) => path.join(__dirname, "..", "screenshots", `flats-p3r-${name}.png`);
+const today = new Date().toLocaleDateString("en-CA");
+const times = (login_min: number, logout_min: number) => ({ login_min, logout_min, ttt_min: Math.round((login_min + logout_min) / 2) });
+const person = (label: string, g: [number, number] | null, t: [number, number] | null) => {
+  const worst = [g, t].filter(Boolean).map((x) => times(...x!)).sort((a, b) => b.ttt_min - a.ttt_min)[0];
+  return { label, ...worst, by_provider: { google: g && times(...g), tomtom: t && times(...t) } };
+};
+const pic = (n: number) => `https://img.flats.test/p${n}.svg`;
+const flat = (p: Record<string, unknown>) => ({
+  source: "nobroker", id: "1", url: "https://www.nobroker.in/x", mode: "rent", price: 42000, bhk: 2, title: "", deposit: 150000,
+  carpet_sqft: 980, builtup_sqft: null, furnishing: "semi", floor: 6, total_floors: 14, society_name: "Riverview Towers",
+  locality: "HSR Layout", posted_by: "owner", posted_at: null, image: pic(1), area: "HSR Layout", distance_km: 1.2, society_score: 6,
+  society_verdict: "society", society_reasons: ["linked to the site's project page: +3", "14 floors: +2", "pool, gym, lift, security: +2"],
+  unverified: [], also_on: [{ source: "magicbricks", url: "https://www.magicbricks.com/y" }], first_seen: today,
+  images: [pic(1), pic(2), pic(3)], price_low: 40000, price_high: 42000, approx: false, geo: "listing", nearby_score: 9,
+  nearby: {
+    metro: { count: 1, nearest: { name: "HSR Metro", m: 320 } }, bus_stop: { count: 4, nearest: { name: "27th Main", m: 80 } },
+    grocery: { count: 3, nearest: { name: "Fresh Mart", m: 140 } }, pharmacy: { count: 2, nearest: { name: "Apollo", m: 210 } },
+    hospital: { count: 1, nearest: { name: "City Clinic", m: 450 } }, atm: { count: 2, nearest: { name: null, m: 60 } },
+    gym: { count: 1, nearest: { name: "Iron House", m: 300 } }, park: { count: 1, nearest: { name: "Sector 2 Park", m: 260 } },
+    restaurant: { count: 6, nearest: { name: "Dosa Point", m: 40 } }, school: { count: 0, nearest: null },
+    salon: { count: 0, nearest: null }, petrol: { count: 0, nearest: null },
+  },
+  offers: [
+    { source: "magicbricks", url: "https://www.magicbricks.com/y", price: 40000, posted_by: "agent", posted_on: null },
+    { source: "nobroker", url: "https://www.nobroker.in/x", price: 42000, posted_by: "owner", posted_on: null },
+    { source: "squareyards", url: "https://www.squareyards.com/z", price: null, posted_by: "agent", posted_on: null },
+  ],
+  commute: { people: [person("Me", [34, 41], [31, 44]), person("Roommate", [36, 40], null)], gap_min: 1, worst_min: 38 },
+  ...p,
+});
+const RESULT = {
+  counts: { found: 86, in_areas: 41, shown: 3, by_source: { magicbricks: 38, nobroker: 30, squareyards: 18 } },
+  errors: { magicbricks: "blocked, stopped for this search: We'll be back soon!", commute: "route budget reached: 14 listings skipped" },
+  commute_areas: ["HSR Layout", "Koramangala", "Agara", "Ejipura"],
+  offices: [{ label: "Me", lat: 12.93, lon: 77.68 }, { label: "Roommate", lat: 12.97, lon: 77.7 }],
+  listings: [
+    flat({}),
+    flat({
+      id: "2", source: "squareyards", price: 36000, price_low: 36000, price_high: 36000, society_name: "Sai Residency", society_score: 3,
+      society_verdict: "likely", carpet_sqft: null, builtup_sqft: 1100, floor: 3, total_floors: 7, also_on: [], first_seen: "2026-11-20",
+      unverified: ["furnishing", "pool"], approx: true, geo: "area", images: [], image: null, offers: [], nearby_score: 4,
+      commute: { people: [person("Me", [44, 49], [40, 47]), person("Roommate", null, [39, 45])], gap_min: 4, worst_min: 47 },
+    }),
+    flat({ id: "3", source: "magicbricks", price: 28000, price_low: 28000, price_high: 28000, society_name: null, society_score: -3, society_verdict: "standalone", floor: 2, total_floors: 3, also_on: [], first_seen: "2026-11-02", images: [pic(2)], offers: [], nearby: null, nearby_score: null, commute: { people: [person("Me", [50, 58], [52, 55]), person("Roommate", [49, 51], [47, 52])], gap_min: 4, worst_min: 54 } }),
+  ],
+};
+const OPTIONS = {
+  amenities: ["lift", "power_backup", "security", "gym", "pool", "clubhouse", "play_area", "parking", "car_parking", "pets"],
+  furnishing: ["furnished", "semi", "unfurnished"], scraped: ["magicbricks", "nobroker", "squareyards"], imported: ["acres99", "housing"],
+  society: ["strict", "likely", "any"], tenant: ["family", "bachelor_male", "bachelor_female"], posted_by: ["owner", "agent"],
+};
+/** Stand-in listing photos: plain gradients with a skyline, made here. */
+const photo = (n: number) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${["#2b5876", "#614385", "#134e5e"][n % 3]}"/><stop offset="1" stop-color="#0b1a2e"/></linearGradient></defs><rect width="320" height="200" fill="url(#g)"/><path d="M20 200V90h50v110M90 200V60h60v140M170 200V110h40v90M230 200V75h70v125" fill="#0d2238" opacity=".9"/><g fill="#ffd77a" opacity=".7">${Array.from({ length: 18 }, (_, i) => `<rect x="${100 + (i % 3) * 16}" y="${72 + Math.floor(i / 3) * 20}" width="8" height="10"/>`).join("")}</g></svg>`;
+
+async function signedIn(page: Page, job: Record<string, unknown> = { status: "done", progress: ["nobroker: HSR Layout"], result: RESULT, error: null }) {
+  await page.route("**/api/**", (r) => r.fulfill({ status: 404, json: {} }));
+  await page.route("**/api/flats/me", (r) => r.fulfill({ json: { username: "aryan", role: "admin" } }));
+  await page.route("**/api/flats/options", (r) => r.fulfill({ json: OPTIONS }));
+  await page.route("**/api/flats/search", (r) => r.fulfill({ status: 202, json: { job: "j1" } }));
+  await page.route("**/api/flats/search/j1", (r) => r.fulfill({ json: job }));
+  await page.route("https://img.flats.test/**", (r) => r.fulfill({ contentType: "image/svg+xml", body: photo(Number(/p(\d)/.exec(r.request().url())![1])) }));
+}
+
+async function commuteSearch(page: Page) {
+  await page.getByRole("button", { name: "Between two offices" }).click();
+  await page.getByRole("textbox", { name: "City" }).fill("Bangalore");
+  await page.getByLabel("Office 1 address").fill("Outer Ring Road, Bellandur");
+  await page.getByLabel("Office 2 address").fill("ITPL Main Road, Whitefield");
+  await page.getByRole("button", { name: "2", exact: true }).click();
+  await page.getByRole("button", { name: "Metro" }).click();
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+}
+
+test("flats: signed out shows the look and a GitHub sign-in only", async ({ page, backend }) => {
+  await page.route("**/api/**", (r) => r.fulfill({ status: 401, json: { error: "Login required" } }));
+  await page.goto(backend.origin + "/flats");
+  await expect(page.getByRole("link", { name: "Sign in with GitHub" })).toHaveAttribute("href", "/auth/login?next=/flats");
+  await expect(page.getByRole("form", { name: "Search" })).toHaveCount(0);
+});
+
+for (const [name, size] of [["desktop", { width: 1440, height: 1000 }], ["phone", { width: 390, height: 844 }]] as const) {
+  test(`flats: commute results, ${name}`, async ({ page, backend }) => {
+    await page.setViewportSize(size);
+    await signedIn(page);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto(backend.origin + "/flats");
+    await expect(page.getByText("aryan")).toBeVisible();
+    await commuteSearch(page);
+    const card = page.getByRole("article", { name: "Riverview Towers" });
+    await expect(card).toBeVisible();
+    await expect(page.getByText("Localities searched: HSR Layout, Koramangala, Agara, Ejipura")).toBeVisible();
+    await expect(page.getByText(/Commute: route budget reached/)).toBeVisible();
+    // both providers, side by side; a missing one is "-"
+    await expect(card.getByRole("row").filter({ hasText: "Google" }).first()).toContainText("344138");
+    await expect(card.getByRole("row").filter({ hasText: "TomTom" }).nth(1)).toHaveText("TomTom---");
+    await expect(card.getByRole("region", { name: "Photos (3)" })).toBeVisible();
+    await expect(page.getByRole("article", { name: "Sai Residency" }).getByText("Approximate").first()).toBeVisible();
+    if (name === "phone") await page.getByRole("region", { name: "Results" }).evaluate((el) => el.scrollIntoView({ block: "start" }));
+    await page.evaluate(() => document.fonts.ready);
+    await page.screenshot({ path: shot(name), fullPage: name === "desktop" });
+  });
+}
+
+test("flats: the listing detail has the gallery and the price per site, cheapest first", async ({ page, backend }) => {
+  await page.setViewportSize({ width: 1200, height: 1000 });
+  await signedIn(page);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto(backend.origin + "/flats");
+  await commuteSearch(page);
+  await page.getByRole("article", { name: "Riverview Towers" }).getByRole("button", { name: /Details/ }).click();
+  const offers = page.getByRole("list", { name: "Price per site" });
+  await expect(offers.getByRole("listitem")).toHaveCount(3);
+  await expect(offers.getByRole("listitem").first()).toContainText("MagicBricks");
+  await expect(offers.getByRole("listitem").first()).toContainText("Cheapest");
+  await expect(offers.getByRole("listitem").last()).toContainText("Price not stated");
+  const strip = page.getByRole("region", { name: "Photos (3)" });
+  await page.getByRole("button", { name: "Next photo" }).click();
+  await expect.poll(() => strip.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
+  await page.getByRole("button", { name: "Previous photo" }).click();
+  await expect.poll(() => strip.evaluate((el) => el.scrollLeft)).toBe(0);
+  await page.getByRole("article", { name: "Riverview Towers" }).getByRole("button", { name: /Metro 1/ }).click();
+  await expect(page.getByText("Metro: HSR Metro, 320 m")).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  await page.locator(".p3r-frame.is-detail").screenshot({ path: shot("card") });
+});
+
+test("flats: the loading screen names what is being fetched", async ({ page, backend }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signedIn(page, { status: "running", progress: ["magicbricks: HSR Layout page 1", "nobroker: Koramangala page 1"], result: null, error: null });
+  await page.goto(backend.origin + "/flats");
+  await commuteSearch(page);
+  await expect(page.getByRole("status").filter({ hasText: "Fetching NoBroker" })).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByText("nobroker: Koramangala page 1")).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  await page.waitForTimeout(700); // past the view wipe
+  await page.screenshot({ path: shot("loading") });
+});
+
+/** Task 070: the household on top of a done search; marks answer with an undo token. */
+const HH = { likes: 0, dislikes: 0, my_mark: null, viewed_by: [], called: false };
+const CONTACT = {
+  source: "nobroker", listing_id: "77", name: "Ravi K", phone: "+919800000001", said_role: "owner", virtual: false, revealed_by: "aryan",
+  revealed_at: 5, hidden: false, votes: { owner: 1, broker: 2, unsure: 0 }, my_vote: null, likely_broker: false, mismatch: true,
+};
+async function household(page: Page) {
+  const listings = RESULT.listings.map((l, i) => ({ ...l, household: i === 0 ? { ...HH, likes: 2, dislikes: 1, my_mark: "like", viewed_by: ["aryan", "kim"] } : HH, contact: null, hidden: false }));
+  await signedIn(page, { status: "done", progress: [], result: { ...RESULT, listings, hidden_count: 1 }, error: null });
+  const members = [{ username: "aryan", role: "owner" }, { username: "kim", role: "contributor" }];
+  const mem = { id: 1, name: "Koramangala hunt", owner: "aryan", my_role: "owner", max_members: 4, members, invites: [{ id: 3, username: "ana" }] };
+  await page.route("**/api/flats/mem", (r) => r.fulfill({ json: { mem, invites: [] } }));
+  await page.route("**/api/flats/mem/sites", (r) =>
+    r.fulfill({
+      json: {
+        sites: [
+          { site: "nobroker", status: "connected", detail: null, phone_last4: "4821", plan: "Relax", retry_after: null },
+          { site: "magicbricks", status: "blocked", detail: "403 on validate-mobile", phone_last4: null, plan: null, retry_after: 1500 },
+          { site: "acres99", status: "signed_out", detail: null, phone_last4: null, plan: null, retry_after: null },
+          { site: "housing", status: "signed_out", detail: null, phone_last4: null, plan: null, retry_after: null },
+        ],
+      },
+    }),
+  );
+  await page.route("**/api/flats/contacts", (r) => r.fulfill({ json: { contacts: [CONTACT], pending_votes: [CONTACT] } }));
+  for (const p of ["marks", "called", "viewed", "contacts/hide"]) await page.route(`**/api/flats/${p}`, (r) => r.fulfill({ json: { undo_token: "u1" } }));
+  await page.route("**/api/flats/undo", (r) => r.fulfill({ json: { ok: true } }));
+  await page.route("**/api/flats/lists?**", (r) => {
+    const kind = new URL(r.request().url()).searchParams.get("kind");
+    const pick = { liked: [listings[0]], disliked: [{ ...listings[2], household: { ...HH, dislikes: 2, my_mark: "dislike" } }], viewed: [listings[0]], called: [{ ...listings[1], household: { ...HH, called: true } }] }[kind!] ?? [];
+    return r.fulfill({ json: { listings: pick } });
+  });
+}
+const report = (name: string) => path.join(__dirname, "..", ".duo", "reports", "070", `${name}.png`);
+
+for (const [name, size] of [["desktop", { width: 1440, height: 1000 }], ["phone", { width: 390, height: 844 }]] as const) {
+  test(`flats: household, counters, lists and undo, ${name}`, async ({ page, backend }) => {
+    await page.setViewportSize(size);
+    await household(page);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto(backend.origin + "/flats");
+    await page.evaluate(() => document.fonts.ready);
+
+    await page.getByRole("button", { name: "Household" }).click();
+    const panel = page.getByRole("region", { name: "Household" });
+    await expect(panel.getByText("Everyone in this household uses your site accounts.")).toBeVisible();
+    await expect(panel.getByText("Members · 3 of 4")).toBeVisible();
+    await expect(panel.getByRole("button", { name: "Cancel the invite to ana" })).toBeVisible();
+    await expect(panel.getByText("Paused for 25 min")).toBeVisible();
+    await expect(panel.getByRole("button", { name: "Try again" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Contact book" }).getByText("Votes say broker")).toBeVisible();
+    await page.screenshot({ path: report(`household-${name}`), fullPage: true });
+
+    await page.getByRole("button", { name: "Find flats" }).click();
+    await commuteSearch(page);
+    const card = page.getByRole("article", { name: "Riverview Towers" });
+    await expect(card.getByRole("button", { name: "Like (2)" })).toHaveAttribute("aria-pressed", "true");
+    await expect(card.getByText("Viewed by aryan, kim")).toBeVisible();
+    await card.getByRole("button", { name: "Reveal contact" }).scrollIntoViewIfNeeded();
+    await page.locator(".p3r-frame").first().screenshot({ path: report(`card-${name}`) });
+
+    await expect(page.getByRole("button", { name: "Show hidden (1)" })).toBeVisible(); // the hub's hidden_count
+    await page.getByRole("article", { name: "Sai Residency" }).getByRole("button", { name: "Dislike (0)" }).click();
+    await expect(page.getByRole("article", { name: "Sai Residency" })).toHaveCount(0);
+    const toast = page.getByRole("status").filter({ hasText: "Disliked" });
+    await expect(toast).toBeVisible();
+    await expect(page.getByRole("button", { name: "Show hidden (2)" })).toBeVisible();
+    await page.screenshot({ path: report(`undo-${name}`) });
+    await toast.getByRole("button", { name: "Undo" }).focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("article", { name: "Sai Residency" })).toBeVisible();
+
+    await page.getByRole("button", { name: "Our lists" }).click();
+    await expect(page.getByRole("button", { name: "Liked (1)", exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Disliked (1)" }).click();
+    await expect(page.getByRole("button", { name: "Clear my dislike" })).toBeVisible();
+    await page.screenshot({ path: report(`lists-${name}`), fullPage: name === "desktop" });
+  });
+
+  test(`flats: an invite to someone's household, accepted, ${name}`, async ({ page, backend }) => {
+    await page.setViewportSize(size);
+    await signedIn(page);
+    let mem: unknown = null;
+    const joined = { id: 1, name: "Koramangala hunt", owner: "kim", my_role: "contributor", max_members: 4, members: [{ username: "kim", role: "owner" }, { username: "aryan", role: "contributor" }] };
+    await page.route("**/api/flats/mem", (r) => r.fulfill({ json: { mem, invites: mem ? [] : [{ id: 7, name: "Koramangala hunt", owner: "kim" }] } }));
+    await page.route("**/api/flats/mem/invites/7/accept", (r) => {
+      mem = joined;
+      return r.fulfill({ json: { mem } });
+    });
+    await page.route("**/api/flats/mem/sites", (r) => r.fulfill({ json: { sites: [] } }));
+    await page.route("**/api/flats/contacts", (r) => r.fulfill({ json: { contacts: [] } }));
+    await page.route("**/api/flats/lists?**", (r) => r.fulfill(mem ? { json: { listings: [] } } : { status: 403, json: { error: "Join or create a household first" } }));
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto(backend.origin + "/flats");
+    await page.evaluate(() => document.fonts.ready);
+
+    await page.getByRole("button", { name: "Our lists" }).click();
+    await expect(page.getByRole("button", { name: "Liked (0)", exact: true })).toBeVisible(); // no household: empty, not an error
+    await expect(page.getByRole("region", { name: "Lists" }).getByRole("alert")).toHaveCount(0);
+    await expect(page.getByText("Nothing here yet.")).toBeVisible();
+
+    await page.getByRole("button", { name: "Household" }).click();
+    const panel = page.getByRole("region", { name: "Household" });
+    await expect(panel.getByText("kim invited you to Koramangala hunt")).toBeVisible();
+    await expect(panel.getByText("Accepting shares your likes and dislikes with the household.")).toBeVisible();
+    await page.waitForTimeout(700); // past the view wipe
+    await page.screenshot({ path: report(`invite-${name}`), fullPage: true });
+    await panel.getByRole("button", { name: "Accept" }).click();
+    await expect(panel.getByText("Everyone in this household uses kim's site accounts.")).toBeVisible();
+    await page.screenshot({ path: report(`invite-accepted-${name}`), fullPage: true });
+  });
+}
+
+test("flats: reduced motion has no wipe and no sliding, only a fade", async ({ page, backend }) => {
+  await signedIn(page);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto(backend.origin + "/flats");
+  await commuteSearch(page);
+  await expect(page.getByRole("article", { name: "Riverview Towers" })).toBeVisible();
+  expect(await page.locator(".p3r-wipe").evaluate((el) => getComputedStyle(el).display)).toBe("none");
+  expect(await page.locator(".p3r-view").evaluate((el) => getComputedStyle(el).animationName)).toBe("p3r-fade");
+  expect(await page.locator(".p3r-frame").first().evaluate((el) => getComputedStyle(el).animationName)).toBe("none");
+  expect(await page.locator(".p3r-rings").evaluate((el) => getComputedStyle(el).animationName)).toBe("none");
+});

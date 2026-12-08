@@ -1,0 +1,332 @@
+"use client";
+
+import { useState } from "react";
+import { siteName } from "@/lib/flatImport";
+import type { Listing } from "@/lib/useFlatSearch";
+import { waitText, type Contact, type FlatMarks, type Household, type SiteConn, type Verdict } from "@/lib/useHousehold";
+
+const VERDICTS: [Verdict, string][] = [
+  ["owner", "Owner"],
+  ["broker", "Broker"],
+  ["unsure", "Not sure"],
+];
+
+/** A revealed number with the crowd's verdict, and "Who answered?" for the person who called it. */
+export function ContactBox({ c, marks, onHide }: { c: Contact; marks: FlatMarks; onHide?: () => void }) {
+  return (
+    <div className="p3r-contact" role="group" aria-label={`Contact${c.name ? `: ${c.name}` : ""}`}>
+      <p className="p3r-contact-line">
+        {c.name && <b>{c.name}</b>}
+        <a href={`tel:${c.phone}`}>{c.phone}</a>
+        {c.virtual && <span className="p3r-badge">Relay number</span>}
+        {c.said_role && <span className="p3r-badge">Site says {c.said_role}</span>}
+        {c.likely_broker && <span className="p3r-badge is-warn">Likely broker</span>}
+        {c.mismatch && <span className="p3r-badge is-warn">Votes say broker</span>}
+      </p>
+      <p className="p3r-meta">
+        Revealed by {c.revealed_by} · Owner {c.votes.owner} · Broker {c.votes.broker} · Not sure {c.votes.unsure}
+      </p>
+      <div className="p3r-chips" role="group" aria-label="Who answered?">
+        <span className="p3r-label">Who answered?</span>
+        {VERDICTS.map(([v, l]) => (
+          <button key={v} type="button" className="p3r-chip" aria-pressed={c.my_vote === v} onClick={() => marks.vote(c, v)}>
+            {l}
+          </button>
+        ))}
+        {onHide && (
+          <button type="button" className="p3r-small" onClick={onHide}>
+            Hide
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** The household row on a card: like / dislike with the counts, viewed by, called, and the contact. */
+export function CardHousehold({ l, marks, canReveal, clearDislike = false }: { l: Listing; marks: FlatMarks; canReveal: boolean; clearDislike?: boolean }) {
+  const h = l.household!;
+  const busy = marks.busy.includes(`${l.source}:${l.id}`);
+  return (
+    <div className="p3r-hh">
+      <div className="p3r-hh-row">
+        <button type="button" className="p3r-vote" aria-pressed={h.my_mark === "like"} aria-label={`Like (${h.likes})`} onClick={() => marks.mark(l, h.my_mark === "like" ? "clear" : "like")}>
+          <span aria-hidden="true">👍</span> {h.likes}
+        </button>
+        <button type="button" className="p3r-vote" aria-pressed={h.my_mark === "dislike"} aria-label={`Dislike (${h.dislikes})`} onClick={() => marks.mark(l, h.my_mark === "dislike" ? "clear" : "dislike")}>
+          <span aria-hidden="true">👎</span> {h.dislikes}
+        </button>
+        {h.called ? (
+          <span className="p3r-badge is-called">Called</span>
+        ) : (
+          <button type="button" className="p3r-small" onClick={() => marks.called(l)}>
+            Mark called
+          </button>
+        )}
+        {l.hidden && <span className="p3r-badge">Hidden</span>}
+        {clearDislike && h.my_mark === "dislike" && (
+          <button type="button" className="p3r-small" onClick={() => marks.mark(l, "clear")}>
+            Clear my dislike
+          </button>
+        )}
+      </div>
+      {h.viewed_by.length > 0 && <p className="p3r-meta">Viewed by {h.viewed_by.join(", ")}</p>}
+      {l.contact ? (
+        <ContactBox c={l.contact} marks={marks} />
+      ) : (
+        canReveal && (
+          <button type="button" className="p3r-small p3r-reveal" disabled={busy} onClick={() => marks.reveal(l)}>
+            {busy ? "Revealing…" : "Reveal contact"}
+          </button>
+        )
+      )}
+    </div>
+  );
+}
+
+/** "Liked · Undo" for 10 s; one at a time, the newest replaces it. Errors show here too. */
+export function UndoToast({ marks }: { marks: FlatMarks }) {
+  const t = marks.toast;
+  return (
+    <div className="p3r-toastbox" role="status" aria-live="polite">
+      {t && (
+        <div key={`${t.text}-${t.token ?? ""}`} className={`p3r-toast${t.error ? " is-error" : ""}`}>
+          <span>{t.text}</span>
+          {t.token && (
+            <button type="button" className="p3r-small" onClick={marks.undo}>
+              Undo
+            </button>
+          )}
+          <button type="button" className="p3r-x" aria-label="Dismiss" onClick={marks.dismiss}>
+            ×
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function SiteRow({ s, hh, owner }: { s: SiteConn; hh: Household; owner: boolean }) {
+  const [phone, setPhone] = useState("");
+  const [code, setCode] = useState("");
+  const step = hh.steps[s.site];
+  const name = siteName(s.site);
+  const waiting = s.status === "blocked" && s.retry_after != null && s.retry_after > 0;
+  const status =
+    s.status === "connected"
+      ? ["Connected", s.phone_last4 && `phone ••${s.phone_last4}`, s.plan && `plan ${s.plan}`].filter(Boolean).join(" · ")
+      : s.status === "pending"
+        ? "Signing in"
+        : s.status === "blocked"
+          ? `Refused${s.detail ? `: ${s.detail}` : ""}`
+          : "Not connected";
+  return (
+    <li className={`p3r-site is-${s.status}`}>
+      <div className="p3r-site-head">
+        <b>{name}</b>
+        <span>{status}</span>
+      </div>
+      {waiting && (
+        <div className="p3r-hh-row">
+          <span className="p3r-meta">Paused for {waitText(s.retry_after!)}</span>
+          {owner && (
+            <button type="button" className="p3r-small" onClick={() => hh.retry(s.site)}>
+              Try again
+            </button>
+          )}
+        </div>
+      )}
+      {owner && step && (
+        <form
+          className="p3r-step"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void hh.answer(s.site, code.trim());
+            setCode("");
+          }}
+        >
+          <p className="p3r-note">{step.message}</p>
+          {/* eslint-disable-next-line @next/next/no-img-element -- the site's captcha, a data URL, typed by the person */}
+          {step.ask === "captcha" && step.captcha_image && <img className="p3r-captcha" src={step.captcha_image} alt={`${name} captcha picture`} />}
+          <div className="p3r-row">
+            <input
+              type="text"
+              autoComplete="off"
+              aria-label={step.ask === "otp" ? `Code ${name} sent to your phone` : `Letters in the ${name} picture`}
+              value={code}
+              maxLength={20}
+              onChange={(e) => setCode(e.target.value)}
+            />
+            <button type="submit" className="p3r-small" style={{ flex: "none" }} disabled={!code.trim()}>
+              Send
+            </button>
+            <button type="button" className="p3r-small" style={{ flex: "none" }} onClick={() => hh.cancel(s.site)}>
+              Cancel
+            </button>
+          </div>
+        </form>
+      )}
+      {owner && !step && s.status !== "connected" && !waiting && (
+        <form
+          className="p3r-row"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void hh.connect(s.site, phone);
+          }}
+        >
+          <input type="tel" inputMode="numeric" autoComplete="off" placeholder="10-digit mobile" aria-label={`${name} mobile number`} value={phone} onChange={(e) => setPhone(e.target.value)} />
+          <button type="submit" className="p3r-small" style={{ flex: "none" }} disabled={!phone.trim()}>
+            Connect
+          </button>
+        </form>
+      )}
+      {hh.siteMsg[s.site] && <p className="p3r-note">{hh.siteMsg[s.site]}</p>}
+    </li>
+  );
+}
+
+/** A read that failed: what, why, and a Retry. Never shown as an empty result. */
+export function ReadError({ what, error, onRetry }: { what: string; error: string; onRetry: () => void }) {
+  return (
+    <div className="p3r-error" role="alert">
+      Couldn&apos;t read {what}: {error}{" "}
+      <button type="button" className="p3r-small" onClick={onRetry}>
+        Retry
+      </button>
+    </div>
+  );
+}
+
+/** Create a household, its members (owner manages), and the owner's site sign-ins. */
+export function HouseholdPanel({ hh, me }: { hh: Household; me: string }) {
+  const [name, setName] = useState("");
+  const [user, setUser] = useState("");
+  const m = hh.mem;
+  const readError = hh.loadError && <ReadError what="your household" error={hh.loadError} onRetry={() => void hh.reload()} />;
+  if (m === undefined) return readError || <p className="p3r-note">Reading your household…</p>;
+  const owner = m?.my_role === "owner";
+  const pending = m?.invites ?? [];
+  return (
+    <section className="p3r-panel p3r-in" aria-label="Household">
+      <h3 className="p3r-h">{m ? m.name : "Household"}</h3>
+      {readError}
+      {hh.invites.length > 0 && (
+        <ul className="p3r-invites" aria-label="Invites">
+          {hh.invites.map((i) => (
+            <li key={i.id}>
+              <p className="p3r-ok">
+                {i.owner} invited you to {i.name}
+              </p>
+              <p className="p3r-note">Accepting shares your likes and dislikes with the household.</p>
+              <div className="p3r-row">
+                <button type="button" className="p3r-small" onClick={() => hh.accept(i.id)}>
+                  Accept
+                </button>
+                <button type="button" className="p3r-small" onClick={() => hh.decline(i.id)}>
+                  Decline
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      {!m ? (
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (await hh.create(name.trim())) setName("");
+          }}
+        >
+          <p className="p3r-note">Hunting with someone? A household shares likes, lists, contacts and the owner&apos;s site sign-ins.</p>
+          <div className="p3r-row" style={{ marginTop: "0.75rem" }}>
+            <input type="text" aria-label="Household name" placeholder="Our flat hunt" value={name} onChange={(e) => setName(e.target.value)} />
+            <button type="submit" className="p3r-small" style={{ flex: "none" }} disabled={!name.trim()}>
+              Create
+            </button>
+          </div>
+        </form>
+      ) : (
+        <>
+          <p className="p3r-ok">Everyone in this household uses {m.owner === me ? "your" : `${m.owner}'s`} site accounts.</p>
+          <span className="p3r-label" style={{ marginTop: "1rem" }}>
+            Members · {m.members.length + pending.length} of {m.max_members}
+          </span>
+          <ul className="p3r-members">
+            {m.members.map((x) => (
+              <li key={x.username}>
+                <span>{x.username}</span>
+                <span className="p3r-meta">{x.role}</span>
+                {owner && x.role !== "owner" && (
+                  <button type="button" className="p3r-small" aria-label={`Remove ${x.username}`} onClick={() => hh.removeMember(x.username)}>
+                    Remove
+                  </button>
+                )}
+              </li>
+            ))}
+            {pending.map((i) => (
+              <li key={`i-${i.id}`}>
+                <span>{i.username}</span>
+                <span className="p3r-meta">invited</span>
+                <button type="button" className="p3r-small" aria-label={`Cancel the invite to ${i.username}`} onClick={() => hh.cancelInvite(i.id)}>
+                  Cancel
+                </button>
+              </li>
+            ))}
+          </ul>
+          {owner && m.members.length + pending.length < m.max_members && (
+            <form
+              className="p3r-row"
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (await hh.invite(user.trim())) setUser("");
+              }}
+            >
+              <input type="text" aria-label="GitHub username to invite" placeholder="GitHub username" value={user} onChange={(e) => setUser(e.target.value)} />
+              <button type="submit" className="p3r-small" style={{ flex: "none" }} disabled={!user.trim()}>
+                Invite
+              </button>
+            </form>
+          )}
+          <span className="p3r-label" style={{ marginTop: "1.25rem" }}>
+            Site sign-ins
+          </span>
+          {owner && <p className="p3r-note">You type every code and picture yourself; the hub never fills them in.</p>}
+          <ul className="p3r-sites">
+            {hh.sites.map((s) => (
+              <SiteRow key={s.site} s={s} hh={hh} owner={owner} />
+            ))}
+          </ul>
+        </>
+      )}
+      {hh.error && (
+        <p className="p3r-error" role="alert">
+          {hh.error}
+        </p>
+      )}
+    </section>
+  );
+}
+
+/** The household's revealed numbers, with "Who answered?" waiting on the ones this user revealed. */
+export function ContactBook({ marks }: { marks: FlatMarks }) {
+  const shown = marks.book.filter((c) => !c.hidden);
+  return (
+    <section className="p3r-panel p3r-in" aria-label="Contact book">
+      <h3 className="p3r-h">Contact book</h3>
+      {marks.bookError && <ReadError what="the contact book" error={marks.bookError} onRetry={() => void marks.loadBook()} />}
+      {marks.pending.length > 0 && <p className="p3r-ok">Who answered? {marks.pending.length} waiting for your answer.</p>}
+      {marks.bookError && shown.length === 0 ? null : shown.length === 0 ? (
+        <p className="p3r-note">No numbers yet. Reveal one from a listing.</p>
+      ) : (
+        <ul className="p3r-book">
+          {shown.map((c) => (
+            <li key={`${c.source}:${c.listing_id}`}>
+              <span className="p3r-label">{siteName(c.source)} listing {c.listing_id}</span>
+              <ContactBox c={c} marks={marks} onHide={() => marks.hideContact(c)} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}

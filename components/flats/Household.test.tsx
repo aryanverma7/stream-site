@@ -1,0 +1,301 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { FlatsPage } from "./FlatsPage";
+import { HouseholdPanel } from "./Household";
+import type { Household } from "@/lib/useHousehold";
+import { asFetchMock } from "@/lib/testUtils";
+
+const OPTIONS = { amenities: [], furnishing: [], scraped: ["nobroker"], imported: [], society: [], tenant: [], posted_by: [] };
+const HH = { likes: 0, dislikes: 0, my_mark: null, viewed_by: [], called: false };
+const flat = (id: string, name: string, extra: Record<string, unknown> = {}) => ({
+  source: "nobroker", id, url: "https://www.nobroker.in/x", mode: "rent", price: 30000, bhk: 2, title: "", deposit: null, carpet_sqft: 900,
+  builtup_sqft: null, furnishing: null, floor: null, total_floors: null, society_name: name, locality: "HSR", posted_by: "owner",
+  posted_at: null, image: null, area: null, distance_km: null, society_score: 5, society_verdict: "society", society_reasons: [],
+  unverified: [], also_on: [], first_seen: null, household: HH, contact: null, hidden: false, ...extra,
+});
+const CONTACT = {
+  source: "nobroker", listing_id: "9", name: "Ravi", phone: "+919800000001", said_role: "owner", virtual: false, revealed_by: "sam",
+  revealed_at: 5, hidden: false, votes: { owner: 0, broker: 2, unsure: 0 }, my_vote: null, likely_broker: true, mismatch: true,
+};
+const MEM = {
+  id: 1, name: "Our hunt", owner: "sam", my_role: "owner", max_members: 4,
+  members: [{ username: "sam", role: "owner" }, { username: "kim", role: "contributor" }],
+};
+const SITES = [
+  { site: "nobroker", status: "connected", detail: null, phone_last4: "0001", plan: "Relax", retry_after: null },
+  { site: "magicbricks", status: "blocked", detail: "403 on validate-mobile", phone_last4: null, plan: null, retry_after: 1500 },
+];
+const SHOWN = [flat("1", "Lake View", { household: { ...HH, likes: 1, viewed_by: ["kim"] } }), flat("2", "Hill Crest")];
+const COUNTS = { found: 3, in_areas: 3, shown: 3, by_source: { nobroker: 3 } };
+// Without show_hidden the hub leaves Old Mill out and only counts it; with it, Old Mill comes back marked.
+const RESULT = { counts: COUNTS, errors: {}, listings: SHOWN, hidden_count: 1 };
+const RESULT_ALL = { counts: COUNTS, errors: {}, listings: [...SHOWN, flat("9", "Old Mill", { contact: CONTACT, hidden: true })], hidden_count: 1 };
+const INVITE = { id: 7, name: "Lee's hunt", owner: "lee" };
+const memFor = (me: string) => (me === "sam" ? { ...MEM, invites: [{ id: 3, username: "ana" }] } : { ...MEM, my_role: "contributor" });
+
+function backend(me = "sam", mem: unknown = memFor(me)) {
+  const mock = vi.fn((url: string, init?: RequestInit) => {
+    const m = init?.method ?? "GET";
+    const withHidden = String(init?.body ?? "").includes("show_hidden");
+    const table: Record<string, [number, unknown]> = {
+      "GET /api/flats/me": [200, { username: me, role: "flats" }],
+      "GET /api/flats/options": [200, OPTIONS],
+      "POST /api/flats/search": [202, { job: withHidden ? "j2" : "j1" }],
+      "GET /api/flats/search/j1": [200, { status: "done", progress: [], result: RESULT, error: null }],
+      "GET /api/flats/search/j2": [200, { status: "done", progress: [], result: RESULT_ALL, error: null }],
+      "GET /api/flats/mem": [200, { mem, invites: mem ? [] : [INVITE] }],
+      "POST /api/flats/mem/invites/7/accept": [200, { mem: { ...MEM, name: "Lee's hunt", owner: "lee", my_role: "contributor" } }],
+      "POST /api/flats/mem/invites/7/decline": [200, { invites: [] }],
+      "DELETE /api/flats/mem/invites/3": [200, { mem: { ...MEM, invites: [] } }],
+      "GET /api/flats/mem/sites": [200, { sites: SITES }],
+      "GET /api/flats/contacts": [200, { contacts: [CONTACT], pending_votes: [CONTACT] }],
+      "POST /api/flats/marks": [200, { undo_token: "u1" }],
+      "POST /api/flats/called": [200, { undo_token: "u2" }],
+      "POST /api/flats/viewed": [200, { undo_token: "u3" }],
+      "POST /api/flats/undo": [200, { ok: true }],
+      "POST /api/flats/mem/invites": [201, { mem: { ...MEM, invites: [{ id: 3, username: "ana" }, { id: 4, username: "lee" }] } }],
+      "POST /api/flats/mem/sites/magicbricks/retry": [200, { ok: true }],
+      "POST /api/flats/votes": [200, { votes: { owner: 1, broker: 2, unsure: 0 }, likely_broker: true }],
+      "GET /api/flats/lists?kind=liked": [200, { listings: [flat("1", "Lake View", { household: { ...HH, likes: 1 } })] }],
+      "GET /api/flats/lists?kind=disliked": [200, { listings: [flat("4", "Damp Court", { household: { ...HH, dislikes: 1, my_mark: "dislike" } })] }],
+      // A flat the hub kept no copy of: only its site, id and the household's view.
+      "GET /api/flats/lists?kind=viewed": [200, { listings: [{ source: "nobroker", id: "77", household: { ...HH, viewed_by: ["sam"] }, contact: null }] }],
+      "GET /api/flats/lists?kind=called": [200, { listings: [flat("9", "Old Mill", { contact: CONTACT })] }],
+    };
+    const noHousehold: [number, unknown] = [403, { error: "Join or create a household first" }];
+    const [status, body] = (!mem && url.startsWith("/api/flats/lists") ? noHousehold : table[`${m} ${url}`]) ?? [404, { error: "No" }];
+    return Promise.resolve({ ok: status < 300, status, json: () => Promise.resolve(body) });
+  });
+  global.fetch = asFetchMock(mock);
+  return mock;
+}
+
+async function results() {
+  render(<FlatsPage />);
+  await screen.findByText("sam");
+  fireEvent.change(screen.getByLabelText("Add an area"), { target: { value: "HSR" } });
+  fireEvent.click(screen.getByRole("button", { name: "Add" }));
+  fireEvent.click(screen.getByRole("button", { name: "Search" }));
+  return screen.findByRole("article", { name: "Lake View" }, { timeout: 4000 });
+}
+
+describe("flats household", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    localStorage.clear();
+  });
+
+  it("cards: counters, viewed by, hidden flats behind a toggle; dislike hides at once and Undo brings it back", async () => {
+    const mock = backend();
+    const card = await results();
+    expect(within(card).getByRole("button", { name: "Like (1)" }).getAttribute("aria-pressed")).toBe("false");
+    expect(within(card).getByText("Viewed by kim")).toBeTruthy();
+    expect(screen.queryByRole("article", { name: "Old Mill" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Show hidden (1)" })).toBeTruthy();
+
+    fireEvent.click(within(card).getByRole("button", { name: "Like (1)" }));
+    expect(within(card).getByRole("button", { name: "Like (2)" }).getAttribute("aria-pressed")).toBe("true");
+    const toast = await screen.findByText("Liked");
+    expect(toast.closest("[aria-live='polite']")).toBeTruthy();
+
+    const hill = screen.getByRole("article", { name: "Hill Crest" });
+    fireEvent.click(within(hill).getByRole("button", { name: "Dislike (0)" }));
+    expect(screen.queryByRole("article", { name: "Hill Crest" })).toBeNull();
+    expect(await screen.findByText("Disliked")).toBeTruthy();
+    expect(screen.queryByText("Liked")).toBeNull(); // one toast at a time
+    expect(screen.getByRole("button", { name: "Show hidden (2)" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(screen.getByRole("article", { name: "Hill Crest" })).toBeTruthy();
+    await waitFor(() => expect(mock).toHaveBeenCalledWith("/api/flats/undo", expect.objectContaining({ body: JSON.stringify({ undo_token: "u1" }) })));
+
+    // Only now is the search asked for the hidden flats: before, the hub only counted them.
+    expect(mock).not.toHaveBeenCalledWith("/api/flats/search", expect.objectContaining({ body: expect.stringContaining("show_hidden") }));
+    fireEvent.click(screen.getByRole("button", { name: "Show hidden (1)" }));
+    const old = await screen.findByRole("article", { name: "Old Mill" }, { timeout: 4000 });
+    expect(screen.getByRole("button", { name: "Show hidden (1)" }).getAttribute("aria-pressed")).toBe("true");
+    expect(within(old).getByText("Hidden")).toBeTruthy();
+    expect(within(old).getByText("+919800000001")).toBeTruthy();
+    expect(within(old).getByText("Likely broker")).toBeTruthy();
+    expect(within(old).getByText("Votes say broker")).toBeTruthy();
+    // revealing is offered where the household has the site signed in
+    expect(within(screen.getByRole("article", { name: "Lake View" })).getByRole("button", { name: "Reveal contact" })).toBeTruthy();
+  }, 15_000); // two searches, each polled
+
+  it("Show hidden refused by the hub: the toggle goes back off and the error shows", async () => {
+    const ok = backend();
+    global.fetch = asFetchMock(
+      vi.fn((url: string, init?: RequestInit) =>
+        url === "/api/flats/search" && String(init?.body).includes("show_hidden")
+          ? Promise.resolve({ ok: false, status: 409, json: () => Promise.resolve({ error: "busy" }) })
+          : ok(url, init),
+      ),
+    );
+    await results();
+    fireEvent.click(screen.getByRole("button", { name: "Show hidden (1)" }));
+    expect(await screen.findByText("A search is already running. Wait for it to finish.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Show hidden (1)" }).getAttribute("aria-pressed")).toBe("false");
+    expect(screen.getByRole("article", { name: "Lake View" })).toBeTruthy();
+  });
+
+  it("Show hidden taken by the hub but its job failed: the toggle is off when results come back", async () => {
+    const ok = backend();
+    global.fetch = asFetchMock(
+      vi.fn((url: string, init?: RequestInit) =>
+        url === "/api/flats/search/j2"
+          ? Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ status: "failed", progress: [], result: null, error: "Source down" }) })
+          : ok(url, init),
+      ),
+    );
+    await results();
+    fireEvent.click(screen.getByRole("button", { name: "Show hidden (1)" }));
+    expect(await screen.findByText("The search failed: Source down", {}, { timeout: 4000 })).toBeTruthy();
+    // Show hidden again from the failure's last query: the hub is asked afresh, not skipped as already shown.
+    global.fetch = asFetchMock(ok);
+    fireEvent.click(screen.getByRole("button", { name: "‹ Search" }));
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    await screen.findByRole("article", { name: "Lake View" }, { timeout: 4000 });
+    expect(screen.getByRole("button", { name: "Show hidden (1)" }).getAttribute("aria-pressed")).toBe("false");
+  }, 15_000);
+
+  it("Results keep the last search's mode when the form's mode changes", async () => {
+    backend();
+    const card = await results();
+    expect(within(card).getByText("₹30,000/mo")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "‹ Search" }));
+    fireEvent.click(within(screen.getByRole("group", { name: "Rent or buy" })).getByRole("button", { name: "Buy" }));
+    fireEvent.click(screen.getByRole("button", { name: "Last results ›" }));
+    expect(within(screen.getByRole("article", { name: "Lake View" })).getByText("₹30,000/mo")).toBeTruthy();
+  });
+
+  it("opening a listing marks it viewed; Mark called gives a toast", async () => {
+    const mock = backend();
+    const card = await results();
+    fireEvent.click(within(card).getByRole("button", { name: /Details/ }));
+    const detail = await screen.findByRole("article", { name: "Lake View" });
+    expect(within(detail).getByText("Viewed by kim, sam")).toBeTruthy();
+    expect(mock).toHaveBeenCalledWith("/api/flats/viewed", expect.anything());
+    fireEvent.click(within(detail).getByRole("button", { name: "Mark called" }));
+    expect(within(detail).getByText("Called")).toBeTruthy();
+    expect(await screen.findByText("Marked called")).toBeTruthy();
+  });
+
+  it("household: the owner's line, members and invites with the max, invite and cancel, a paused site with Try again, the contact book", async () => {
+    const mock = backend();
+    render(<FlatsPage />);
+    fireEvent.click(await screen.findByRole("button", { name: "Household" }));
+    const panel = await screen.findByRole("region", { name: "Household" });
+    expect(within(panel).getByText("Everyone in this household uses your site accounts.")).toBeTruthy();
+    expect(within(panel).getByText("Members · 3 of 4")).toBeTruthy(); // a pending invite holds a place
+    fireEvent.change(within(panel).getByLabelText("GitHub username to invite"), { target: { value: "lee" } });
+    fireEvent.click(within(panel).getByRole("button", { name: "Invite" }));
+    expect(await within(panel).findByText("lee")).toBeTruthy();
+    expect(within(panel).getByText("Members · 4 of 4")).toBeTruthy();
+    expect(within(panel).queryByLabelText("GitHub username to invite")).toBeNull(); // full
+    expect(mock).toHaveBeenCalledWith("/api/flats/mem/invites", expect.objectContaining({ body: JSON.stringify({ username: "lee" }) }));
+    fireEvent.click(within(panel).getByRole("button", { name: "Cancel the invite to ana" }));
+    await waitFor(() => expect(within(panel).queryByText("ana")).toBeNull());
+    expect(within(panel).getByText("Connected · phone ••0001 · plan Relax")).toBeTruthy();
+    expect(within(panel).getByText("Paused for 25 min")).toBeTruthy();
+    fireEvent.click(within(panel).getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(mock).toHaveBeenCalledWith("/api/flats/mem/sites/magicbricks/retry", expect.anything()));
+
+    const book = await screen.findByRole("region", { name: "Contact book" });
+    expect(within(book).getByText("Who answered? 1 waiting for your answer.")).toBeTruthy();
+    fireEvent.click(within(book).getByRole("button", { name: "Broker" }));
+    expect(within(book).getByText(/Broker 3/)).toBeTruthy();
+    await waitFor(() => expect(within(book).queryByText(/waiting for your answer/)).toBeNull());
+  });
+
+  it("a member sees whose accounts they use and no owner controls", async () => {
+    backend("kim");
+    render(<FlatsPage />);
+    fireEvent.click(await screen.findByRole("button", { name: "Household" }));
+    const panel = await screen.findByRole("region", { name: "Household" });
+    expect(within(panel).getByText("Everyone in this household uses sam's site accounts.")).toBeTruthy();
+    expect(within(panel).queryByLabelText("GitHub username to invite")).toBeNull();
+    expect(within(panel).queryByRole("button", { name: "Try again" })).toBeNull();
+  });
+
+  it("an invited person sees the invite and accepts it; with no household the lists are empty, not an error", async () => {
+    const mock = backend("kim", null);
+    render(<FlatsPage />);
+    fireEvent.click(await screen.findByRole("button", { name: "Our lists" }));
+    expect(await screen.findByRole("button", { name: "Liked (0)" })).toBeTruthy();
+    expect(screen.getByText("Nothing here yet.")).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Household" }));
+    const panel = await screen.findByRole("region", { name: "Household" });
+    expect(within(panel).getByText("lee invited you to Lee's hunt")).toBeTruthy();
+    expect(within(panel).getByText("Accepting shares your likes and dislikes with the household.")).toBeTruthy();
+    fireEvent.click(within(panel).getByRole("button", { name: "Accept" }));
+    expect(await within(panel).findByText("Everyone in this household uses lee's site accounts.")).toBeTruthy();
+    expect(within(panel).queryByText("lee invited you to Lee's hunt")).toBeNull();
+    expect(mock).toHaveBeenCalledWith("/api/flats/mem/invites/7/accept", expect.objectContaining({ method: "POST" }));
+  });
+
+  it("a household that could not be read shows the error and Retry, not 'Create household'", async () => {
+    const ok = backend();
+    let down = true;
+    global.fetch = asFetchMock(
+      vi.fn((url: string, init?: RequestInit) =>
+        url === "/api/flats/mem" && down ? Promise.resolve({ ok: false, status: 500, json: () => Promise.resolve({ error: "Database is busy" }) }) : ok(url, init),
+      ),
+    );
+    render(<FlatsPage />);
+    fireEvent.click(await screen.findByRole("button", { name: "Household" }));
+    expect(await screen.findByText(/Couldn't read your household: Database is busy/)).toBeTruthy();
+    expect(screen.queryByLabelText("Household name")).toBeNull();
+    down = false;
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByText("Members · 3 of 4")).toBeTruthy();
+  });
+
+  it("a failed re-read keeps the household on screen, with the error and Retry above it", () => {
+    const reload = vi.fn();
+    const hh = { mem: MEM, invites: [], sites: [], steps: {}, siteMsg: {}, error: null, loadError: "Database is busy", reload } as unknown as Household;
+    render(<HouseholdPanel hh={hh} me="sam" />);
+    expect(screen.getByText(/Couldn't read your household: Database is busy/)).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Our hunt" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(reload).toHaveBeenCalled();
+  });
+
+  it("an invited person may decline", async () => {
+    backend("kim", null);
+    render(<FlatsPage />);
+    fireEvent.click(await screen.findByRole("button", { name: "Household" }));
+    const panel = await screen.findByRole("region", { name: "Household" });
+    fireEvent.click(within(panel).getByRole("button", { name: "Decline" }));
+    await waitFor(() => expect(within(panel).queryByText(/invited you/)).toBeNull());
+    expect(within(panel).getByLabelText("Household name")).toBeTruthy();
+  });
+
+  it("lists: tabs with counts; the Disliked tab clears my dislike", async () => {
+    backend();
+    render(<FlatsPage />);
+    fireEvent.click(await screen.findByRole("button", { name: "Our lists" }));
+    expect(await screen.findByRole("button", { name: "Liked (1)" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Called (1)" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Disliked (1)" }));
+    const card = screen.getByRole("article", { name: "Damp Court" });
+    fireEvent.click(within(card).getByRole("button", { name: "Clear my dislike" }));
+    expect(screen.queryByRole("article", { name: "Damp Court" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Disliked (0)" })).toBeTruthy();
+    expect(await screen.findByText("Dislike cleared")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(screen.getByRole("article", { name: "Damp Court" })).toBeTruthy();
+  });
+
+  it("lists: a flat the hub kept no copy of shows as a small card with its site, id and actions", async () => {
+    backend();
+    render(<FlatsPage />);
+    fireEvent.click(await screen.findByRole("button", { name: "Our lists" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Viewed (1)" }));
+    const card = screen.getByRole("article", { name: "NoBroker listing 77" });
+    expect(within(card).getByText("Details no longer kept")).toBeTruthy();
+    expect(within(card).getByText("Listing 77")).toBeTruthy();
+    expect(within(card).queryByRole("button", { name: /Details/ })).toBeNull();
+    expect(within(card).getAllByRole("button").length).toBeGreaterThan(0); // the household's actions
+  });
+});

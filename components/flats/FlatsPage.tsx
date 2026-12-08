@@ -1,0 +1,748 @@
+"use client";
+
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import "./flats.css";
+import { siteName, useFlatImport } from "@/lib/flatImport";
+import {
+  arrange,
+  fetchingWhat,
+  lakhCrore,
+  NEARBY,
+  useFlatMe,
+  useFlatSearch,
+  type FlatJob,
+  type FlatMe,
+  type FlatQuery,
+  type FlatResult,
+  type Listing,
+  type SortKey,
+} from "@/lib/useFlatSearch";
+import { inList, LIST_KINDS, useFlatLists, useFlatMarks, useHousehold, type FlatMarks, type ListKind } from "@/lib/useHousehold";
+import { FlatCard, FURNISHING_LABEL, words } from "./FlatCard";
+import { CardHousehold, ContactBook, HouseholdPanel, ReadError, UndoToast } from "./Household";
+import { ImportPanel } from "./ImportPanel";
+
+const FONTS = "https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;1,700;1,800&family=Barlow:wght@400;500;600&display=swap";
+
+const SOCIETY = [
+  { id: "strict", label: "Society only", line: "Only flats the evidence clearly puts in a society (score 4+)." },
+  { id: "likely", label: "Likely too", line: "Also flats that are probably in a society (score 2-3)." },
+  { id: "any", label: "Any", line: "Every building, standalone ones included." },
+] as const;
+const TENANTS: [string, string][] = [["", "Any"], ["family", "Family"], ["bachelor_male", "Bachelors (men)"], ["bachelor_female", "Bachelors (women)"]];
+const POSTED: [string | null, string][] = [[null, "Both"], ["owner", "Owner"], ["agent", "Agent"]];
+const SORTS: [SortKey, string][] = [["sent", "Best match"], ["society", "Society score"], ["price", "Price, low first"], ["area", "Area, large first"], ["newest", "Newest"]];
+const ERROR_NAMES: Record<string, string> = { nearby: "Nearby places", commute: "Commute" };
+
+type View = "search" | "results" | "detail" | "lists" | "household";
+type Section = "search" | "lists" | "household";
+const SECTIONS: [Section, string][] = [
+  ["search", "Find flats"],
+  ["lists", "Our lists"],
+  ["household", "Household"],
+];
+
+/** The flat finder in its Persona 3 Reload-style look: sign-in, then search -> results -> one listing. */
+export function FlatsPage() {
+  const me = useFlatMe();
+  return (
+    <div className="p3r">
+      {/* React hoists this into <head>; only this page loads these faces. */}
+      <link rel="stylesheet" href={FONTS} precedence="default" />
+      <div className="p3r-sky" aria-hidden="true">
+        <div className="p3r-moon" />
+        <Rings />
+        <div className="p3r-caustic" />
+        <div className="p3r-ripples" />
+      </div>
+      <main className="p3r-main">
+        {me === undefined ? (
+          <p className="p3r-note" role="status">
+            Checking who you are…
+          </p>
+        ) : me === null ? (
+          <SignedOut />
+        ) : (
+          <Finder me={me} />
+        )}
+      </main>
+    </div>
+  );
+}
+
+function Title() {
+  return (
+    <h1 className="p3r-title">
+      Flat <span>finder</span>
+    </h1>
+  );
+}
+
+function SignedOut() {
+  return (
+    <section className="p3r-gate p3r-in" aria-label="Sign in">
+      <Title />
+      <p className="p3r-sub">Rental and resale flats in societies, from several sites at once, with the commute to two offices.</p>
+      <a className="p3r-go" href="/auth/login?next=/flats">
+        Sign in with GitHub
+      </a>
+    </section>
+  );
+}
+
+function Rings({ className = "p3r-rings" }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 200 200" fill="none" stroke="currentColor">
+      <circle cx="100" cy="100" r="98" strokeWidth="0.4" />
+      <circle cx="100" cy="100" r="88" strokeWidth="0.25" />
+      <circle cx="100" cy="100" r="62" strokeWidth="0.3" strokeDasharray="1 3" />
+      {Array.from({ length: 60 }, (_, i) => (
+        <line key={i} x1="100" y1={i % 5 ? 4 : 2} x2="100" y2="10" strokeWidth={i % 5 ? 0.25 : 0.6} transform={`rotate(${i * 6} 100 100)`} />
+      ))}
+      <line className="p3r-hand-m" x1="100" y1="100" x2="100" y2="30" strokeWidth="0.5" />
+      <line className="p3r-hand-h" x1="100" y1="100" x2="100" y2="48" strokeWidth="0.9" />
+    </svg>
+  );
+}
+
+function Finder({ me }: { me: FlatMe }) {
+  const s = useFlatSearch();
+  const imp = useFlatImport();
+  const hh = useHousehold();
+  const marks = useFlatMarks(me.username, hh.reload);
+  const { loadBook } = marks;
+  const [view, setView] = useState<View>("search");
+  const [detail, setDetail] = useState<Listing | null>(null);
+  const [detailFrom, setDetailFrom] = useState<"results" | "lists">("results");
+  // Kept here, not in Results, so coming back from a listing keeps the sort, filter, hidden toggle and list tab.
+  const [sort, setSort] = useState<SortKey | null>(null);
+  const [text, setText] = useState("");
+  const [showHidden, setShowHidden] = useState(false);
+  const [tab, setTab] = useState<ListKind>("liked");
+  useEffect(() => {
+    if (hh.mem) void loadBook();
+  }, [hh.mem, loadBook]);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const first = useRef(true);
+  // A view change moves focus to the new view's heading, so a screen reader hears where it landed.
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    heading.current?.focus();
+  }, [view]);
+  const go = (v: View) => {
+    setView(v);
+    window.scrollTo({ top: 0 });
+  };
+  const open = (l: Listing, from: "results" | "lists") => {
+    setDetail(l);
+    setDetailFrom(from);
+    marks.viewed(l);
+    go("detail");
+  };
+  const extra = (l: Listing, clearDislike = false) => <CardHousehold l={l} marks={marks} canReveal={hh.canReveal(l.source)} clearDislike={clearDislike} />;
+  const section: Section = view === "lists" || view === "household" ? view : view === "detail" && detailFrom === "lists" ? "lists" : "search";
+  // A page from the bookmarklet needs an answer on the search view, where the import panel is.
+  // Adjusted during render (React's pattern for state that follows other state), not in an effect.
+  const arrived = !!(imp.pending || imp.askMode);
+  const [wasArrived, setWasArrived] = useState(false);
+  if (arrived !== wasArrived) {
+    setWasArrived(arrived);
+    if (arrived) setView("search");
+  }
+  // A Show hidden rerun the hub took but whose job then failed: the toggle goes back off beside the failure.
+  const [seenJob, setSeenJob] = useState(s.job);
+  if (s.job !== seenJob) {
+    setSeenJob(s.job);
+    if (s.job?.status === "failed" && s.withHidden) setShowHidden(false);
+  }
+
+  return (
+    <>
+      <div className="p3r-top">
+        {me.role === "admin" ? (
+          <a href="/admin" className="p3r-back">
+            ‹ Control room
+          </a>
+        ) : (
+          <span />
+        )}
+        <div className="p3r-who">
+          <span>{me.username}</span>
+          <form method="post" action="/auth/logout">
+            <button type="submit" className="p3r-small">
+              Log out
+            </button>
+          </form>
+        </div>
+      </div>
+      <Title />
+      <nav aria-label="Flat finder">
+        <Menu small label="Sections" items={SECTIONS} value={section} onPick={(v) => go(v)} />
+      </nav>
+      {/* The diagonal blue wipe: re-mounted on every view change, never takes the pointer. */}
+      <div key={view} className="p3r-wipe" aria-hidden="true" />
+      <div key={`v-${view}`} className="p3r-view">
+        {view === "search" && (
+          <>
+            <h2 ref={heading} tabIndex={-1} className="p3r-viewname">
+              Search
+            </h2>
+            <div className="p3r-grid">
+              <SearchPanel
+                {...s}
+                admin={me.role === "admin"}
+                onSearch={async () => {
+                  if (await s.search()) {
+                    setSort(null);
+                    setText("");
+                    setShowHidden(false);
+                    marks.newSearch();
+                    go("results");
+                  }
+                }}
+                onResults={s.job ? () => go("results") : undefined}
+              />
+              <div className="p3r-side">
+                <ImportPanel imp={imp} />
+              </div>
+            </div>
+          </>
+        )}
+        {view === "results" && (
+          <>
+            <ViewBar heading={heading} name="Results" back="‹ Search" onBack={() => go("search")} />
+            <Results
+              job={s.job}
+              error={s.error}
+              sessionExpired={s.sessionExpired}
+              reconnecting={s.reconnecting}
+              mode={s.lastMode ?? s.query.mode}
+              sort={sort}
+              setSort={setSort}
+              text={text}
+              setText={setText}
+              showHidden={showHidden}
+              setShowHidden={async (v) => {
+                setShowHidden(v);
+                // The hub sends hidden flats only when asked, so showing them runs the last search again with them;
+                // if the hub refuses, the toggle goes back off and Results shows its error.
+                if (v && !s.withHidden) {
+                  if (await s.search(true, true)) marks.newSearch();
+                  else setShowHidden(false);
+                }
+              }}
+              withHidden={s.withHidden}
+              marks={marks}
+              extra={extra}
+              onOpen={(l) => open(l, "results")}
+            />
+          </>
+        )}
+        {view === "detail" && detail && (
+          <>
+            <ViewBar heading={heading} name="Listing" back={detailFrom === "lists" ? "‹ Lists" : "‹ Results"} onBack={() => go(detailFrom)} />
+            <FlatCard l={marks.view(detail)} mode={detail.mode ?? s.query.mode} i={0} detail extra={extra(marks.view(detail))} />
+          </>
+        )}
+        {view === "lists" && (
+          <>
+            <h2 ref={heading} tabIndex={-1} className="p3r-viewname">
+              Lists
+            </h2>
+            <Lists marks={marks} tab={tab} setTab={setTab} extra={extra} onOpen={(l) => open(l, "lists")} />
+          </>
+        )}
+        {view === "household" && (
+          <>
+            <h2 ref={heading} tabIndex={-1} className="p3r-viewname">
+              Household
+            </h2>
+            <div className="p3r-grid">
+              <HouseholdPanel hh={hh} me={me.username} />
+              {hh.mem && <ContactBook marks={marks} />}
+            </div>
+          </>
+        )}
+      </div>
+      <UndoToast marks={marks} />
+    </>
+  );
+}
+
+/** The household's lists, one tab each with its count; a mark changes them at once. */
+function Lists({ marks, tab, setTab, extra, onOpen }: { marks: FlatMarks; tab: ListKind; setTab: (k: ListKind) => void; extra: (l: Listing, clearDislike?: boolean) => ReactNode; onOpen: (l: Listing) => void }) {
+  const { lists, readAt, error, retry } = useFlatLists(marks.version);
+  const of = (k: ListKind) => (lists[k] ?? []).map((l) => ({ ...marks.view(l, readAt), hidden: false })).filter((l) => inList(l, k));
+  const items = LIST_KINDS.map(([k, label]) => [k, `${label} (${lists[k] ? of(k).length : "…"})`] as [ListKind, string]);
+  const shown = of(tab);
+  return (
+    <section aria-label="Lists">
+      <Menu small label="Lists" items={items} value={tab} onPick={setTab} />
+      {error && <ReadError what="your lists" error={error} onRetry={retry} />}
+      {lists[tab] && shown.length === 0 ? (
+        <p className="p3r-note" style={{ marginTop: "1rem" }}>
+          Nothing here yet.
+        </p>
+      ) : (
+        <div className="p3r-cards" style={{ marginTop: "1rem" }}>
+          {shown.map((l, i) => (
+            <FlatCard key={`${l.source}:${l.id}`} l={l} mode={l.mode} i={i} onOpen={() => onOpen(l)} extra={extra(l, tab === "disliked")} />
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function ViewBar({ heading, name, back, onBack }: { heading: React.RefObject<HTMLHeadingElement | null>; name: string; back: string; onBack: () => void }) {
+  return (
+    <div className="p3r-viewbar">
+      <button type="button" className="p3r-small" onClick={onBack}>
+        {back}
+      </button>
+      <h2 ref={heading} tabIndex={-1} className="p3r-viewname">
+        {name}
+      </h2>
+    </div>
+  );
+}
+
+function Field({ label, note, children }: { label: string; note?: ReactNode; children: ReactNode }) {
+  return (
+    <div className="p3r-field" role="group" aria-label={label}>
+      <span className="p3r-label">{label}</span>
+      {children}
+      {note && <p className="p3r-note">{note}</p>}
+    </div>
+  );
+}
+
+function Chip({ on, onClick, children, label }: { on: boolean; onClick: () => void; children: ReactNode; label?: string }) {
+  return (
+    <button type="button" className="p3r-chip" aria-pressed={on} aria-label={label} onClick={onClick}>
+      {children}
+    </button>
+  );
+}
+
+/** A big slanted menu: items slide in on a diagonal, staggered; the chosen one is a cyan bar that shakes once. */
+function Menu<T extends string>({ label, items, value, onPick, small = false }: { label: string; items: [T, string][]; value: T; onPick: (v: T) => void; small?: boolean }) {
+  return (
+    <div className={`p3r-menu${small ? " is-small" : ""}`} role="group" aria-label={label}>
+      {items.map(([v, l], i) => (
+        <button key={v} type="button" aria-pressed={value === v} style={{ ["--i" as string]: i }} onClick={() => onPick(v)}>
+          {l}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
+const num = (v: string) => (v === "" ? null : Math.max(0, Math.round(Number(v))) || null);
+
+function MinMax({ min, max, onMin, onMax, unit }: { min: number | null; max: number | null; onMin: (v: number | null) => void; onMax: (v: number | null) => void; unit: string }) {
+  return (
+    <div className="p3r-row">
+      <input type="number" min={0} inputMode="numeric" placeholder={`Min ${unit}`} aria-label={`Minimum ${unit}`} value={min ?? ""} onChange={(e) => onMin(num(e.target.value))} />
+      <input type="number" min={0} inputMode="numeric" placeholder={`Max ${unit}`} aria-label={`Maximum ${unit}`} value={max ?? ""} onChange={(e) => onMax(num(e.target.value))} />
+    </div>
+  );
+}
+
+/** A minutes box that may be cleared while typing: an empty box searches with the fallback and shows it again on blur. */
+function Minutes({ min, label, value, fallback, onChange }: { min: number; label: string; value: number; fallback: number; onChange: (v: number) => void }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  return (
+    <input
+      type="number"
+      min={min}
+      max={240}
+      aria-label={label}
+      value={draft ?? value}
+      onChange={(e) => {
+        const v = e.target.value;
+        setDraft(v);
+        onChange(v === "" || !Number.isFinite(Number(v)) ? fallback : Math.max(0, Math.round(Number(v))));
+      }}
+      onBlur={() => setDraft(null)}
+    />
+  );
+}
+
+function Offices({ q, setQuery }: { q: FlatQuery; setQuery: (p: Partial<FlatQuery>) => void }) {
+  const set = (i: number, patch: Partial<FlatQuery["offices"][number]>) => setQuery({ offices: q.offices.map((o, k) => (k === i ? { ...o, ...patch } : o)) });
+  return (
+    <>
+      {q.offices.map((o, i) => (
+        <Field key={i} label={`Office ${i + 1}`}>
+          <div className="p3r-row p3r-office">
+            <input type="text" value={o.label} aria-label={`Office ${i + 1} name`} placeholder={i ? "Roommate" : "Me"} onChange={(e) => set(i, { label: e.target.value })} />
+            <input type="text" value={o.address} aria-label={`Office ${i + 1} address`} placeholder="Office address" required onChange={(e) => set(i, { address: e.target.value })} />
+          </div>
+        </Field>
+      ))}
+      <div className="p3r-row">
+        <Field label="Max travel time" note="Average of Wednesday 9 and 10 am to the office and 4:30 and 5:30 pm back.">
+          <Minutes min={5} label="Max travel time in minutes" value={q.max_ttt_min} fallback={60} onChange={(v) => setQuery({ max_ttt_min: v })} />
+        </Field>
+        <Field label="Max difference" note="Minutes between the two commutes.">
+          <Minutes min={0} label="Max difference in minutes" value={q.max_gap_min} fallback={10} onChange={(v) => setQuery({ max_gap_min: v })} />
+        </Field>
+      </div>
+      <Field label="Travel by">
+        <div className="p3r-chips">
+          <Chip on={q.travel_mode === "car"} onClick={() => setQuery({ travel_mode: "car" })}>
+            Car
+          </Chip>
+          <Chip on={q.travel_mode === "motorcycle"} onClick={() => setQuery({ travel_mode: "motorcycle" })}>
+            Bike
+          </Chip>
+        </div>
+      </Field>
+    </>
+  );
+}
+
+type SearchProps = ReturnType<typeof useFlatSearch> & { admin: boolean; onSearch: () => void; onResults?: () => void };
+
+function SearchPanel({ options, query: q, setQuery, error, sessionExpired, keysMissing, running, onSearch, onResults, admin }: SearchProps) {
+  const [area, setArea] = useState("");
+  const buy = q.mode === "buy";
+  const commute = q.search_mode === "commute";
+  const addArea = () => {
+    const a = area.trim();
+    if (a && !q.areas.includes(a) && q.areas.length < 10) setQuery({ areas: [...q.areas, a] });
+    setArea("");
+  };
+  const priceNote = buy && (q.price_min || q.price_max) ? `${q.price_min ? lakhCrore(q.price_min) : "any"} to ${q.price_max ? lakhCrore(q.price_max) : "any"}` : undefined;
+
+  return (
+    <form
+      className="p3r-panel p3r-in"
+      aria-label="Search"
+      onSubmit={(e) => {
+        e.preventDefault();
+        onSearch();
+      }}
+    >
+      <Menu label="Rent or buy" items={[["rent", "Rent"], ["buy", "Buy"]]} value={q.mode} onPick={(m) => setQuery({ mode: m, ...(m === "buy" ? { tenant: null } : {}) })} />
+      <Menu small label="Search by" items={[["areas", "Areas"], ["commute", "Between two offices"]]} value={q.search_mode} onPick={(m) => setQuery({ search_mode: m })} />
+
+      <Field label="City">
+        <input type="text" value={q.city} placeholder="Bangalore" aria-label="City" onChange={(e) => setQuery({ city: e.target.value })} />
+      </Field>
+
+      {commute && <Offices q={q} setQuery={setQuery} />}
+
+      <Field
+        label={commute ? "Areas (optional)" : "Areas"}
+        note={q.areas.length >= 10 ? "Ten areas at most." : commute ? "Leave empty to search the localities between the offices." : "Add each locality; press Enter after each."}
+      >
+        <div className="p3r-row">
+          <input
+            type="text"
+            value={area}
+            placeholder="Baner"
+            aria-label="Add an area"
+            onChange={(e) => setArea(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                addArea();
+              }
+            }}
+          />
+          <button type="button" className="p3r-small" style={{ flex: "none" }} onClick={addArea}>
+            Add
+          </button>
+        </div>
+        {q.areas.length > 0 && (
+          <div className="p3r-chips" style={{ marginTop: "0.5rem" }}>
+            {q.areas.map((a) => (
+              <span key={a} className="p3r-chip is-on">
+                {a}
+                <button type="button" aria-label={`Remove ${a}`} onClick={() => setQuery({ areas: q.areas.filter((x) => x !== a) })}>
+                  ×
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
+      </Field>
+
+      <Field label="BHK">
+        <div className="p3r-chips">
+          {[1, 2, 3, 4, 5].map((b) => (
+            <Chip key={b} on={q.bhk.includes(b)} onClick={() => setQuery({ bhk: toggle(q.bhk, b) })}>
+              {b === 5 ? "5+" : b}
+            </Chip>
+          ))}
+        </div>
+      </Field>
+
+      <Field label={buy ? "Total price (₹)" : "Monthly rent (₹)"} note={priceNote}>
+        <MinMax unit="₹" min={q.price_min} max={q.price_max} onMin={(v) => setQuery({ price_min: v })} onMax={(v) => setQuery({ price_max: v })} />
+      </Field>
+
+      <Field label="Carpet area (sq ft)">
+        <MinMax unit="sq ft" min={q.carpet_min} max={q.carpet_max} onMin={(v) => setQuery({ carpet_min: v })} onMax={(v) => setQuery({ carpet_max: v })} />
+      </Field>
+
+      <Field label="Furnishing">
+        <div className="p3r-chips">
+          {(options?.furnishing ?? Object.keys(FURNISHING_LABEL)).map((f) => (
+            <Chip key={f} on={q.furnishing.includes(f)} onClick={() => setQuery({ furnishing: toggle(q.furnishing, f) })}>
+              {FURNISHING_LABEL[f] ?? words(f)}
+            </Chip>
+          ))}
+        </div>
+      </Field>
+
+      {options && options.amenities.length > 0 && (
+        <Field label="Must-haves">
+          <div className="p3r-chips">
+            {options.amenities.map((a) => (
+              <Chip key={a} on={q.must_have.includes(a)} onClick={() => setQuery({ must_have: toggle(q.must_have, a) })}>
+                {words(a)}
+              </Chip>
+            ))}
+          </div>
+        </Field>
+      )}
+
+      <Field label="Must be near (500 m)">
+        <div className="p3r-chips">
+          {NEARBY.map(([k, label, icon]) => (
+            <Chip key={k} label={label} on={q.nearby_required.includes(k)} onClick={() => setQuery({ nearby_required: toggle(q.nearby_required, k) })}>
+              <span aria-hidden="true">{icon}</span> {label}
+            </Chip>
+          ))}
+        </div>
+      </Field>
+
+      <Field label="Society">
+        <div className="p3r-society">
+          {SOCIETY.map((o) => (
+            <label key={o.id}>
+              <input type="radio" name="society" checked={q.society === o.id} onChange={() => setQuery({ society: o.id })} />
+              <strong>{o.label}</strong>
+              <span>{o.line}</span>
+            </label>
+          ))}
+        </div>
+      </Field>
+
+      {!buy && (
+        <Field label="Tenant">
+          <select aria-label="Tenant" value={q.tenant ?? ""} onChange={(e) => setQuery({ tenant: e.target.value || null })}>
+            {TENANTS.map(([v, l]) => (
+              <option key={v} value={v}>
+                {l}
+              </option>
+            ))}
+          </select>
+        </Field>
+      )}
+
+      <Field label="Posted by">
+        <div className="p3r-chips">
+          {POSTED.map(([v, l]) => (
+            <Chip key={l} on={q.posted_by === v} onClick={() => setQuery({ posted_by: v })}>
+              {l}
+            </Chip>
+          ))}
+        </div>
+      </Field>
+
+      <Field label={`Within ${q.radius_km} km of an area`}>
+        <input type="range" min={0.5} max={15} step={0.5} aria-label="Radius in km" value={q.radius_km} onChange={(e) => setQuery({ radius_km: Number(e.target.value) })} />
+      </Field>
+
+      <Field label="Sites">
+        {(options?.scraped ?? ["magicbricks", "nobroker", "squareyards"]).map((src) => (
+          <label key={src} className="p3r-check">
+            <input type="checkbox" checked={q.sources.includes(src)} onChange={() => setQuery({ sources: toggle(q.sources, src) })} />
+            {siteName(src)}
+          </label>
+        ))}
+        <label className="p3r-check">
+          <input type="checkbox" checked={q.include_imported} onChange={(e) => setQuery({ include_imported: e.target.checked })} />
+          Include imported pages (last 14 days)
+        </label>
+      </Field>
+
+      <div className="p3r-actions">
+        <button type="submit" className="p3r-go" disabled={running}>
+          {running ? "Searching…" : "Search"}
+        </button>
+        {onResults && (
+          <button type="button" className="p3r-small" onClick={onResults}>
+            {running ? "Watch the search ›" : "Last results ›"}
+          </button>
+        )}
+      </div>
+      {error && (
+        <p className="p3r-error" role="alert">
+          {error}
+          {sessionExpired && (
+            <>
+              {" "}
+              <a href="/auth/login?next=/flats">Log in</a>
+            </>
+          )}
+          {keysMissing && admin && (
+            <>
+              {" "}
+              <a href="/admin">Open Settings</a>
+            </>
+          )}
+        </p>
+      )}
+    </form>
+  );
+}
+
+/** The P3R-style loading screen: a turning clock face with the moon on its rim, sweeping bands, and what is being fetched. */
+function LoadingScreen({ progress, reconnecting }: { progress: string[]; reconnecting: boolean }) {
+  const line = progress.at(-1);
+  const what = fetchingWhat(line);
+  return (
+    <section className="p3r-loading" aria-label="Searching">
+      <div className="p3r-sweeps" aria-hidden="true">
+        <i />
+        <i />
+        <i />
+      </div>
+      <div className="p3r-dial" aria-hidden="true">
+        <Rings className="p3r-dial-face" />
+        <span className="p3r-dial-moon" />
+      </div>
+      <div className="p3r-loadtext" role="status" aria-live="polite">
+        <p className="p3r-loadword">{reconnecting ? "Reconnecting" : what ? `Fetching ${what}` : "Searching"}</p>
+        <p className="p3r-loadline">{reconnecting ? "Lost touch with the hub, trying again…" : (line ?? "Starting…")}</p>
+        <p className="p3r-loadstep">
+          Step <b>{progress.length}</b>
+        </p>
+      </div>
+      {progress.length > 1 && (
+        <ul className="p3r-progress" aria-hidden="true">
+          {progress.slice(-5, -1).map((p, i) => (
+            <li key={i}>{p}</li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function Results({
+  job,
+  error,
+  sessionExpired,
+  reconnecting,
+  mode,
+  sort,
+  setSort,
+  text,
+  setText,
+  showHidden,
+  setShowHidden,
+  withHidden,
+  marks,
+  extra,
+  onOpen,
+}: {
+  job: FlatJob | null;
+  error: string | null;
+  sessionExpired: boolean;
+  reconnecting: boolean;
+  mode: FlatQuery["mode"];
+  sort: SortKey | null;
+  setSort: (v: SortKey) => void;
+  text: string;
+  setText: (v: string) => void;
+  showHidden: boolean;
+  setShowHidden: (v: boolean) => void;
+  withHidden: boolean;
+  marks: FlatMarks;
+  extra: (l: Listing) => ReactNode;
+  onOpen: (l: Listing) => void;
+}) {
+  const commute = !!job?.result?.offices?.length;
+  if (!job) return <p className="p3r-note">No search yet.</p>;
+  if (job.status === "running") return <LoadingScreen progress={job.progress} reconnecting={reconnecting} />;
+  if (job.status === "failed" || !job.result) {
+    return (
+      <section className="p3r-panel p3r-in" aria-label="Results">
+        <p className="p3r-error" role="alert">
+          {error ?? `The search failed${job.error ? `: ${job.error}` : "."}`}
+          {sessionExpired && (
+            <>
+              {" "}
+              <a href="/auth/login?next=/flats">Log in</a>
+            </>
+          )}
+        </p>
+      </section>
+    );
+  }
+  const r: FlatResult = job.result;
+  const by = sort ?? (commute ? "sent" : "society");
+  const all = r.listings.map((l) => marks.view(l));
+  // The hub's count of what it left out, plus what this page has hidden since (marked here, still in the list).
+  const hiddenN = (withHidden ? 0 : (r.hidden_count ?? 0)) + all.filter((l) => l.hidden).length;
+  const shown = arrange(showHidden ? all : all.filter((l) => !l.hidden), by, text);
+  const perSite = Object.entries(r.counts.by_source).map(([k, v]) => `${siteName(k)} ${v}`).join(", ");
+  return (
+    <section aria-label="Results">
+      <div className="p3r-panel p3r-in">
+        <p className="p3r-counts">
+          <b>{r.counts.found}</b> scraped · <b>{r.counts.in_areas}</b> in your areas · <b>{r.counts.shown}</b> shown
+        </p>
+        {perSite && <p className="p3r-note">{perSite}</p>}
+        {r.offices && r.offices.length > 0 && <p className="p3r-note">Commute to: {r.offices.map((o) => o.label).join(" and ")}</p>}
+        {r.commute_areas && r.commute_areas.length > 0 && <p className="p3r-note">Localities searched: {r.commute_areas.join(", ")}</p>}
+        {Object.entries(r.errors).map(([k, v]) => (
+          <p key={k} className="p3r-warn">
+            {ERROR_NAMES[k] ?? k.replace(/^(\w+)/, (m) => siteName(m))}: {v}
+          </p>
+        ))}
+        <div className="p3r-tools">
+          <select aria-label="Sort" value={by} onChange={(e) => setSort(e.target.value as SortKey)}>
+            {SORTS.map(([v, l]) => (
+              <option key={v} value={v}>
+                Sort: {v === "sent" && commute ? "Best commute" : l}
+              </option>
+            ))}
+          </select>
+          <input type="text" placeholder="Filter: society, locality…" aria-label="Filter results" value={text} onChange={(e) => setText(e.target.value)} />
+        </div>
+        {(hiddenN > 0 || showHidden) && (
+          <button type="button" className="p3r-chip" aria-pressed={showHidden} onClick={() => setShowHidden(!showHidden)}>
+            Show hidden ({hiddenN})
+          </button>
+        )}
+        {error && (
+          <p className="p3r-error" role="alert">
+            {error}
+          </p>
+        )}
+      </div>
+      {shown.length === 0 ? (
+        <p className="p3r-note" style={{ marginTop: "1rem" }}>
+          Nothing matched. Try a wider radius, a longer travel time or a looser society filter.
+        </p>
+      ) : (
+        <div className="p3r-cards" style={{ marginTop: "1rem" }}>
+          {shown.map((l, i) => (
+            <FlatCard key={`${l.source}:${l.id}`} l={l} mode={mode} i={i} onOpen={() => onOpen(l)} extra={extra(l)} />
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
