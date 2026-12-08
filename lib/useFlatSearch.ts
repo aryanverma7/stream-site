@@ -110,11 +110,8 @@ export interface Commute {
   worst_min: number;
 }
 
-export type Provider = "google" | "tomtom";
-export const PROVIDERS: [Provider, string][] = [
-  ["google", "Google"],
-  ["tomtom", "TomTom"],
-];
+export type Provider = "google";
+export const PROVIDERS: [Provider, string][] = [["google", "Google"]];
 
 /** The backend's 500 m categories, with the icon the card shows. */
 export const NEARBY: [string, string, string][] = [
@@ -433,7 +430,7 @@ export function useFlatSearch({ pollMs = 2000, storage = safeStorage() }: { poll
         setSessionExpired(true);
         throw new Error("Your session expired. Log in again.");
       }
-      // A commute search with no route key: "Add a TomTom key in Settings"; the page links Settings for the admin.
+      // A commute search with no route key: "Add a Google Routes key in Settings"; the page links Settings for the admin.
       if (res.status === 400 && q.search_mode === "commute" && /\bkey\b/i.test(body.error ?? "")) setKeysMissing(true);
       if (!res.ok) throw new Error(body.error ?? `Search failed (${res.status})`);
       setJob({ status: "running", progress: [], result: null, error: null });

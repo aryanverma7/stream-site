@@ -21,10 +21,7 @@ const test = base.extend<{ backend: Backend }>({
 const shot = (name: string) => path.join(__dirname, "..", "screenshots", `flats-p3r-${name}.png`);
 const today = new Date().toLocaleDateString("en-CA");
 const times = (login_min: number, logout_min: number) => ({ login_min, logout_min, ttt_min: Math.round((login_min + logout_min) / 2) });
-const person = (label: string, g: [number, number] | null, t: [number, number] | null) => {
-  const worst = [g, t].filter(Boolean).map((x) => times(...x!)).sort((a, b) => b.ttt_min - a.ttt_min)[0];
-  return { label, ...worst, by_provider: { google: g && times(...g), tomtom: t && times(...t) } };
-};
+const person = (label: string, g: [number, number]) => ({ label, ...times(...g), by_provider: { google: times(...g) } });
 const pic = (n: number) => `https://img.flats.test/p${n}.svg`;
 const flat = (p: Record<string, unknown>) => ({
   source: "nobroker", id: "1", url: "https://www.nobroker.in/x", mode: "rent", price: 42000, bhk: 2, title: "", deposit: 150000,
@@ -46,7 +43,7 @@ const flat = (p: Record<string, unknown>) => ({
     { source: "nobroker", url: "https://www.nobroker.in/x", price: 42000, posted_by: "owner", posted_on: null },
     { source: "squareyards", url: "https://www.squareyards.com/z", price: null, posted_by: "agent", posted_on: null },
   ],
-  commute: { people: [person("Me", [34, 41], [31, 44]), person("Roommate", [36, 40], null)], gap_min: 1, worst_min: 38 },
+  commute: { people: [person("Me", [34, 41]), person("Roommate", [36, 40])], gap_min: 1, worst_min: 38 },
   ...p,
 });
 const RESULT = {
@@ -60,9 +57,9 @@ const RESULT = {
       id: "2", source: "squareyards", price: 36000, price_low: 36000, price_high: 36000, society_name: "Sai Residency", society_score: 3,
       society_verdict: "likely", carpet_sqft: null, builtup_sqft: 1100, floor: 3, total_floors: 7, also_on: [], first_seen: "2026-11-20",
       unverified: ["furnishing", "pool"], approx: true, geo: "area", images: [], image: null, offers: [], nearby_score: 4,
-      commute: { people: [person("Me", [44, 49], [40, 47]), person("Roommate", null, [39, 45])], gap_min: 4, worst_min: 47 },
+      commute: { people: [person("Me", [44, 49]), person("Roommate", [39, 45])], gap_min: 4, worst_min: 47 },
     }),
-    flat({ id: "3", source: "magicbricks", price: 28000, price_low: 28000, price_high: 28000, society_name: null, society_score: -3, society_verdict: "standalone", floor: 2, total_floors: 3, also_on: [], first_seen: "2026-11-02", images: [pic(2)], offers: [], nearby: null, nearby_score: null, commute: { people: [person("Me", [50, 58], [52, 55]), person("Roommate", [49, 51], [47, 52])], gap_min: 4, worst_min: 54 } }),
+    flat({ id: "3", source: "magicbricks", price: 28000, price_low: 28000, price_high: 28000, society_name: null, society_score: -3, society_verdict: "standalone", floor: 2, total_floors: 3, also_on: [], first_seen: "2026-11-02", images: [pic(2)], offers: [], nearby: null, nearby_score: null, commute: { people: [person("Me", [50, 58]), person("Roommate", [49, 51])], gap_min: 4, worst_min: 54 } }),
   ],
 };
 const OPTIONS = {
@@ -112,9 +109,8 @@ for (const [name, size] of [["desktop", { width: 1440, height: 1000 }], ["phone"
     await expect(card).toBeVisible();
     await expect(page.getByText("Localities searched: HSR Layout, Koramangala, Agara, Ejipura")).toBeVisible();
     await expect(page.getByText(/Commute: route budget reached/)).toBeVisible();
-    // both providers, side by side; a missing one is "-"
-    await expect(card.getByRole("row").filter({ hasText: "Google" }).first()).toContainText("344138");
-    await expect(card.getByRole("row").filter({ hasText: "TomTom" }).nth(1)).toHaveText("TomTom---");
+    // one row per person (Google Routes only)
+    await expect(card.getByRole("row").filter({ hasText: /^Me/ })).toHaveText("Me344138");
     await expect(card.getByRole("region", { name: "Photos (3)" })).toBeVisible();
     await expect(page.getByRole("article", { name: "Sai Residency" }).getByText("Approximate").first()).toBeVisible();
     if (name === "phone") await page.getByRole("region", { name: "Results" }).evaluate((el) => el.scrollIntoView({ block: "start" }));

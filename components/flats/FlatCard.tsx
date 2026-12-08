@@ -2,7 +2,7 @@
 
 import { useRef, useState, type ReactNode } from "react";
 import { siteName } from "@/lib/flatImport";
-import { formatPrice, isNew, lakhCrore, NEARBY, PROVIDERS, sortOffers, type Commute, type FlatQuery, type Listing } from "@/lib/useFlatSearch";
+import { formatPrice, isNew, lakhCrore, NEARBY, sortOffers, type Commute, type FlatQuery, type Listing } from "@/lib/useFlatSearch";
 
 type Mode = FlatQuery["mode"];
 export const words = (s: string) => s.replace(/_/g, " ");
@@ -81,9 +81,8 @@ export function Gallery({ l }: { l: Listing }) {
   );
 }
 
-/** Each person's commute per provider, side by side; "-" where a provider gave nothing. */
+/** Each person's commute (Google Routes, the one provider since 2026-12-08). */
 export function CommuteTable({ c }: { c: Commute }) {
-  const m = (v: number | undefined) => (v == null ? "-" : String(v));
   return (
     <table className="p3r-commute">
       <caption>
@@ -92,31 +91,20 @@ export function CommuteTable({ c }: { c: Commute }) {
       <thead>
         <tr>
           <th scope="col">Who</th>
-          <th scope="col">By</th>
           <th scope="col">In</th>
           <th scope="col">Out</th>
           <th scope="col">Avg</th>
         </tr>
       </thead>
       <tbody>
-        {c.people.flatMap((p) =>
-          PROVIDERS.map(([key, name], k) => {
-            const t = p.by_provider?.[key] ?? null;
-            return (
-              <tr key={`${p.label}-${key}`} className={k === 0 ? "is-first" : undefined}>
-                {k === 0 && (
-                  <th scope="row" rowSpan={PROVIDERS.length}>
-                    {p.label}
-                  </th>
-                )}
-                <td>{name}</td>
-                <td>{m(t?.login_min)}</td>
-                <td>{m(t?.logout_min)}</td>
-                <td>{m(t?.ttt_min)}</td>
-              </tr>
-            );
-          }),
-        )}
+        {c.people.map((p) => (
+          <tr key={p.label}>
+            <th scope="row">{p.label}</th>
+            <td>{p.login_min}</td>
+            <td>{p.logout_min}</td>
+            <td>{p.ttt_min}</td>
+          </tr>
+        ))}
       </tbody>
     </table>
   );
