@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { asFetchMock } from "./testUtils";
 import type { Listing } from "./useFlatSearch";
-import { applyMark, applyVote, EMPTY_COUNTS, inList, isHidden, useFlatMarks, useHousehold, waitText, type Contact } from "./useHousehold";
+import { applyMark, applyVote, EMPTY_COUNTS, inList, isHidden, useFlatLists, useFlatMarks, useHousehold, waitText, type Contact } from "./useHousehold";
 
 const C: Contact = {
   source: "nobroker", listing_id: "1", name: "Ravi", phone: "+919800000001", said_role: "owner", virtual: false, revealed_by: "sam",
@@ -80,6 +80,53 @@ describe("useFlatMarks", () => {
     const fresher = { ...L, household: { ...EMPTY_COUNTS, likes: 3, my_mark: "like" as const } };
     expect(result.current.view(fresher).household?.likes).toBe(2); // the search result, read before the like
     expect(result.current.view(fresher, result.current.version).household?.likes).toBe(3); // a list read after it
+  });
+
+  it("a vote on a contact that came only with a listing shows at once and keeps the hub's tally", async () => {
+    hub(() => [200, { votes: { owner: 1, broker: 3, unsure: 0 }, likely_broker: true }]);
+    const { result } = renderHook(() => useFlatMarks("sam"));
+    const withContact = { ...L, contact: C };
+    let pending: Promise<void>;
+    act(() => {
+      pending = result.current.vote(C, "broker");
+    });
+    expect(result.current.view(withContact).contact).toMatchObject({ my_vote: "broker", votes: { broker: 2 } });
+    await act(() => pending);
+    expect(result.current.view(withContact).contact).toMatchObject({ my_vote: "broker", votes: { broker: 3 }, likely_broker: true });
+    expect(result.current.book).toHaveLength(1);
+  });
+
+  it("a contact book with no household is empty; any other failure is an error with a retry", async () => {
+    let status = 403;
+    hub(() => (status === 200 ? [200, { contacts: [C] }] : [status, { error: status === 403 ? "Join or create a household first" : "Server error" }]));
+    const { result } = renderHook(() => useFlatMarks("sam"));
+    await act(() => result.current.loadBook());
+    expect(result.current.bookError).toBeNull();
+    status = 500;
+    await act(() => result.current.loadBook());
+    expect(result.current.bookError).toBe("Server error");
+    status = 200;
+    await act(() => result.current.loadBook());
+    expect(result.current.bookError).toBeNull();
+    expect(result.current.book).toHaveLength(1);
+  });
+
+  it("lists: no household reads as empty lists; another failure is an error, and retry reads again", async () => {
+    let status = 403;
+    hub(() => (status === 200 ? [200, { listings: [L] }] : [status, { error: status === 403 ? "Join or create a household first" : "Server error" }]));
+    const { result } = renderHook(() => useFlatLists(0));
+    await waitFor(() => expect(result.current.readAt).toBe(0));
+    expect(result.current.lists.liked).toEqual([]);
+    expect(result.current.error).toBeNull();
+
+    status = 500;
+    const failing = renderHook(() => useFlatLists(0));
+    await waitFor(() => expect(failing.result.current.error).toBe("Server error"));
+    expect(failing.result.current.lists.liked).toBeUndefined(); // never "Liked (0)"
+    status = 200;
+    act(() => failing.result.current.retry());
+    await waitFor(() => expect(failing.result.current.lists.liked).toEqual([L]));
+    expect(failing.result.current.error).toBeNull();
   });
 
   it("rolls back when the hub refuses, and the error takes the toast", async () => {

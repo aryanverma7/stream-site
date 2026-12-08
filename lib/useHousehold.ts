@@ -139,6 +139,8 @@ async function call(url: string, method = "GET", body?: unknown) {
 const message = (e: unknown) => (e instanceof Error ? e.message : "Failed");
 /** A 409: the household or a site sign-in changed under this request (e.g. cancelled by Disconnect or a delete). */
 const conflict = (e: unknown) => (e as { status?: number }).status === 409;
+/** A 403 on a household read: this user is in no household yet, so the list is honestly empty. */
+const noHousehold = (e: unknown) => (e as { status?: number }).status === 403;
 
 export interface Toast {
   text: string;
@@ -160,6 +162,7 @@ export function useFlatMarks(me: string, onConflict?: () => void) {
   const [toast, setToast] = useState<Toast | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
+  const [bookError, setBookError] = useState<string | null>(null);
   const versionRef = useRef(0);
   const bump = () => setVersion(++versionRef.current);
 
@@ -170,13 +173,14 @@ export function useFlatMarks(me: string, onConflict?: () => void) {
   }, [toast]);
 
   const loadBook = useCallback(async () => {
+    setBookError(null);
     try {
       const b = await call("/api/flats/contacts");
       const m: Record<string, Contact> = {};
       for (const c of (b.contacts ?? []) as Contact[]) m[keyOf(c.source, c.listing_id)] = c;
       setContacts((old) => ({ ...old, ...m }));
-    } catch {
-      /* no household yet: an empty book */
+    } catch (e) {
+      if (!noHousehold(e)) setBookError(message(e)); // no household yet: an empty book
     }
   }, []);
 
@@ -232,13 +236,20 @@ export function useFlatMarks(me: string, onConflict?: () => void) {
     );
   };
   // A contact is kept under its own key and, once revealed here, under the listing's key too: every copy changes together.
-  const putContact = (source: string, id: string, f: (c: Contact) => Contact) =>
+  // One not held yet (it came with a listing, revealed by someone else) is added as f(c) under its own key.
+  const putContact = (c: Contact, f: (c: Contact) => Contact) =>
     setContacts((m) => {
       const n = { ...m };
-      for (const [key, x] of Object.entries(m)) if (x.source === source && x.listing_id === id) n[key] = f(x);
+      let found = false;
+      for (const [key, x] of Object.entries(m))
+        if (x.source === c.source && x.listing_id === c.listing_id) {
+          n[key] = f(x);
+          found = true;
+        }
+      if (!found) n[keyOf(c.source, c.listing_id)] = f(c);
       return n;
     });
-  const setContact = (c: Contact) => putContact(c.source, c.listing_id, () => c);
+  const setContact = (c: Contact) => putContact(c, () => c);
 
   const mark = (l: Listing, kind: MarkKind) => {
     const before = l.household ?? EMPTY_COUNTS;
@@ -288,7 +299,7 @@ export function useFlatMarks(me: string, onConflict?: () => void) {
     setContact(applyVote(c, v));
     try {
       const b = await call("/api/flats/votes", "POST", { phone: c.phone, verdict: v, source: c.source, listing_id: c.listing_id });
-      putContact(c.source, c.listing_id, (x) => ({ ...x, votes: b.votes, likely_broker: b.likely_broker }));
+      putContact(applyVote(c, v), (x) => ({ ...x, votes: b.votes, likely_broker: b.likely_broker }));
     } catch (e) {
       setContact(c);
       setToast({ text: message(e), error: true });
@@ -320,26 +331,43 @@ export function useFlatMarks(me: string, onConflict?: () => void) {
     setCounts({});
   };
 
-  return { view, mark, called, hideContact, viewed, reveal, vote, undo, toast, dismiss: () => setToast(null), busy, version, loadBook, book, pending, newSearch };
+  return { view, mark, called, hideContact, viewed, reveal, vote, undo, toast, dismiss: () => setToast(null), busy, version, loadBook, bookError, book, pending, newSearch };
 }
 
 export type FlatMarks = ReturnType<typeof useFlatMarks>;
 
-/** The household's four lists, re-read whenever `version` changes; `readAt` is the version they were read at. */
+/**
+ * The household's four lists, re-read whenever `version` changes; `readAt` is the version they were read at.
+ * `error` is a failed read (never shown as empty lists); `retry` reads again.
+ */
 export function useFlatLists(version: number) {
   const [read, setRead] = useState<{ lists: Partial<Record<ListKind, Listing[]>>; readAt: number }>({ lists: {}, readAt: -1 });
+  const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let alive = true;
-    // A list the hub will not give (no household yet) is an empty list, as for the contact book.
-    const one = (k: ListKind) => call(`/api/flats/lists?kind=${k}`).then((b) => (b.listings ?? []) as Listing[], () => []);
-    Promise.all(LIST_KINDS.map(([k]) => one(k).then((ls) => [k, ls] as const))).then((all) => {
-      if (alive) setRead({ lists: Object.fromEntries(all), readAt: version });
-    });
+    // A list the hub will not give because there is no household yet is an empty list, as for the contact book.
+    const one = (k: ListKind) =>
+      call(`/api/flats/lists?kind=${k}`).then(
+        (b) => (b.listings ?? []) as Listing[],
+        (e) => {
+          if (noHousehold(e)) return [];
+          throw e;
+        },
+      );
+    Promise.all(LIST_KINDS.map(([k]) => one(k).then((ls) => [k, ls] as const))).then(
+      (all) => {
+        if (!alive) return;
+        setRead({ lists: Object.fromEntries(all), readAt: version });
+        setError(null);
+      },
+      (e) => alive && setError(message(e)),
+    );
     return () => {
       alive = false;
     };
-  }, [version]);
-  return read;
+  }, [version, attempt]);
+  return { ...read, error, retry: () => setAttempt((n) => n + 1) };
 }
 
 /** The household (mem), its members and the owner's site sign-ins. */

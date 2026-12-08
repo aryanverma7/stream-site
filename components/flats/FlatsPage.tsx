@@ -19,7 +19,7 @@ import {
 } from "@/lib/useFlatSearch";
 import { inList, LIST_KINDS, useFlatLists, useFlatMarks, useHousehold, type FlatMarks, type ListKind } from "@/lib/useHousehold";
 import { FlatCard, FURNISHING_LABEL, words } from "./FlatCard";
-import { CardHousehold, ContactBook, HouseholdPanel, UndoToast } from "./Household";
+import { CardHousehold, ContactBook, HouseholdPanel, ReadError, UndoToast } from "./Household";
 import { ImportPanel } from "./ImportPanel";
 
 const FONTS = "https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;1,700;1,800&family=Barlow:wght@400;500;600&display=swap";
@@ -268,13 +268,14 @@ function Finder({ me }: { me: FlatMe }) {
 
 /** The household's lists, one tab each with its count; a mark changes them at once. */
 function Lists({ marks, tab, setTab, extra, onOpen }: { marks: FlatMarks; tab: ListKind; setTab: (k: ListKind) => void; extra: (l: Listing, clearDislike?: boolean) => ReactNode; onOpen: (l: Listing) => void }) {
-  const { lists, readAt } = useFlatLists(marks.version);
+  const { lists, readAt, error, retry } = useFlatLists(marks.version);
   const of = (k: ListKind) => (lists[k] ?? []).map((l) => ({ ...marks.view(l, readAt), hidden: false })).filter((l) => inList(l, k));
   const items = LIST_KINDS.map(([k, label]) => [k, `${label} (${lists[k] ? of(k).length : "…"})`] as [ListKind, string]);
   const shown = of(tab);
   return (
     <section aria-label="Lists">
       <Menu small label="Lists" items={items} value={tab} onPick={setTab} />
+      {error && <ReadError what="your lists" error={error} onRetry={retry} />}
       {lists[tab] && shown.length === 0 ? (
         <p className="p3r-note" style={{ marginTop: "1rem" }}>
           Nothing here yet.

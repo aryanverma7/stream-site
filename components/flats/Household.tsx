@@ -187,19 +187,23 @@ function SiteRow({ s, hh, owner }: { s: SiteConn; hh: Household; owner: boolean 
 }
 
 /** Create a household, its members (owner manages), and the owner's site sign-ins. */
+/** A read that failed: what, why, and a Retry. Never shown as an empty result. */
+export function ReadError({ what, error, onRetry }: { what: string; error: string; onRetry: () => void }) {
+  return (
+    <div className="p3r-error" role="alert">
+      Couldn&apos;t read {what}: {error}{" "}
+      <button type="button" className="p3r-small" onClick={onRetry}>
+        Retry
+      </button>
+    </div>
+  );
+}
+
 export function HouseholdPanel({ hh, me }: { hh: Household; me: string }) {
   const [name, setName] = useState("");
   const [user, setUser] = useState("");
   const m = hh.mem;
-  if (hh.loadError)
-    return (
-      <div className="p3r-error" role="alert">
-        Couldn&apos;t read your household: {hh.loadError}{" "}
-        <button type="button" className="p3r-small" onClick={() => hh.reload()}>
-          Retry
-        </button>
-      </div>
-    );
+  if (hh.loadError) return <ReadError what="your household" error={hh.loadError} onRetry={() => void hh.reload()} />;
   if (m === undefined) return <p className="p3r-note">Reading your household…</p>;
   const owner = m?.my_role === "owner";
   const pending = m?.invites ?? [];
@@ -309,8 +313,9 @@ export function ContactBook({ marks }: { marks: FlatMarks }) {
   return (
     <section className="p3r-panel p3r-in" aria-label="Contact book">
       <h3 className="p3r-h">Contact book</h3>
+      {marks.bookError && <ReadError what="the contact book" error={marks.bookError} onRetry={() => void marks.loadBook()} />}
       {marks.pending.length > 0 && <p className="p3r-ok">Who answered? {marks.pending.length} waiting for your answer.</p>}
-      {shown.length === 0 ? (
+      {marks.bookError && shown.length === 0 ? null : shown.length === 0 ? (
         <p className="p3r-note">No numbers yet. Reveal one from a listing.</p>
       ) : (
         <ul className="p3r-book">
