@@ -8,9 +8,11 @@ import { PointsTool } from "./PointsTool";
 import { AgentPicker } from "./AgentPicker";
 import { BreakControl } from "./BreakControl";
 import { GamesPanel } from "./GamesPanel";
+import { ScraperHealthPanel } from "./ScraperHealthPanel";
+import { useScraperHealth } from "@/lib/useScraperHealth";
 import { Ransom } from "../Hero";
 
-type Tab = "status" | "games" | "break" | "agent" | "points" | "logs" | "config";
+type Tab = "status" | "games" | "break" | "agent" | "points" | "logs" | "config" | "scrapers";
 
 /**
  * Channels, ordered by how often they're reached for mid-stream: the wall,
@@ -27,6 +29,7 @@ const TABS: { id: Tab; label: string; hint: string }[] = [
   { id: "config", label: "Config", hint: "Settings, accounts" },
   // Last, so the channels everyone already knows by number keep theirs.
   { id: "games", label: "Games", hint: "Bets, dares" },
+  { id: "scrapers", label: "Scraper health", hint: "Flat finder sources" },
 ];
 
 function useClock(): string {
@@ -48,6 +51,9 @@ function useClock(): string {
 export function AdminDashboard() {
   const [activeTab, setActiveTab] = useState<Tab>("status");
   const clock = useClock();
+  // Polled here, not in the tab, so the unacked badge shows from any tab.
+  const scrapers = useScraperHealth();
+  const unacked = scrapers.health?.unacked ?? 0;
 
   return (
     <div className="flex min-h-screen flex-col bg-ink text-phosphor">
@@ -102,7 +108,14 @@ export function AdminDashboard() {
                   {String(i + 1).padStart(2, "0")}
                 </span>
                 <span className="flex flex-col">
-                  <span className="label text-sm">{tab.label}</span>
+                  <span className="label flex items-center gap-2 text-sm">
+                    {tab.label}
+                    {tab.id === "scrapers" && unacked > 0 && (
+                      <span className="bg-rec px-1.5 text-xs tabular-nums text-ink" aria-label={`${unacked} new alerts`}>
+                        {unacked}
+                      </span>
+                    )}
+                  </span>
                   <span className={`hidden text-xs lg:block ${active ? "text-ink/75" : "text-dim"}`}>
                     {tab.hint}
                   </span>
@@ -121,6 +134,7 @@ export function AdminDashboard() {
             {activeTab === "agent" && <AgentPicker />}
             {activeTab === "break" && <BreakControl />}
             {activeTab === "games" && <GamesPanel />}
+            {activeTab === "scrapers" && <ScraperHealthPanel state={scrapers} />}
           </div>
         </main>
       </div>
