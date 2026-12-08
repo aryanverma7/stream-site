@@ -426,7 +426,7 @@ a.p3r-badge { text-decoration: underline; text-underline-offset: 2px; }
 .p3r-commute caption { text-align: left; font: italic 700 0.95rem "Barlow Condensed", sans-serif; text-transform: uppercase; letter-spacing: 0.08em; color: var(--aqua); padding-bottom: 0.2rem; }
 .p3r-commute caption b { color: #fff; }
 .p3r-commute th, .p3r-commute td { padding: 0.15rem 0.35rem; text-align: right; border-bottom: 1px solid rgba(63, 214, 255, 0.15); }
-.p3r-commute th:first-child, .p3r-commute td:first-of-type, .p3r-commute thead th:nth-child(2) { text-align: left; }
+.p3r-commute th:first-child { text-align: left; }
 .p3r-commute thead th { font: italic 700 0.85rem "Barlow Condensed", sans-serif; text-transform: uppercase; color: var(--muted); }
 .p3r-commute tbody th { font: italic 700 1rem "Barlow Condensed", sans-serif; text-transform: uppercase; color: #fff; vertical-align: top; }
 .p3r-commute td:last-child { color: #fff; font-weight: 600; }

@@ -353,13 +353,13 @@ describe("commute search, offers and sign-in (task 067)", () => {
     expect(ok).toBe(false);
     expect(result.current.error).toBe("Too many searches. Try again in 10 minutes.");
 
-    answer = { status: 400, body: { error: "Add a TomTom key in Settings" } };
+    answer = { status: 400, body: { error: "Add a Google Routes key in Settings" } };
     act(() => result.current.setQuery({ search_mode: "commute" }));
     await act(async () => {
       await result.current.search();
     });
     expect(result.current.keysMissing).toBe(true);
-    expect(result.current.error).toBe("Add a TomTom key in Settings");
+    expect(result.current.error).toBe("Add a Google Routes key in Settings");
   });
 
   it("reads who is signed in, and null on a 401", async () => {

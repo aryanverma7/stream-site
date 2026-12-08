@@ -21,8 +21,8 @@ const LISTING = {
   ],
   commute: {
     people: [
-      { label: "Me", ...times(30, 40), by_provider: { google: times(30, 40), tomtom: times(28, 36) } },
-      { label: "Roommate", ...times(32, 38), by_provider: { google: times(32, 38), tomtom: null } },
+      { label: "Me", ...times(30, 40), by_provider: { google: times(30, 40) } },
+      { label: "Roommate", ...times(32, 38), by_provider: { google: times(32, 38) } },
     ],
     gap_min: 0,
     worst_min: 35,
@@ -106,11 +106,9 @@ describe("FlatsPage", () => {
     expect(screen.getByText("Localities searched: HSR Layout, Koramangala")).toBeTruthy();
     expect(screen.getByText(/Nearby places: Overpass/)).toBeTruthy();
     expect(within(card).getByText("₹40,000 – ₹42,000/mo")).toBeTruthy();
-    // both providers side by side; TomTom gave nothing for the roommate
+    // one row per person, no provider column
     const rows = within(card).getAllByRole("row").map((r) => r.textContent);
-    expect(rows).toContain("MeGoogle304035");
-    expect(rows).toContain("TomTom283632");
-    expect(rows).toContain("TomTom---");
+    expect(rows).toEqual(["WhoInOutAvg", "Me304035", "Roommate323835"]);
     expect(within(card).getAllByText("Approximate").length).toBeGreaterThan(0);
     // the gallery keeps https photos only and drops a broken one
     const photos = within(card).getByRole("region", { name: "Photos (2)" });
@@ -160,7 +158,7 @@ describe("FlatsPage", () => {
         url === "/api/flats/me"
           ? { status: 200, body: { username: "owner", role: "admin" } }
           : init?.method === "POST"
-            ? { status: 400, body: { error: "Add a TomTom or Google Routes key in Settings" } }
+            ? { status: 400, body: { error: "Add a Google Routes key in Settings" } }
             : { status: 200, body: OPTIONS };
       return Promise.resolve({ ok: r.status < 300, status: r.status, json: () => Promise.resolve(r.body) });
     });
