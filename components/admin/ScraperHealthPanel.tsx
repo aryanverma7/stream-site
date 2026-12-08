@@ -86,6 +86,16 @@ export function ScraperHealthPanel({ state }: { state: ScraperHealthState }) {
           </p>
         )}
         {error && <p className="mb-3 text-sm text-rec">Last update failed; showing the previous answer.</p>}
+        {health.browser && (
+          <p className="mb-3 text-sm text-dim">
+            Browser fetcher:{" "}
+            {health.browser.mode === "off"
+              ? "off (99acres and Housing.com need it; see scripts/install_browser.sh)"
+              : health.browser.installed
+                ? `${health.browser.mode}, installed`
+                : `${health.browser.mode} is set but not installed on the hub (run scripts/install_browser.sh there)`}
+          </p>
+        )}
         {sources.length === 0 ? (
           <p className="text-dim">No sources reported.</p>
         ) : (
