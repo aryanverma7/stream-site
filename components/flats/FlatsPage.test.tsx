@@ -211,4 +211,13 @@ describe("FlatsPage", () => {
     expect(await run("admin")).toBe(true);
     expect(await run("flats")).toBe(false);
   });
+
+  it("a saved site the hub no longer offers keeps a checkbox so it can be unticked", async () => {
+    localStorage.setItem("flats.lastSearch", JSON.stringify({ sources: ["nobroker", "acres99"] }));
+    backend({ status: 200, body: { username: "sam", role: "flats" } });
+    render(<FlatsPage />);
+    await screen.findByText("sam");
+    fireEvent.click(screen.getByRole("button", { name: /More filters/ }));
+    expect(screen.getByRole("checkbox", { name: /99acres/ })).toBeTruthy();
+  });
 });
