@@ -9,6 +9,7 @@ import {
   MAX_POLL_FAILS,
   pollDelay,
   retryText,
+  safeStorage,
   sanitizeQuery,
   sortOffers,
   STORAGE_KEY,
@@ -97,6 +98,19 @@ describe("useFlatSearch", () => {
     const again = renderHook(() => useFlatSearch({ pollMs: 5 }));
     expect(again.result.current.query.mode).toBe("buy");
     expect(again.result.current.query.areas).toEqual(["Wakad"]);
+  });
+
+  it("works with site data blocked: reading localStorage throws, the form starts empty and a search still goes out", async () => {
+    vi.spyOn(globalThis, "localStorage", "get").mockImplementation(() => {
+      throw new DOMException("The operation is insecure.", "SecurityError");
+    });
+    expect(safeStorage()).toBeUndefined();
+    const mock = backend({ "GET /api/flats/options": () => ({ body: OPTIONS }), "POST /api/flats/search": () => ({ status: 202, body: { job: "j1" } }) });
+    const { result } = renderHook(() => useFlatSearch({ pollMs: 5 }));
+    expect(result.current.query).toEqual(DEFAULT_QUERY);
+    act(() => result.current.setQuery({ city: "Pune", areas: ["Baner"] }));
+    await act(async () => void (await result.current.search()));
+    expect(mock.mock.calls.some((c) => c[1]?.method === "POST")).toBe(true);
   });
 
   it("keeps polling through a network error, a non-JSON body and a 5xx, saying reconnecting", async () => {

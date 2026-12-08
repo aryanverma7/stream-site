@@ -256,6 +256,15 @@ export function sanitizeQuery(saved: unknown): FlatQuery {
   return out as unknown as FlatQuery;
 }
 
+/** localStorage, or undefined where reading it throws (site data blocked): then the last search is not remembered. */
+export function safeStorage(): Storage | undefined {
+  try {
+    return globalThis.localStorage;
+  } catch {
+    return undefined;
+  }
+}
+
 function loadQuery(storage: Storage | undefined): FlatQuery {
   try {
     return sanitizeQuery(JSON.parse(storage?.getItem(STORAGE_KEY) ?? "null"));
@@ -315,7 +324,7 @@ export function arrange(listings: Listing[], sort: SortKey, text: string): Listi
  * The flats page's data: options, the search form (remembered in localStorage when a search starts),
  * starting a search and polling its job every `pollMs` until it is done or failed.
  */
-export function useFlatSearch({ pollMs = 2000, storage = globalThis.localStorage }: { pollMs?: number; storage?: Storage } = {}) {
+export function useFlatSearch({ pollMs = 2000, storage = safeStorage() }: { pollMs?: number; storage?: Storage } = {}) {
   const [options, setOptions] = useState<FlatOptions | null>(null);
   const [query, setQueryState] = useState<FlatQuery>(() => loadQuery(storage));
   const [job, setJob] = useState<FlatJob | null>(null);
