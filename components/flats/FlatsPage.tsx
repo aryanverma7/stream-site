@@ -584,7 +584,7 @@ function SearchPanel({ options, query: q, setQuery, error, sessionExpired, keysM
       )}
 
       <Field label="Sites">
-        {(options?.scraped ?? ["magicbricks", "nobroker", "squareyards"]).map((src) => (
+        {[...(options?.scraped ?? ["magicbricks", "nobroker", "squareyards"]), ...(admin ? (options?.browser ?? []) : [])].map((src) => (
           <label key={src} className="p3r-check">
             <input type="checkbox" checked={q.sources.includes(src)} onChange={() => setQuery({ sources: toggle(q.sources, src) })} />
             {siteName(src)}

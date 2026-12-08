@@ -28,6 +28,8 @@ export interface ScraperHealth {
   sources?: ScraperSource[];
   alerts?: ScraperAlert[];
   unacked?: number;
+  /** The headless browser: the configured backend, and whether its package is installed (null while off). */
+  browser?: { mode: string; installed: boolean | null };
   /** Set by the hook, not the backend: when this answer arrived (epoch seconds), so a wait can show its reset time. */
   fetched_at?: number;
 }
