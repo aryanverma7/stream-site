@@ -430,7 +430,7 @@ function SearchPanel({ options, query: q, setQuery, error, sessionExpired, keysM
   const extras = [
     q.carpet_min || q.carpet_max, q.furnishing.length, q.must_have.length, q.nearby_required.length, q.tenant, q.posted_by,
     q.society !== DEFAULT_QUERY.society, !commute && q.radius_km !== DEFAULT_QUERY.radius_km, commute && q.max_gap_min !== DEFAULT_QUERY.max_gap_min,
-    q.sources.length !== DEFAULT_QUERY.sources.length || !q.include_imported,
+    q.sources.length !== DEFAULT_QUERY.sources.length || q.sources.some((x) => !DEFAULT_QUERY.sources.includes(x)) || !q.include_imported,
   ].filter(Boolean).length;
   const priceNote = buy && (q.price_min || q.price_max) ? `${q.price_min ? lakhCrore(q.price_min) : "any"} to ${q.price_max ? lakhCrore(q.price_max) : "any"}` : undefined;
 

@@ -84,6 +84,17 @@ describe("FlatsPage", () => {
     fireEvent.click(screen.getByRole("button", { name: /More filters/ }));
     expect(screen.getByLabelText("Radius in km")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /More filters/ }));
+    // the badge counts a folded filter that is set, and a swapped site, not just a changed number of sites
+    expect(screen.getByRole("button", { name: /More filters/ }).querySelector("b")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /More filters/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /NoBroker/ }));
+    fireEvent.click(screen.getByRole("button", { name: /More filters/ }));
+    expect(screen.getByRole("button", { name: /More filters/ }).querySelector("b")?.textContent).toBe("1");
+    // the import panel folds and unfolds by hand
+    fireEvent.click(screen.getByRole("button", { name: /Import a page/ }));
+    expect(screen.getByRole("region", { name: "Import a page" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Hide import" }));
+    expect(screen.queryByRole("region", { name: "Import a page" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Between two offices" }));
     expect((screen.getByLabelText("Office 1 name") as HTMLInputElement).value).toBe("Me");
     expect((screen.getByLabelText("Office 2 name") as HTMLInputElement).value).toBe("Roommate");
