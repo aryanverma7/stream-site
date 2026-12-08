@@ -46,7 +46,7 @@ export function ContactBox({ c, marks, onHide }: { c: Contact; marks: FlatMarks;
 /** The household row on a card: like / dislike with the counts, viewed by, called, and the contact. */
 export function CardHousehold({ l, marks, canReveal, clearDislike = false }: { l: Listing; marks: FlatMarks; canReveal: boolean; clearDislike?: boolean }) {
   const h = l.household!;
-  const busy = marks.busy === `${l.source}:${l.id}`;
+  const busy = marks.busy.includes(`${l.source}:${l.id}`);
   return (
     <div className="p3r-hh">
       <div className="p3r-hh-row">

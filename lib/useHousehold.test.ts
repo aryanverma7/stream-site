@@ -171,6 +171,35 @@ describe("useFlatMarks", () => {
     expect(result.current.pending).toHaveLength(0);
   });
 
+  it("each card's reveal is busy on its own: another one finishing leaves it busy, and a second click sends nothing", async () => {
+    const answers: Record<string, () => void> = {};
+    const mock = vi.fn((_url: string, init?: RequestInit) => {
+      const id = JSON.parse(String(init?.body)).id as string;
+      return new Promise((done) => {
+        answers[id] = () => done({ ok: true, status: 200, json: () => Promise.resolve({ contact: { ...C, listing_id: id } }) });
+      });
+    });
+    global.fetch = asFetchMock(mock);
+    const other = { ...L, id: "2" } as Listing;
+    const { result } = renderHook(() => useFlatMarks("sam"));
+    let first!: Promise<void>, second!: Promise<void>;
+    act(() => void (first = result.current.reveal(L)));
+    act(() => void (second = result.current.reveal(other)));
+    act(() => void result.current.reveal(L)); // clicked again while its reveal is on its way
+    expect(mock).toHaveBeenCalledTimes(2);
+    expect(result.current.busy).toEqual(["nobroker:1", "nobroker:2"]);
+    await act(async () => {
+      answers["2"]();
+      await second;
+    });
+    expect(result.current.busy).toEqual(["nobroker:1"]);
+    await act(async () => {
+      answers["1"]();
+      await first;
+    });
+    expect(result.current.busy).toEqual([]);
+  });
+
   it("a failed reveal says why, with the wait", async () => {
     hub(() => [429, { error: "nobroker refused the hub lately; try again later", retry_after: 1500 }]);
     const { result } = renderHook(() => useFlatMarks("sam"));

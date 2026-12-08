@@ -160,7 +160,8 @@ export function useFlatMarks(me: string, onConflict?: () => void) {
   const [contacts, setContacts] = useState<Record<string, Contact>>({});
   const [stay, setStay] = useState<string[]>([]); // revealed here: the card stays until the next search
   const [toast, setToast] = useState<Toast | null>(null);
-  const [busy, setBusy] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string[]>([]); // listings whose Reveal is in flight
+  const inFlight = useRef(new Set<string>());
   const [version, setVersion] = useState(0);
   const [bookError, setBookError] = useState<string | null>(null);
   const versionRef = useRef(0);
@@ -291,7 +292,9 @@ export function useFlatMarks(me: string, onConflict?: () => void) {
 
   const reveal = async (l: Listing) => {
     const k = keyOf(l.source, l.id);
-    setBusy(k);
+    if (inFlight.current.has(k)) return; // this listing's reveal is already on its way
+    inFlight.current.add(k);
+    setBusy([...inFlight.current]);
     try {
       const b = await call("/api/flats/contacts/reveal", "POST", { source: l.source, id: l.id });
       setContacts((m) => ({ ...m, [k]: b.contact, [keyOf(b.contact.source, b.contact.listing_id)]: b.contact }));
@@ -302,7 +305,8 @@ export function useFlatMarks(me: string, onConflict?: () => void) {
       // e.g. the site was disconnected or the household deleted while the site answered: show the household as it is now.
       if (conflict(e)) onConflict?.();
     } finally {
-      setBusy(null);
+      inFlight.current.delete(k);
+      setBusy([...inFlight.current]);
     }
   };
 

@@ -264,10 +264,10 @@ function loadQuery(storage: Storage | undefined): FlatQuery {
   }
 }
 
-/** Wait before the next poll after `fails` failed polls in a row: doubling, at most 15 s. */
 /** Failed polls in a row (network errors, 5xx) after which the job is given up. */
 export const MAX_POLL_FAILS = 20;
 
+/** Wait before the next poll after `fails` failed polls in a row: doubling, at most 15 s. */
 export const pollDelay = (pollMs: number, fails: number) => Math.min(pollMs * 2 ** fails, 15_000);
 
 /** "₹45,000/mo" when renting; lakh/crore when buying. */
