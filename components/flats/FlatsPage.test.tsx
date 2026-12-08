@@ -214,10 +214,16 @@ describe("FlatsPage", () => {
 
   it("a saved site the hub no longer offers keeps a checkbox so it can be unticked", async () => {
     localStorage.setItem("flats.lastSearch", JSON.stringify({ sources: ["nobroker", "acres99"] }));
-    backend({ status: 200, body: { username: "sam", role: "flats" } });
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      const body = url.includes("/me") ? { username: "sam", role: "flats" } : url.includes("/options") ? { ...OPTIONS, scraped: ["nobroker"] } : {};
+      return { ok: true, status: 200, json: async () => body } as Response;
+    }));
     render(<FlatsPage />);
     await screen.findByText("sam");
     fireEvent.click(screen.getByRole("button", { name: /More filters/ }));
-    expect(screen.getByRole("checkbox", { name: /99acres/ })).toBeTruthy();
+    const box = screen.getByRole("checkbox", { name: /99acres/ }) as HTMLInputElement; // not offered by the hub, still saved
+    expect(box.checked).toBe(true);
+    fireEvent.click(box);
+    expect(box.checked).toBe(false);
   });
 });
