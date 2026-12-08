@@ -111,7 +111,7 @@ export function Suggest({
       {shown.length > 0 && (
         <ul id={`${id}-list`} role="listbox" aria-label={`${label} suggestions`}>
           {shown.map((h, i) => (
-            <li key={h.label} id={`${id}-${i}`} role="option" aria-selected={i === active} onMouseDown={(e) => e.preventDefault()} onClick={() => pick(h)}>
+            <li key={`${i}-${h.label}`} id={`${id}-${i}`} role="option" aria-selected={i === active} onMouseDown={(e) => e.preventDefault()} onClick={() => pick(h)}>
               {h.label}
             </li>
           ))}
