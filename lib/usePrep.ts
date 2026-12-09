@@ -5,11 +5,23 @@ import { applyOp, normalize, type Op, type PrepData } from "./prepPlan";
 
 const CACHE_KEY = "prep.cache";
 
+const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
+
+/** Only ops applyOp can safely run; anything else in a cached queue is dropped. */
+function validOp(o: unknown): o is Op {
+  if (!isObj(o)) return false;
+  if (o.t === "item") return typeof o.id === "string" && o.id !== "__proto__" && isObj(o.patch);
+  if (o.t === "settings") return isObj(o.patch);
+  if (o.t === "log") return isObj(o.entry);
+  if (o.t === "replace") return isObj(o.data);
+  return false;
+}
+
 function readCache(): { rev: number; data: PrepData; pending: Op[] } | null {
   try {
     const raw = JSON.parse(localStorage.getItem(CACHE_KEY) ?? "null");
     if (raw && typeof raw.rev === "number") {
-      return { rev: raw.rev, data: normalize(raw.data), pending: Array.isArray(raw.pending) ? raw.pending.filter((o: Op) => o && typeof o === "object" && "t" in o) : [] };
+      return { rev: raw.rev, data: normalize(raw.data), pending: Array.isArray(raw.pending) ? raw.pending.filter(validOp) : [] };
     }
   } catch {
     /* no cache: fine */
