@@ -82,10 +82,11 @@ async function signedIn(page: Page, job: Record<string, unknown> = { status: "do
 
 async function commuteSearch(page: Page) {
   await page.getByRole("button", { name: "Between two offices" }).click();
-  await page.getByRole("textbox", { name: "City" }).fill("Bangalore");
+  await page.getByRole("combobox", { name: "City" }).fill("Bangalore");
   await page.getByLabel("Office 1 address").fill("Outer Ring Road, Bellandur");
   await page.getByLabel("Office 2 address").fill("ITPL Main Road, Whitefield");
   await page.getByRole("button", { name: "2", exact: true }).click();
+  await page.getByRole("button", { name: /More filters/ }).click();
   await page.getByRole("button", { name: "Metro" }).click();
   await page.getByRole("button", { name: "Search", exact: true }).click();
 }
