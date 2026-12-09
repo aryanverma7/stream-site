@@ -438,6 +438,10 @@ function SearchPanel({ options, query: q, setQuery, error, sessionExpired, keysM
     q.society !== DEFAULT_QUERY.society, !commute && q.radius_km !== DEFAULT_QUERY.radius_km, commute && q.max_gap_min !== DEFAULT_QUERY.max_gap_min,
     q.sources.length !== DEFAULT_QUERY.sources.length || q.sources.some((x) => !DEFAULT_QUERY.sources.includes(x)) || !q.include_imported,
   ].filter(Boolean).length;
+  // Every site offered, plus any saved one that no longer is (browser switched off, another account on this browser):
+  // it keeps a checkbox so it can be unticked, instead of riding along in every search unseen.
+  const base = [...(options?.scraped ?? ["magicbricks", "nobroker", "squareyards"]), ...(admin ? (options?.browser ?? []) : [])];
+  const offered = [...base, ...q.sources.filter((x) => !base.includes(x))];
   const priceNote = buy && (q.price_min || q.price_max) ? `${q.price_min ? lakhCrore(q.price_min) : "any"} to ${q.price_max ? lakhCrore(q.price_max) : "any"}` : undefined;
 
   return (
@@ -584,7 +588,7 @@ function SearchPanel({ options, query: q, setQuery, error, sessionExpired, keysM
       )}
 
       <Field label="Sites">
-        {(options?.scraped ?? ["magicbricks", "nobroker", "squareyards"]).map((src) => (
+        {offered.map((src) => (
           <label key={src} className="p3r-check">
             <input type="checkbox" checked={q.sources.includes(src)} onChange={() => setQuery({ sources: toggle(q.sources, src) })} />
             {siteName(src)}

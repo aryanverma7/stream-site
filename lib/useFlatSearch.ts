@@ -40,6 +40,8 @@ export interface FlatOptions {
   amenities: string[];
   furnishing: string[];
   scraped: string[];
+  /** Sources that need the headless browser; the hub lists them only when one is set up (admin searches only). */
+  browser?: string[];
   imported: string[];
   society: string[];
   tenant: string[];

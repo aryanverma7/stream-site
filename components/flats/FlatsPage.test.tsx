@@ -192,4 +192,38 @@ describe("FlatsPage", () => {
     const alert = await screen.findByRole("alert");
     expect(within(alert).getByRole("link", { name: "Open Settings" }).getAttribute("href")).toBe("/admin");
   });
+
+  it("the browser-only sites are offered to the admin only, and only when the hub lists them", async () => {
+    const withBrowser = { ...OPTIONS, scraped: ["nobroker"], browser: ["acres99", "housing"] };
+    const run = async (role: string) => {
+      const m = vi.fn(async (url: string) => {
+        const body = url.includes("/me") ? { username: "sam", role } : url.includes("/options") ? withBrowser : {};
+        return { ok: true, status: 200, json: async () => body } as Response;
+      });
+      vi.stubGlobal("fetch", m);
+      const view = render(<FlatsPage />);
+      await screen.findByText("sam");
+      fireEvent.click(screen.getByRole("button", { name: /More filters/ }));
+      const seen = screen.queryByRole("checkbox", { name: /99acres/ }) !== null;
+      view.unmount();
+      return seen;
+    };
+    expect(await run("admin")).toBe(true);
+    expect(await run("flats")).toBe(false);
+  });
+
+  it("a saved site the hub no longer offers keeps a checkbox so it can be unticked", async () => {
+    localStorage.setItem("flats.lastSearch", JSON.stringify({ sources: ["nobroker", "acres99"] }));
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      const body = url.includes("/me") ? { username: "sam", role: "flats" } : url.includes("/options") ? { ...OPTIONS, scraped: ["nobroker"] } : {};
+      return { ok: true, status: 200, json: async () => body } as Response;
+    }));
+    render(<FlatsPage />);
+    await screen.findByText("sam");
+    fireEvent.click(screen.getByRole("button", { name: /More filters/ }));
+    const box = screen.getByRole("checkbox", { name: /99acres/ }) as HTMLInputElement; // not offered by the hub, still saved
+    expect(box.checked).toBe(true);
+    fireEvent.click(box);
+    expect(box.checked).toBe(false);
+  });
 });
