@@ -1,5 +1,6 @@
 "use client";
 
+import { GoogleUsageCard } from "./GoogleUsageCard";
 import type { ScraperAlert, ScraperHealthState, ScraperSource, When } from "@/lib/useScraperHealth";
 
 const BUTTON =
@@ -106,6 +107,7 @@ export function ScraperHealthPanel({ state }: { state: ScraperHealthState }) {
           </ul>
         )}
       </section>
+      <GoogleUsageCard refreshKey={health.fetched_at} />
       <section>
         <div className="mb-3 flex flex-wrap items-center gap-3">
           <h3 className="label text-2xl text-phosphor">Alerts</h3>
