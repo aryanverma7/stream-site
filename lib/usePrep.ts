@@ -29,10 +29,20 @@ function readCache(): { rev: number; data: PrepData; pending: Op[] } | null {
   return null;
 }
 
+/** Replays edits; if any throws, the unsaved edits are dropped rather than crashing every load. */
+function replay(data: PrepData, ops: Op[]): PrepData {
+  try {
+    return ops.reduce(applyOp, data);
+  } catch {
+    ops.length = 0;
+    return data;
+  }
+}
+
 /** `data` is the last copy the server confirmed; `pending` the edits not saved yet. */
 function writeCache(rev: number, data: PrepData, pending: Op[]) {
   try {
-    localStorage.setItem(CACHE_KEY, JSON.stringify({ rev, data, pending }));
+    localStorage.setItem(CACHE_KEY, JSON.stringify({ rev, data, pending }, (_k, v) => (v === undefined ? null : v)));
   } catch {
     /* private window or full: the server copy is the real one */
   }
@@ -61,7 +71,7 @@ export function usePrep() {
     try {
       while (pending.current.length) {
         const batch = pending.current.length;
-        const next = pending.current.slice(0, batch).reduce(applyOp, server.current);
+        const next = replay(server.current, pending.current.slice(0, batch));
         const res = await fetch("/api/prep", {
           method: "PUT",
           credentials: "same-origin",
@@ -73,7 +83,7 @@ export function usePrep() {
           if (!body || typeof body.rev !== "number") throw new Error("conflict without data");
           rev.current = body.rev;
           server.current = normalize(body.data);
-          setData(pending.current.reduce(applyOp, server.current));
+          setData(replay(server.current, pending.current));
           continue; // save again on top of the other device's data
         }
         if (!res.ok) throw new Error(`prep save failed: ${res.status}`);
@@ -99,7 +109,7 @@ export function usePrep() {
       rev.current = cached.rev;
       pending.current = cached.pending;
       // eslint-disable-next-line react-hooks/set-state-in-effect -- mount-time load from the offline copy
-      setData(cached.pending.reduce(applyOp, cached.data));
+      setData(replay(cached.data, cached.pending));
     }
     fetch("/api/prep", { credentials: "same-origin" })
       .then((res) => {
@@ -110,7 +120,7 @@ export function usePrep() {
         if (!alive) return;
         rev.current = typeof body.rev === "number" ? body.rev : 0;
         server.current = normalize(body.data);
-        setData(pending.current.reduce(applyOp, server.current));
+        setData(replay(server.current, pending.current));
         writeCache(rev.current, server.current, pending.current);
         if (pending.current.length) {
           setSave("saving");

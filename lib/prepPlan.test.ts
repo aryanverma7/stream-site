@@ -28,7 +28,7 @@ describe("normalize and applyOp", () => {
     expect(d.items.x).toBeUndefined();
     expect(applyOp(a, { t: "settings", patch: { hoursPerDay: 4 } }).settings.hoursPerDay).toBe(4);
     expect(applyOp(a, { t: "log", entry: { at: 1, block: "b1", minutes: 5 } }).log).toHaveLength(1);
-    expect(applyOp(a, { t: "replace", data: d })).toBe(d);
+    expect(applyOp(a, { t: "replace", data: d })).toEqual(d);
   });
 });
 

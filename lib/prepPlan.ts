@@ -53,7 +53,7 @@ export const DEFAULT_SETTINGS: Settings = { start: "2026-12-10", hoursPerDay: 2.
 const num = (v: unknown, lo: number, hi: number, fallback: number) =>
   typeof v === "number" && Number.isFinite(v) && v >= lo && v <= hi ? v : fallback;
 
-const validDay = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`)) && new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10) === v;
+const validDay = (v: unknown): v is string => typeof v === "string" && /^20\d{2}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`)) && new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10) === v;
 const optNum = (v: unknown, lo: number, hi: number) => (typeof v === "number" && Number.isFinite(v) && v >= lo && v <= hi ? v : undefined);
 
 /** One stored item with every field forced to its type; junk fields are dropped. */
@@ -108,15 +108,16 @@ export function normalize(raw: unknown): PrepData {
 }
 
 export function applyOp(data: PrepData, op: Op): PrepData {
+  // normalize last: a cached op with null fields (JSON drops undefined) or odd shapes can never leave bad data behind
   switch (op.t) {
     case "item":
-      return { ...data, items: { ...data.items, [op.id]: { ...data.items[op.id], ...op.patch } } };
+      return normalize({ ...data, items: { ...data.items, [op.id]: { ...data.items[op.id], ...op.patch } } });
     case "settings":
-      return { ...data, settings: { ...data.settings, ...op.patch } };
+      return normalize({ ...data, settings: { ...data.settings, ...op.patch } });
     case "log":
-      return { ...data, log: [...data.log, op.entry] };
+      return normalize({ ...data, log: [...data.log, op.entry] });
     case "replace":
-      return op.data;
+      return normalize(op.data);
   }
 }
 

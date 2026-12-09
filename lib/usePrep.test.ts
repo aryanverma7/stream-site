@@ -86,10 +86,11 @@ describe("usePrep unsaved edits", () => {
   });
 
   it("drops cached edits it cannot apply", async () => {
-    localStorage.setItem("prep.cache", JSON.stringify({ rev: 1, data: {}, pending: [{ t: "item" }, { t: "item", id: "a", patch: 5 }, { t: "nope" }, null, { t: "item", id: "ok", patch: { attempts: 2 } }] }));
+    localStorage.setItem("prep.cache", JSON.stringify({ rev: 1, data: {}, pending: [{ t: "item" }, { t: "item", id: "a", patch: 5 }, { t: "nope" }, null, { t: "replace", data: {} }, { t: "settings", patch: { start: "x" } }, { t: "log", entry: { bad: 1 } }, { t: "item", id: "ok", patch: { attempts: 2 } }] }));
     vi.stubGlobal("fetch", asFetchMock(vi.fn(async () => { throw new Error("offline"); })));
     const { result } = renderHook(() => usePrep());
     await waitFor(() => expect(result.current.loading).toBe(false));
     expect(result.current.data.items.ok.attempts).toBe(2);
+    expect(result.current.data.settings.start).toBe("2026-12-10");
   });
 });
