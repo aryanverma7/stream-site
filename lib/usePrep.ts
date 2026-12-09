@@ -69,7 +69,7 @@ export function usePrep() {
   const edit = useRef(true);
 
   const flush = useCallback(async () => {
-    if (flushing.current) return;
+    if (flushing.current || !edit.current) return;
     flushing.current = true;
     try {
       while (pending.current.length) {
@@ -110,7 +110,7 @@ export function usePrep() {
     if (cached) {
       server.current = cached.data;
       rev.current = cached.rev;
-      pending.current = cached.canEdit ? cached.pending : [];
+      pending.current = cached.pending; // kept even when view only: an expired admin session must not lose edits
       edit.current = cached.canEdit;
       // eslint-disable-next-line react-hooks/set-state-in-effect -- mount-time load from the offline copy
       setCanEdit(cached.canEdit);
@@ -126,12 +126,11 @@ export function usePrep() {
         if (!alive) return;
         edit.current = body.canEdit !== false; // an older backend only ever answered the admin
         setCanEdit(edit.current);
-        if (!edit.current) pending.current = [];
         rev.current = typeof body.rev === "number" ? body.rev : 0;
         server.current = normalize(body.data);
         setData(replay(server.current, pending.current));
         writeCache(rev.current, server.current, pending.current, edit.current);
-        if (pending.current.length) {
+        if (pending.current.length && edit.current) {
           setSave("saving");
           void flush(); // edits that did not save last time
         }

@@ -256,10 +256,17 @@ export function PrepPage() {
   }
 
   useEffect(() => {
-    if (canEdit) return;
-    root.current?.querySelectorAll<HTMLInputElement>("input, select, textarea, button").forEach((el) => {
-      if (!el.hasAttribute("data-nav")) el.disabled = true;
-    });
+    const el = root.current;
+    if (canEdit || !el) return;
+    // View only: disable every edit control, including those that mount later (an expanded block or row).
+    const lock = () =>
+      el.querySelectorAll<HTMLInputElement>("input, select, textarea, button").forEach((c) => {
+        if (!c.hasAttribute("data-nav")) c.disabled = true;
+      });
+    lock();
+    const watch = new MutationObserver(lock);
+    watch.observe(el, { childList: true, subtree: true });
+    return () => watch.disconnect();
   });
 
   if (loading) return <p className="p-6 text-dim">Loading the plan…</p>;
