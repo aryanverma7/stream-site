@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import "./prep-theme.css";
 import { ROADMAP, type Block, type Problem, type Video } from "@/lib/prepRoadmap";
 import {
   NO_FILTERS,
@@ -256,6 +257,7 @@ export function PrepPage() {
   if (loading) return <p className="p-6 text-dim">Loading your plan…</p>;
 
   return (
+    <div className="p4">
     <main className="mx-auto max-w-5xl p-4 text-paper">
       <header className="mb-4 flex flex-wrap items-end justify-between gap-2">
         <div>
@@ -445,5 +447,6 @@ export function PrepPage() {
         </section>
       ))}
     </main>
+    </div>
   );
 }
