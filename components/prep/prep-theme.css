@@ -1,5 +1,6 @@
-/* Persona 4 look for /prep only: yellow on black, Midnight Channel stripes.
-   The page uses the site's tokens, so overriding them on .p4 re-themes it. */
+/* Persona 4 look for /prep only: Midnight Channel yellow on black, TV static,
+   slanted panels, shaking title. Overriding the site's tokens on .p4 re-themes
+   every utility the page already uses. */
 .p4 {
   --ink: #090905;
   --bezel: #14130a;
@@ -10,14 +11,112 @@
   --field-deep: #c9a400;
   --blood: #7a6600;
   --paper: #fffbe6;
-  --dim: #cfc58a;
-  background:
-    repeating-linear-gradient(135deg, rgb(255 214 10 / 0.06) 0 14px, transparent 14px 28px),
-    var(--ink);
+  --dim: #d6cc8f;
+  position: relative;
   min-height: 100vh;
+  overflow-x: clip;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgb(255 214 10 / 0.16), transparent 60%),
+    repeating-linear-gradient(135deg, rgb(255 214 10 / 0.07) 0 18px, transparent 18px 36px),
+    var(--ink);
+  background-size: auto, 51px 51px, auto;
 }
-.p4 h1,
-.p4 h2 {
+/* TV static + scanlines over everything, never blocking clicks */
+.p4::before,
+.p4::after {
+  content: "";
+  position: fixed;
+  inset: -6%;
+  pointer-events: none;
+  z-index: 50;
+}
+.p4::before {
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 .85  0 0 0 0 0  0 0 0 .9 0'/></filter><rect width='200' height='200' filter='url(%23n)'/></svg>");
+  opacity: 0.07;
+  animation: p4-static 0.5s steps(5) infinite;
+}
+.p4::after {
+  background: repeating-linear-gradient(0deg, rgb(0 0 0 / 0.22) 0 1px, transparent 1px 3px);
+}
+@keyframes p4-static {
+  0% { transform: translate(0, 0); }
+  20% { transform: translate(-2%, 1%); }
+  40% { transform: translate(1%, -2%); }
+  60% { transform: translate(-1%, 2%); }
+  80% { transform: translate(2%, 1%); }
+  100% { transform: translate(0, 0); }
+}
+
+.p4 main { position: relative; z-index: 1; }
+
+/* title: black slab behind yellow italic, with an occasional glitch shake */
+.p4 h1 {
+  display: inline-block;
+  padding: 0.1em 0.5em;
+  background: var(--field);
+  color: #090905;
   font-style: italic;
   letter-spacing: 0.04em;
+  transform: skewX(-12deg);
+  box-shadow: 6px 6px 0 #000, 6px 6px 0 2px var(--field-deep);
+  animation: p4-glitch 5s infinite;
+}
+@keyframes p4-glitch {
+  0%, 92%, 100% { transform: skewX(-12deg); }
+  93% { transform: skewX(-12deg) translate(-4px, 1px); clip-path: inset(0 0 40% 0); }
+  95% { transform: skewX(-12deg) translate(5px, -1px); clip-path: inset(50% 0 0 0); }
+  97% { transform: skewX(-12deg); clip-path: none; }
+}
+.p4 h2 {
+  display: inline-block;
+  padding: 0 0.6em;
+  background: var(--field);
+  color: #090905;
+  font-style: italic;
+  transform: skewX(-10deg);
+}
+
+/* panels: hard yellow edge and offset shadow, lift on hover, slide in on load */
+.p4 .border-seam.bg-bezel,
+.p4 section.border {
+  border: 2px solid var(--field);
+  border-radius: 0;
+  box-shadow: 5px 5px 0 var(--field-deep);
+  transition: transform 0.15s, box-shadow 0.15s;
+  animation: p4-in 0.45s cubic-bezier(0.2, 1.3, 0.4, 1) backwards;
+}
+.p4 .border-seam.bg-bezel:hover {
+  transform: translate(-2px, -2px) skewX(-1deg);
+  box-shadow: 8px 8px 0 var(--field);
+}
+@keyframes p4-in {
+  from { opacity: 0; transform: translateX(-40px) skewX(-8deg); }
+  to { opacity: 1; transform: none; }
+}
+
+/* progress fills: moving barber-pole stripes */
+.p4 .bg-field {
+  background-image: repeating-linear-gradient(135deg, rgb(0 0 0 / 0.22) 0 8px, transparent 8px 16px);
+  background-size: 22px 22px;
+  animation: p4-stripe 0.8s linear infinite;
+}
+@keyframes p4-stripe {
+  to { background-position: 22px 0; }
+}
+
+/* controls */
+.p4 button {
+  transition: background 0.1s, color 0.1s, transform 0.1s;
+}
+.p4 button:hover:not(:disabled) {
+  background: var(--field);
+  color: #090905;
+  transform: skewX(-8deg) scale(1.05);
+}
+.p4 a:hover { color: var(--field-hot); text-decoration-thickness: 2px; }
+.p4 input[type="checkbox"] { accent-color: var(--field); width: 1.1em; height: 1.1em; }
+.p4 ::selection { background: var(--field); color: #090905; }
+
+@media (prefers-reduced-motion: reduce) {
+  .p4::before, .p4 h1, .p4 .bg-field, .p4 .border-seam.bg-bezel, .p4 section.border { animation: none; }
 }

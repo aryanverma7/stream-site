@@ -138,7 +138,7 @@ function ProblemRow({ p, it, onPatch }: { p: Problem; it: ItemState | undefined;
         </button>
       </div>
       {open && (
-        <div className="mt-1 grid gap-2 text-xs sm:grid-cols-4">
+        <div className="mt-1 grid gap-2 text-xs sm:grid-cols-2 lg:grid-cols-4">
           <label>
             Attempts
             <input type="number" min={0} className="ml-1 w-14 bg-bezel-2" value={it?.attempts ?? 0} onChange={(e) => onPatch({ attempts: Math.max(0, Number(e.target.value) || 0) })} />
@@ -258,7 +258,7 @@ export function PrepPage() {
 
   return (
     <div className="p4">
-    <main className="mx-auto max-w-5xl p-4 text-paper">
+    <main className="mx-auto w-full max-w-[1800px] px-4 py-6 text-paper sm:px-8 xl:px-12">
       <header className="mb-4 flex flex-wrap items-end justify-between gap-2">
         <div>
           <h1 className="text-3xl font-bold uppercase">Interview prep</h1>
@@ -274,7 +274,7 @@ export function PrepPage() {
         </p>
       </header>
 
-      <div className="mb-4 grid gap-3 sm:grid-cols-4">
+      <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <div className="border border-seam bg-bezel p-3">
           <div className="text-xs text-dim">Finish date</div>
           <div className="text-xl font-bold">{fc.finish}</div>
