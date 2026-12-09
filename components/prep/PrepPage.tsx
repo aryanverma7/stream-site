@@ -258,7 +258,8 @@ export function PrepPage() {
   useEffect(() => {
     const el = root.current;
     if (canEdit || !el) return;
-    // View only: disable every edit control, including those that mount later (an expanded block or row).
+    // View only (the server enforces it too: PUT /api/prep is admin only in stream-backend prep_api.put_state).
+    // Disable every edit control, including those that mount later (an expanded block or row).
     const lock = () =>
       el.querySelectorAll<HTMLInputElement>("input, select, textarea, button").forEach((c) => {
         if (!c.hasAttribute("data-nav")) c.disabled = true;
@@ -272,7 +273,7 @@ export function PrepPage() {
   if (loading) return <p className="p-6 text-dim">Loading the plan…</p>;
 
   return (
-    <div className={canEdit ? "p4" : "p4 ro"} ref={root}>
+    <div className="p4" ref={root}>
     <main className="mx-auto w-full max-w-[1800px] px-4 py-6 text-paper sm:px-8 xl:px-12">
       <header className="mb-4 flex flex-wrap items-end justify-between gap-2">
         <div>
@@ -280,14 +281,16 @@ export function PrepPage() {
           <p className="text-dim">SDE-2 roadmap · {Math.round(prog.pct)}% done · {h1(prog.remaining)} left</p>
         </div>
         {!canEdit && <p className="text-dim">View only</p>}
-{canEdit && (        <p role="status" className={save === "error" ? "text-rec" : "text-dim"}>
+        {canEdit && (
+          <p role="status" className={save === "error" ? "text-rec" : "text-dim"}>
             {save === "saving" ? "Saving…" : save === "error" ? "Not saved. " : "Saved"}
             {save === "error" && (
               <button className="underline" onClick={() => void retry()}>
                 Retry
               </button>
             )}
-          </p>)}
+          </p>
+        )}
       </header>
 
       <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">

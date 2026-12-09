@@ -62,7 +62,7 @@ describe("PrepPage", () => {
     expect((screen.getByRole("button", { name: /reset progress/i }) as HTMLButtonElement).disabled).toBe(true);
     expect(puts.length).toBe(0);
     // a row opened later is locked too
-    fireEvent.click(screen.getAllByRole("button", { name: /details|more|notes/i, expanded: false })[0]);
+    fireEvent.click(screen.getAllByRole("button", { name: "Details", expanded: false })[0]);
     await waitFor(() => expect(screen.getAllByLabelText(/notes on/i).every((n) => (n as HTMLTextAreaElement).disabled)).toBe(true));
   });
 });
