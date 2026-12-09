@@ -107,6 +107,7 @@ export function usePrep() {
   const dispatch = useCallback(
     (op: Op) => {
       pending.current.push(op);
+      writeCache(rev.current, pending.current.reduce(applyOp, server.current));
       setData((d) => applyOp(d, op));
       setSave("saving");
       void flush();

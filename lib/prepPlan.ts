@@ -53,19 +53,56 @@ export const DEFAULT_SETTINGS: Settings = { start: "2026-12-10", hoursPerDay: 2.
 const num = (v: unknown, lo: number, hi: number, fallback: number) =>
   typeof v === "number" && Number.isFinite(v) && v >= lo && v <= hi ? v : fallback;
 
+const validDay = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`)) && new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10) === v;
+const optNum = (v: unknown, lo: number, hi: number) => (typeof v === "number" && Number.isFinite(v) && v >= lo && v <= hi ? v : undefined);
+
+/** One stored item with every field forced to its type; junk fields are dropped. */
+function cleanItem(raw: unknown): ItemState | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const r = raw as Record<string, unknown>;
+  const out: ItemState = {};
+  const done = optNum(r.done, 1, 1e14);
+  if (done !== undefined) out.done = done;
+  if (r.status === "todo" || r.status === "solved" || r.status === "revisit") out.status = r.status;
+  const attempts = optNum(r.attempts, 0, 1e6);
+  if (attempts !== undefined) out.attempts = attempts;
+  const minutes = optNum(r.minutes, 0, 1e7);
+  if (minutes !== undefined) out.minutes = minutes;
+  const feel = optNum(r.feel, 1, 5);
+  if (feel !== undefined) out.feel = feel;
+  if (typeof r.note === "string") out.note = r.note.slice(0, 5000);
+  const stage = optNum(r.stage, 0, REVISION_DAYS.length - 1);
+  if (stage !== undefined) out.stage = Math.floor(stage);
+  if (validDay(r.due)) out.due = r.due;
+  return out;
+}
+
+/** True when a parsed file looks like a progress export (an object with `items` or `settings`). */
+export const looksLikePrep = (raw: unknown) =>
+  !!raw && typeof raw === "object" && !Array.isArray(raw) && ("items" in raw || "settings" in raw);
+
 /** Anything (server data, an imported file, nothing) into a usable PrepData. */
 export function normalize(raw: unknown): PrepData {
   const r = (raw && typeof raw === "object" ? raw : {}) as Partial<PrepData>;
   const s = (r.settings && typeof r.settings === "object" ? r.settings : {}) as Partial<Settings>;
+  const items: Record<string, ItemState> = {};
+  if (r.items && typeof r.items === "object" && !Array.isArray(r.items)) {
+    for (const [id, v] of Object.entries(r.items)) {
+      const it = cleanItem(v);
+      if (it) items[id] = it;
+    }
+  }
   return {
     settings: {
-      start: typeof s.start === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s.start) ? s.start : DEFAULT_SETTINGS.start,
+      start: validDay(s.start) ? s.start : DEFAULT_SETTINGS.start,
       hoursPerDay: num(s.hoursPerDay, 0.25, 24, DEFAULT_SETTINGS.hoursPerDay),
       daysOff: Math.round(num(s.daysOff, 0, 6, DEFAULT_SETTINGS.daysOff)),
-      language: typeof s.language === "string" ? s.language : "",
+      language: typeof s.language === "string" ? s.language.slice(0, 40) : "",
     },
-    items: r.items && typeof r.items === "object" && !Array.isArray(r.items) ? r.items : {},
-    log: Array.isArray(r.log) ? r.log.filter((e) => e && typeof e.minutes === "number" && typeof e.block === "string") : [],
+    items,
+    log: Array.isArray(r.log)
+      ? r.log.filter((e) => e && typeof e.minutes === "number" && Number.isFinite(e.minutes) && e.minutes >= 0 && typeof e.block === "string" && typeof e.at === "number" && Number.isFinite(e.at))
+      : [],
   };
 }
 

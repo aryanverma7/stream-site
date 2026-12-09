@@ -10,6 +10,7 @@ import {
   dayOf,
   forecast,
   isDone,
+  looksLikePrep,
   nextUp,
   normalize,
   progress,
@@ -45,6 +46,17 @@ function BarView({ label, bar, text }: { label: string; bar: Bar; text?: string 
       </div>
     </div>
   );
+}
+
+/** Keeps what is typed until blur, so "0.5" can be typed through "0." without snapping back. */
+function HoursInput({ value, onCommit }: { value: number; onCommit: (n: number) => void }) {
+  const [text, setText] = useState<string | null>(null);
+  const commit = () => {
+    const n = Number(text);
+    if (text !== null && Number.isFinite(n) && n >= 0.25) onCommit(Math.min(24, n));
+    setText(null);
+  };
+  return <input type="number" min={0.25} max={24} step={0.25} className="ml-1 w-16 bg-bezel-2 p-1" value={text ?? value} onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === "Enter" && commit()} />;
 }
 
 function Stopwatch({ blocks, onLog }: { blocks: Block[]; onLog: (block: string, minutes: number) => void }) {
@@ -136,7 +148,7 @@ function ProblemRow({ p, it, onPatch }: { p: Problem; it: ItemState | undefined;
           </label>
           <label>
             Felt (1-5)
-            <input type="number" min={1} max={5} className="ml-1 w-12 bg-bezel-2" value={it?.feel ?? ""} onChange={(e) => onPatch({ feel: Math.min(5, Math.max(1, Number(e.target.value) || 1)) })} />
+            <input type="number" min={1} max={5} className="ml-1 w-12 bg-bezel-2" value={it?.feel ?? ""} onChange={(e) => onPatch({ feel: e.target.value === "" ? undefined : Math.min(5, Math.max(1, Number(e.target.value) || 1)) })} />
           </label>
           <textarea aria-label={`Notes on ${p.title}`} className="bg-bezel-2 p-1 sm:col-span-4" rows={2} placeholder="What was the trick?" value={it?.note ?? ""} onChange={(e) => onPatch({ note: e.target.value })} />
         </div>
@@ -228,7 +240,13 @@ export function PrepPage() {
   async function importJson(file: File | undefined) {
     if (!file) return;
     try {
-      dispatch({ t: "replace", data: normalize(JSON.parse(await file.text())) });
+      const raw = JSON.parse(await file.text());
+      if (!looksLikePrep(raw)) {
+        setImportError("That file is not a progress export.");
+        return;
+      }
+      if (!window.confirm("Replace ALL your progress with this file?")) return;
+      dispatch({ t: "replace", data: normalize(raw) });
       setImportError("");
     } catch {
       setImportError("That file is not a progress export.");
@@ -343,7 +361,7 @@ export function PrepPage() {
         </label>
         <label>
           Hours/day
-          <input type="number" min={0.25} max={24} step={0.25} className="ml-1 w-16 bg-bezel-2 p-1" value={s.hoursPerDay} onChange={(e) => Number(e.target.value) >= 0.25 && dispatch({ t: "settings", patch: { hoursPerDay: Math.min(24, Number(e.target.value)) } })} />
+          <HoursInput value={s.hoursPerDay} onCommit={(n) => dispatch({ t: "settings", patch: { hoursPerDay: n } })} />
         </label>
         <label>
           Days off/week

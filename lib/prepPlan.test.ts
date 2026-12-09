@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Phase } from "./prepRoadmap";
 import {
-  DEFAULT_SETTINGS, NO_FILTERS, addDays, applyOp, finishDate, forecast, isWorkDay, normalize, progress, revisedPatch,
+  DEFAULT_SETTINGS, NO_FILTERS, looksLikePrep, addDays, applyOp, finishDate, forecast, isWorkDay, normalize, progress, revisedPatch,
   revisionQueue, statusPatch, streak, todayPlan, visibleProblems, workDaysBetween, type PrepData,
 } from "./prepPlan";
 
@@ -92,5 +92,26 @@ describe("today plan and filters", () => {
     expect(visibleProblems(b, { "lc-1": { status: "solved" } }, { ...NO_FILTERS, status: "solved" })?.map((p) => p.id)).toEqual(["lc-1"]);
     expect(visibleProblems(b, {}, { ...NO_FILTERS, topic: "U" })).toBeNull();
     expect(visibleProblems(b, {}, { ...NO_FILTERS, q: "zzz" })).toBeNull();
+  });
+});
+
+describe("normalize hardening", () => {
+  it("drops non-object items, coerces field types and rejects an impossible start date", () => {
+    const n = normalize({
+      settings: { start: "2026-99-99" },
+      items: { a: null, b: "x", c: { minutes: "30", done: "1", due: 5, attempts: 2, feel: 9, stage: 99 }, d: { minutes: 30, due: "2026-12-11" } },
+      log: [{ at: 1, block: "b", minutes: "5" }, { at: 1, block: "b", minutes: 5 }],
+    });
+    expect(n.settings.start).toBe(DEFAULT_SETTINGS.start);
+    expect(Object.keys(n.items).sort()).toEqual(["c", "d"]);
+    expect(n.items.c).toEqual({ attempts: 2 });
+    expect(n.items.d).toEqual({ minutes: 30, due: "2026-12-11" });
+    expect(n.log).toHaveLength(1);
+    expect(forecast(tiny, n, "2026-12-14").loggedHours).toBeCloseTo((5 + 30) / 60);
+  });
+  it("tells a progress export from other json", () => {
+    expect(looksLikePrep({ items: {} })).toBe(true);
+    expect(looksLikePrep({})).toBe(false);
+    expect(looksLikePrep([])).toBe(false);
   });
 });
