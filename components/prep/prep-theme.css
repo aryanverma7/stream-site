@@ -117,6 +117,76 @@
 .p4 input[type="checkbox"] { accent-color: var(--field); width: 1.1em; height: 1.1em; }
 .p4 ::selection { background: var(--field); color: #090905; }
 
+
+
+/* fonts: Anton for titles, Bebas for numbers, italic Archivo for the rest (all already loaded by the site) */
+.p4 { font-family: var(--font-sans); font-style: italic; font-weight: 600; }
+.p4 h1, .p4 h2, .p4 h3 { font-family: var(--font-stencil); font-weight: 400; text-transform: uppercase; }
+.p4 h1 { font-size: 2.6rem; }
+.p4 h3 { color: var(--field); letter-spacing: 0.06em; }
+.p4 .text-xs.text-dim { text-transform: uppercase; letter-spacing: 0.12em; font-family: var(--font-tag); font-style: normal; }
+.p4 .text-xl.font-bold, .p4 .text-3xl.font-bold {
+  font-family: var(--font-osd);
+  font-weight: 400;
+  font-size: 2.1rem;
+  line-height: 1;
+  color: var(--field);
+  text-shadow: 3px 3px 0 #000;
+}
+.p4 input, .p4 select, .p4 textarea {
+  font-style: normal;
+  background: var(--bezel-2);
+  border: 1px solid var(--seam);
+  color: var(--paper);
+}
+.p4 input:focus, .p4 select:focus, .p4 textarea:focus { outline: 2px solid var(--field); outline-offset: 1px; }
+
+/* stat tiles: alternate tilt, yellow tab on top, number pops in */
+.p4 .grid > .border-seam.bg-bezel { border-top-width: 10px; }
+.p4 .grid > .border-seam.bg-bezel:nth-child(odd) { rotate: -0.6deg; }
+.p4 .grid > .border-seam.bg-bezel:nth-child(even) { rotate: 0.6deg; }
+.p4 .grid > .border-seam.bg-bezel .text-xl { animation: p4-pop 0.5s cubic-bezier(0.2, 1.6, 0.4, 1) 0.3s backwards; }
+@keyframes p4-pop { from { transform: scale(0.3) skewX(-20deg); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* problem and video rows: yellow bar slides in, row nudges */
+.p4 li.border-t { border-color: var(--seam); position: relative; transition: transform 0.12s, background 0.12s; }
+.p4 li.border-t::before {
+  content: "";
+  position: absolute; left: 0; top: 0; bottom: 0; width: 0;
+  background: var(--field);
+  transition: width 0.12s;
+}
+.p4 li.border-t:hover { transform: translateX(6px); background: rgb(255 214 10 / 0.08); }
+.p4 li.border-t:hover::before { width: 5px; transform: translateX(-6px); }
+
+/* chips and difficulty tags: slanted labels */
+.p4 span.bg-bezel-2 { transform: skewX(-12deg); border: 1px solid var(--seam); }
+.p4 .text-rec, .p4 .text-amber, .p4 .text-signal { font-family: var(--font-tag); font-style: normal; letter-spacing: 0.06em; }
+
+/* checkboxes: yellow box, black tick, pop when ticked */
+.p4 input[type="checkbox"] {
+  appearance: none;
+  width: 1.3em; height: 1.3em;
+  display: inline-grid; place-content: center;
+  border: 2px solid var(--field);
+  background: #000;
+  transform: skewX(-10deg);
+  cursor: pointer;
+}
+.p4 input[type="checkbox"]::after {
+  content: "";
+  width: 0.7em; height: 0.7em;
+  background: var(--field);
+  clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0, 43% 62%);
+  transform: scale(0);
+}
+.p4 input[type="checkbox"]:checked { background: var(--field); }
+.p4 input[type="checkbox"]:checked::after { background: #000; animation: p4-tick 0.25s cubic-bezier(0.2, 1.8, 0.4, 1) forwards; }
+@keyframes p4-tick { from { transform: scale(0) rotate(-30deg); } to { transform: scale(1); } }
+
 @media (prefers-reduced-motion: reduce) {
-  .p4::before, .p4 h1, .p4 .bg-field, .p4 .border-seam.bg-bezel, .p4 section.border { animation: none; }
+  .p4::before, .p4 h1, .p4 .bg-field, .p4 .border-seam.bg-bezel, .p4 section.border,
+  .p4 .grid > .border-seam.bg-bezel .text-xl, .p4 input[type="checkbox"]:checked::after { animation: none; }
+  .p4 input[type="checkbox"]:checked::after { transform: scale(1); }
+  .p4 button:hover:not(:disabled), .p4 .border-seam.bg-bezel:hover, .p4 li.border-t:hover { transform: none; }
 }
