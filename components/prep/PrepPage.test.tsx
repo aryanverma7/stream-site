@@ -1,0 +1,46 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { PrepPage } from "./PrepPage";
+import { asFetchMock } from "@/lib/testUtils";
+
+let puts: { rev: number; data: { items: Record<string, { status?: string }> } }[] = [];
+beforeEach(() => {
+  localStorage.clear();
+  puts = [];
+  vi.stubGlobal("fetch", asFetchMock(vi.fn(async (_u: string, init?: RequestInit) => {
+    if (init?.method === "PUT") {
+      puts.push(JSON.parse(String(init.body)));
+      return { ok: true, status: 200, json: async () => ({ rev: 1 }) };
+    }
+    return { ok: true, status: 200, json: async () => ({ rev: 0, data: {} }) };
+  })));
+});
+
+describe("PrepPage", () => {
+  it("shows the dashboard and the roadmap", async () => {
+    render(<PrepPage />);
+    expect(await screen.findByRole("heading", { name: /interview prep/i })).toBeTruthy();
+    expect(screen.getByText(/finish date/i)).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Today" })).toBeTruthy();
+    expect(screen.getAllByRole("progressbar").length).toBeGreaterThan(3);
+  });
+
+  it("ticks a problem and saves it", async () => {
+    render(<PrepPage />);
+    await screen.findByRole("heading", { name: /interview prep/i });
+    fireEvent.change(screen.getByLabelText("Search"), { target: { value: "two sum" } });
+    const box = (await screen.findAllByRole("checkbox", { name: /solved two sum/i }))[0];
+    fireEvent.click(box);
+    await waitFor(() => expect(puts.length).toBe(1));
+    expect(puts[0].data.items["lc-1"].status).toBe("solved");
+  });
+
+  it("only enables Reset after typing RESET", async () => {
+    render(<PrepPage />);
+    await screen.findByRole("heading", { name: /interview prep/i });
+    const btn = screen.getByRole("button", { name: /reset progress/i }) as HTMLButtonElement;
+    expect(btn.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText(/type reset/i), { target: { value: "RESET" } });
+    expect(btn.disabled).toBe(false);
+  });
+});

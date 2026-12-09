@@ -1,0 +1,118 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { applyOp, normalize, type Op, type PrepData } from "./prepPlan";
+
+const CACHE_KEY = "prep.cache";
+
+function readCache(): { rev: number; data: PrepData } | null {
+  try {
+    const raw = JSON.parse(localStorage.getItem(CACHE_KEY) ?? "null");
+    if (raw && typeof raw.rev === "number") return { rev: raw.rev, data: normalize(raw.data) };
+  } catch {
+    /* no cache: fine */
+  }
+  return null;
+}
+
+function writeCache(rev: number, data: PrepData) {
+  try {
+    localStorage.setItem(CACHE_KEY, JSON.stringify({ rev, data }));
+  } catch {
+    /* private window or full: the server copy is the real one */
+  }
+}
+
+export type SaveState = "idle" | "saving" | "error";
+
+/**
+ * /prep state. Every change is an Op applied locally at once (optimistic) and
+ * then saved with the revision we last saw. A 409 means another device saved
+ * first: take its data, re-apply the ops not yet saved, and save again.
+ * localStorage keeps a copy so the page opens offline.
+ */
+export function usePrep() {
+  const [data, setData] = useState<PrepData>(() => normalize(null));
+  const [loading, setLoading] = useState(true);
+  const [save, setSave] = useState<SaveState>("idle");
+  const rev = useRef(0);
+  const pending = useRef<Op[]>([]);
+  const server = useRef<PrepData>(normalize(null));
+  const flushing = useRef(false);
+
+  const flush = useCallback(async () => {
+    if (flushing.current) return;
+    flushing.current = true;
+    try {
+      while (pending.current.length) {
+        const batch = pending.current.length;
+        const next = pending.current.slice(0, batch).reduce(applyOp, server.current);
+        const res = await fetch("/api/prep", {
+          method: "PUT",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ rev: rev.current, data: next }),
+        });
+        if (res.status === 409) {
+          const body = await res.json().catch(() => null);
+          if (!body || typeof body.rev !== "number") throw new Error("conflict without data");
+          rev.current = body.rev;
+          server.current = normalize(body.data);
+          setData(pending.current.reduce(applyOp, server.current));
+          continue; // save again on top of the other device's data
+        }
+        if (!res.ok) throw new Error(`prep save failed: ${res.status}`);
+        const ok = await res.json();
+        rev.current = typeof ok.rev === "number" ? ok.rev : rev.current + 1;
+        server.current = next;
+        pending.current = pending.current.slice(batch);
+        writeCache(rev.current, pending.current.reduce(applyOp, next));
+      }
+      setSave("idle");
+    } catch {
+      setSave("error");
+    } finally {
+      flushing.current = false;
+    }
+  }, []);
+
+  useEffect(() => {
+    let alive = true;
+    const cached = readCache();
+    if (cached) {
+      server.current = cached.data;
+      rev.current = cached.rev;
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- mount-time load from the offline copy
+      setData(cached.data);
+    }
+    fetch("/api/prep", { credentials: "same-origin" })
+      .then((res) => {
+        if (!res.ok) throw new Error(`prep load failed: ${res.status}`);
+        return res.json();
+      })
+      .then((body) => {
+        if (!alive) return;
+        rev.current = typeof body.rev === "number" ? body.rev : 0;
+        server.current = normalize(body.data);
+        setData(pending.current.reduce(applyOp, server.current));
+        writeCache(rev.current, server.current);
+      })
+      .catch(() => alive && setSave("error"))
+      .finally(() => alive && setLoading(false));
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const dispatch = useCallback(
+    (op: Op) => {
+      pending.current.push(op);
+      setData((d) => applyOp(d, op));
+      setSave("saving");
+      void flush();
+    },
+    [flush],
+  );
+
+  return { data, loading, save, dispatch, retry: flush };
+}
