@@ -5,7 +5,7 @@ import { FlatCard } from "./FlatCard";
 import type { Listing } from "@/lib/useFlatSearch";
 import { asFetchMock } from "@/lib/testUtils";
 
-const OPTIONS = { amenities: ["lift"], furnishing: ["furnished"], scraped: ["nobroker"], imported: [], society: [], tenant: [], posted_by: [] };
+const OPTIONS = { amenities: ["lift"], furnishing: ["furnished"], scraped: ["magicbricks", "nobroker", "squareyards", "acres99"], imported: [], society: [], tenant: [], posted_by: [] };
 const times = (login_min: number, logout_min: number) => ({ login_min, logout_min, ttt_min: Math.round((login_min + logout_min) / 2) });
 const LISTING = {
   source: "nobroker", id: "1", url: "https://www.nobroker.in/x", mode: "rent", price: 42000, bhk: 2, title: "", deposit: null,
@@ -78,6 +78,24 @@ describe("FlatsPage", () => {
     expect(screen.getByRole("button", { name: "Log out" })).toBeTruthy();
     expect(screen.queryByRole("link", { name: /Control room/ })).toBeNull(); // only the admin has a control room
 
+    // the long tail of filters and the import panel start folded; the radius belongs to an area search only
+    expect(screen.queryByLabelText("Radius in km")).toBeNull();
+    expect(screen.queryByRole("region", { name: "Import a page" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /More filters/ }));
+    expect(screen.getByLabelText("Radius in km")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /More filters/ }));
+    // the badge counts a folded filter that is set, and a swapped site, not just a changed number of sites
+    expect(screen.getByRole("button", { name: /More filters/ }).querySelector("b")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /More filters/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /NoBroker/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /99acres/ })); // still three sites, one swapped
+    fireEvent.click(screen.getByRole("button", { name: /More filters/ }));
+    expect(screen.getByRole("button", { name: /More filters/ }).querySelector("b")?.textContent).toBe("1");
+    // the import panel folds and unfolds by hand
+    fireEvent.click(screen.getByRole("button", { name: /Import a page/ }));
+    expect(screen.getByRole("region", { name: "Import a page" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Hide import" }));
+    expect(screen.queryByRole("region", { name: "Import a page" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Between two offices" }));
     expect((screen.getByLabelText("Office 1 name") as HTMLInputElement).value).toBe("Me");
     expect((screen.getByLabelText("Office 2 name") as HTMLInputElement).value).toBe("Roommate");
@@ -90,6 +108,8 @@ describe("FlatsPage", () => {
     expect(ttt.value).toBe("");
     fireEvent.change(ttt, { target: { value: "45" } });
     expect(ttt.value).toBe("45");
+    fireEvent.click(screen.getByRole("button", { name: /More filters/ }));
+    expect(screen.queryByLabelText("Radius in km")).toBeNull();
     const gap = screen.getByLabelText("Max difference in minutes") as HTMLInputElement;
     fireEvent.change(gap, { target: { value: "" } });
     fireEvent.blur(gap);
