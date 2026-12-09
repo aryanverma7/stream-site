@@ -17,11 +17,11 @@ function validOp(o: unknown): o is Op {
   return false;
 }
 
-function readCache(): { rev: number; data: PrepData; pending: Op[] } | null {
+function readCache(): { rev: number; data: PrepData; pending: Op[]; canEdit: boolean } | null {
   try {
     const raw = JSON.parse(localStorage.getItem(CACHE_KEY) ?? "null");
     if (raw && typeof raw.rev === "number") {
-      return { rev: raw.rev, data: normalize(raw.data), pending: Array.isArray(raw.pending) ? raw.pending.filter(validOp) : [] };
+      return { rev: raw.rev, data: normalize(raw.data), pending: Array.isArray(raw.pending) ? raw.pending.filter(validOp) : [], canEdit: raw.canEdit !== false };
     }
   } catch {
     /* no cache: fine */
@@ -40,9 +40,9 @@ function replay(data: PrepData, ops: Op[]): PrepData {
 }
 
 /** `data` is the last copy the server confirmed; `pending` the edits not saved yet. */
-function writeCache(rev: number, data: PrepData, pending: Op[]) {
+function writeCache(rev: number, data: PrepData, pending: Op[], canEdit = true) {
   try {
-    localStorage.setItem(CACHE_KEY, JSON.stringify({ rev, data, pending }, (_k, v) => (v === undefined ? null : v)));
+    localStorage.setItem(CACHE_KEY, JSON.stringify({ rev, data, pending, canEdit }, (_k, v) => (v === undefined ? null : v)));
   } catch {
     /* private window or full: the server copy is the real one */
   }
@@ -64,9 +64,12 @@ export function usePrep() {
   const pending = useRef<Op[]>([]);
   const server = useRef<PrepData>(normalize(null));
   const flushing = useRef(false);
+  // Anyone can read the page; only the admin's session may change it (the server says which: canEdit).
+  const [canEdit, setCanEdit] = useState(true);
+  const edit = useRef(true);
 
   const flush = useCallback(async () => {
-    if (flushing.current) return;
+    if (flushing.current || !edit.current) return;
     flushing.current = true;
     try {
       while (pending.current.length) {
@@ -91,7 +94,7 @@ export function usePrep() {
         rev.current = typeof ok.rev === "number" ? ok.rev : rev.current + 1;
         server.current = next;
         pending.current = pending.current.slice(batch);
-        writeCache(rev.current, next, pending.current);
+        writeCache(rev.current, next, pending.current, edit.current);
       }
       setSave("idle");
     } catch {
@@ -107,7 +110,10 @@ export function usePrep() {
     if (cached) {
       server.current = cached.data;
       rev.current = cached.rev;
-      pending.current = cached.pending;
+      pending.current = cached.pending; // kept even when view only: an expired admin session must not lose edits
+      edit.current = cached.canEdit;
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- mount-time load from the offline copy
+      setCanEdit(cached.canEdit);
       // eslint-disable-next-line react-hooks/set-state-in-effect -- mount-time load from the offline copy
       setData(replay(cached.data, cached.pending));
     }
@@ -118,11 +124,13 @@ export function usePrep() {
       })
       .then((body) => {
         if (!alive) return;
+        edit.current = body.canEdit !== false; // an older backend only ever answered the admin
+        setCanEdit(edit.current);
         rev.current = typeof body.rev === "number" ? body.rev : 0;
         server.current = normalize(body.data);
         setData(replay(server.current, pending.current));
-        writeCache(rev.current, server.current, pending.current);
-        if (pending.current.length) {
+        writeCache(rev.current, server.current, pending.current, edit.current);
+        if (pending.current.length && edit.current) {
           setSave("saving");
           void flush(); // edits that did not save last time
         }
@@ -136,8 +144,9 @@ export function usePrep() {
 
   const dispatch = useCallback(
     (op: Op) => {
+      if (!edit.current) return; // view only: nothing is applied, queued or sent
       pending.current.push(op);
-      writeCache(rev.current, server.current, pending.current);
+      writeCache(rev.current, server.current, pending.current, edit.current);
       setData((d) => applyOp(d, op));
       setSave("saving");
       void flush();
@@ -145,5 +154,5 @@ export function usePrep() {
     [flush],
   );
 
-  return { data, loading, save, dispatch, retry: flush };
+  return { data, loading, save, dispatch, retry: flush, canEdit };
 }
