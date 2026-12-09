@@ -104,6 +104,7 @@ describe("normalize hardening", () => {
     });
     expect(n.settings.start).toBe(DEFAULT_SETTINGS.start);
     expect(Object.keys(n.items).sort()).toEqual(["c", "d"]);
+    expect(Object.keys(normalize(JSON.parse(`{"items":{"__proto__":{"attempts":1}}}`)).items)).toEqual([]);
     expect(n.items.c).toEqual({ attempts: 2 });
     expect(n.items.d).toEqual({ minutes: 30, due: "2026-12-11" });
     expect(n.log).toHaveLength(1);

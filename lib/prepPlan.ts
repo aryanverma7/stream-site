@@ -85,9 +85,10 @@ export const looksLikePrep = (raw: unknown) =>
 export function normalize(raw: unknown): PrepData {
   const r = (raw && typeof raw === "object" ? raw : {}) as Partial<PrepData>;
   const s = (r.settings && typeof r.settings === "object" ? r.settings : {}) as Partial<Settings>;
-  const items: Record<string, ItemState> = {};
+  const items: Record<string, ItemState> = Object.create(null);
   if (r.items && typeof r.items === "object" && !Array.isArray(r.items)) {
     for (const [id, v] of Object.entries(r.items)) {
+      if (id === "__proto__") continue;
       const it = cleanItem(v);
       if (it) items[id] = it;
     }

@@ -71,7 +71,7 @@ function Stopwatch({ blocks, onLog }: { blocks: Block[]; onLog: (block: string, 
     return () => clearInterval(t);
   }, [from]);
   const secs = from === null ? 0 : Math.max(0, Math.floor((now - from) / 1000));
-  const target = block || blocks[0]?.id || "";
+  const target = blocks.some((b) => b.id === block) ? block : blocks[0]?.id || "";
   return (
     <div className="flex flex-wrap items-center gap-2 text-sm">
       <select aria-label="Block to time" value={target} onChange={(e) => setBlock(e.target.value)} disabled={from !== null} className="bg-bezel-2 p-1">

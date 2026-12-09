@@ -5,19 +5,22 @@ import { applyOp, normalize, type Op, type PrepData } from "./prepPlan";
 
 const CACHE_KEY = "prep.cache";
 
-function readCache(): { rev: number; data: PrepData } | null {
+function readCache(): { rev: number; data: PrepData; pending: Op[] } | null {
   try {
     const raw = JSON.parse(localStorage.getItem(CACHE_KEY) ?? "null");
-    if (raw && typeof raw.rev === "number") return { rev: raw.rev, data: normalize(raw.data) };
+    if (raw && typeof raw.rev === "number") {
+      return { rev: raw.rev, data: normalize(raw.data), pending: Array.isArray(raw.pending) ? raw.pending.filter((o: Op) => o && typeof o === "object" && "t" in o) : [] };
+    }
   } catch {
     /* no cache: fine */
   }
   return null;
 }
 
-function writeCache(rev: number, data: PrepData) {
+/** `data` is the last copy the server confirmed; `pending` the edits not saved yet. */
+function writeCache(rev: number, data: PrepData, pending: Op[]) {
   try {
-    localStorage.setItem(CACHE_KEY, JSON.stringify({ rev, data }));
+    localStorage.setItem(CACHE_KEY, JSON.stringify({ rev, data, pending }));
   } catch {
     /* private window or full: the server copy is the real one */
   }
@@ -66,7 +69,7 @@ export function usePrep() {
         rev.current = typeof ok.rev === "number" ? ok.rev : rev.current + 1;
         server.current = next;
         pending.current = pending.current.slice(batch);
-        writeCache(rev.current, pending.current.reduce(applyOp, next));
+        writeCache(rev.current, next, pending.current);
       }
       setSave("idle");
     } catch {
@@ -82,8 +85,9 @@ export function usePrep() {
     if (cached) {
       server.current = cached.data;
       rev.current = cached.rev;
+      pending.current = cached.pending;
       // eslint-disable-next-line react-hooks/set-state-in-effect -- mount-time load from the offline copy
-      setData(cached.data);
+      setData(cached.pending.reduce(applyOp, cached.data));
     }
     fetch("/api/prep", { credentials: "same-origin" })
       .then((res) => {
@@ -95,19 +99,23 @@ export function usePrep() {
         rev.current = typeof body.rev === "number" ? body.rev : 0;
         server.current = normalize(body.data);
         setData(pending.current.reduce(applyOp, server.current));
-        writeCache(rev.current, server.current);
+        writeCache(rev.current, server.current, pending.current);
+        if (pending.current.length) {
+          setSave("saving");
+          void flush(); // edits that did not save last time
+        }
       })
       .catch(() => alive && setSave("error"))
       .finally(() => alive && setLoading(false));
     return () => {
       alive = false;
     };
-  }, []);
+  }, [flush]);
 
   const dispatch = useCallback(
     (op: Op) => {
       pending.current.push(op);
-      writeCache(rev.current, pending.current.reduce(applyOp, server.current));
+      writeCache(rev.current, server.current, pending.current);
       setData((d) => applyOp(d, op));
       setSave("saving");
       void flush();

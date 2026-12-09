@@ -61,3 +61,27 @@ describe("usePrep", () => {
     expect(result.current.save).toBe("error");
   });
 });
+
+describe("usePrep unsaved edits", () => {
+  it("keeps an edit that failed to save and saves it after a reload", async () => {
+    let fail = true;
+    const puts: { data: { items: Record<string, { attempts?: number }> } }[] = [];
+    vi.stubGlobal("fetch", asFetchMock(vi.fn(async (_u: string, init?: RequestInit) => {
+      if (init?.method !== "PUT") return json(200, { rev: 0, data: {} });
+      if (fail) return json(500, {});
+      puts.push(JSON.parse(String(init.body)));
+      return json(200, { rev: 1 });
+    })));
+    const first = renderHook(() => usePrep());
+    await waitFor(() => expect(first.result.current.loading).toBe(false));
+    act(() => first.result.current.dispatch({ t: "item", id: "a", patch: { attempts: 3 } }));
+    await waitFor(() => expect(first.result.current.save).toBe("error"));
+    first.unmount();
+    fail = false;
+    const second = renderHook(() => usePrep());
+    await waitFor(() => expect(puts).toHaveLength(1));
+    expect(puts[0].data.items.a.attempts).toBe(3);
+    await waitFor(() => expect(second.result.current.save).toBe("idle"));
+    expect(second.result.current.data.items.a.attempts).toBe(3);
+  });
+});
