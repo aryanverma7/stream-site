@@ -125,7 +125,7 @@
 .p4 h1 { font-size: 2.6rem; }
 .p4 h3 { color: var(--field); letter-spacing: 0.06em; }
 .p4 .text-xs.text-dim { text-transform: uppercase; letter-spacing: 0.12em; font-family: var(--font-tag); font-style: normal; }
-.p4 .text-xl.font-bold, .p4 .text-3xl.font-bold {
+.p4 .grid > .border-seam.bg-bezel .text-xl.font-bold {
   font-family: var(--font-osd);
   font-weight: 400;
   font-size: 2.1rem;
@@ -140,6 +140,9 @@
   color: var(--paper);
 }
 .p4 input:focus, .p4 select:focus, .p4 textarea:focus { outline: 2px solid var(--field); outline-offset: 1px; }
+
+.p4 .grid > .border-seam.bg-bezel .text-xl.font-bold.text-rec { color: var(--rec); }
+.p4 .grid > .border-seam.bg-bezel .text-xl.font-bold.text-signal { color: var(--signal); }
 
 /* stat tiles: alternate tilt, yellow tab on top, number pops in */
 .p4 .grid > .border-seam.bg-bezel { border-top-width: 10px; }
