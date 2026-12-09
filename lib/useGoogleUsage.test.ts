@@ -38,7 +38,7 @@ describe("useGoogleUsage", () => {
     await waitFor(() => expect(result.current.usage).toEqual(usage));
     let done = false;
     await act(async () => {
-      done = await result.current.save(50, 100);
+      done = await result.current.save({ routes_per_day: 50, places_per_day: 100 });
     });
     expect(done).toBe(true);
     expect(fn).toHaveBeenCalledWith(
@@ -60,9 +60,52 @@ describe("useGoogleUsage", () => {
     const { result } = renderHook(() => useGoogleUsage());
     await waitFor(() => expect(result.current.usage).toEqual(usage));
     await act(async () => {
-      await result.current.save(1, 1);
+      await result.current.save({ routes_per_day: 1, places_per_day: 1 });
     });
     expect(result.current.saveError).toBe("routes_per_day must be 0..100000");
     expect(result.current.usage).toEqual(usage);
+  });
+  it("a non-string error falls back to the status text", async () => {
+    const fn = vi.fn((_url: string, init?: RequestInit) =>
+      Promise.resolve(
+        init?.method === "PUT" ? { ok: false, status: 400, json: () => Promise.resolve({ error: ["x"] }) } : ok(usage),
+      ),
+    );
+    global.fetch = asFetchMock(fn);
+    const { result } = renderHook(() => useGoogleUsage());
+    await waitFor(() => expect(result.current.usage).toEqual(usage));
+    await act(async () => {
+      await result.current.save({ routes_per_day: 1, places_per_day: 1 });
+    });
+    expect(result.current.saveError).toBe("That did not work (status 400).");
+  });
+
+  it("a poll during the save cannot drop or overwrite the saved answer", async () => {
+    const saved = { ...usage, enabled: false };
+    let answerPut!: (v: unknown) => void;
+    let answerPoll!: (v: unknown) => void;
+    let gets = 0;
+    const fn = vi.fn((_url: string, init?: RequestInit) => {
+      if (init?.method === "PUT") return new Promise((r) => (answerPut = r));
+      return ++gets === 1 ? Promise.resolve(ok(usage)) : new Promise((r) => (answerPoll = r));
+    });
+    global.fetch = asFetchMock(fn);
+    const { result, rerender } = renderHook(({ k }) => useGoogleUsage(k), { initialProps: { k: 1 } });
+    await waitFor(() => expect(result.current.usage).toEqual(usage));
+    let saving!: Promise<boolean>;
+    act(() => {
+      saving = result.current.save({ routes_per_day: 300, places_per_day: 100, enabled: false });
+    });
+    rerender({ k: 2 }); // the scraper-health poll starts a load while the PUT is in flight
+    await waitFor(() => expect(gets).toBe(2));
+    await act(async () => {
+      answerPut(ok(saved));
+      await saving;
+    });
+    expect(result.current.usage).toEqual(saved);
+    await act(async () => {
+      answerPoll(ok(usage)); // older than the save: must not undo it
+    });
+    expect(result.current.usage).toEqual(saved);
   });
 });
