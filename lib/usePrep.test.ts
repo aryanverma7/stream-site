@@ -11,6 +11,21 @@ beforeEach(() => {
 });
 
 describe("usePrep", () => {
+  it("is view only when the server says canEdit is false: no change is applied, cached or sent", async () => {
+    const puts: string[] = [];
+    vi.stubGlobal("fetch", asFetchMock(vi.fn(async (_u: string, init?: RequestInit) => {
+      if (init?.method === "PUT") puts.push("put");
+      return json(200, { rev: 2, data: {}, canEdit: false });
+    })));
+    const { result } = renderHook(() => usePrep());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.canEdit).toBe(false);
+    act(() => result.current.dispatch({ t: "item", id: "lc-1", patch: { attempts: 1 } }));
+    expect(result.current.data.items["lc-1"]).toBeUndefined();
+    expect(puts).toEqual([]);
+    expect(JSON.parse(localStorage.getItem("prep.cache")!)).toMatchObject({ pending: [], canEdit: false });
+  });
+
   it("loads the server data and saves a change with the revision it saw", async () => {
     const calls: { method: string; body?: { rev: number } }[] = [];
     vi.stubGlobal("fetch", asFetchMock(vi.fn(async (_u: string, init?: RequestInit) => {

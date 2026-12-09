@@ -43,4 +43,23 @@ describe("PrepPage", () => {
     fireEvent.change(screen.getByLabelText(/type reset/i), { target: { value: "RESET" } });
     expect(btn.disabled).toBe(false);
   });
+
+  it("is view only for a visitor: edit controls are disabled, browsing still works, nothing is sent", async () => {
+    vi.stubGlobal("fetch", asFetchMock(vi.fn(async (_u: string, init?: RequestInit) => {
+      if (init?.method === "PUT") {
+        puts.push(JSON.parse(String(init.body)));
+        return { ok: true, status: 200, json: async () => ({ rev: 1 }) };
+      }
+      return { ok: true, status: 200, json: async () => ({ rev: 3, data: {}, canEdit: false }) };
+    })));
+    render(<PrepPage />);
+    await screen.findByText("View only");
+    fireEvent.change(screen.getByLabelText("Search"), { target: { value: "two sum" } });
+    const box = (await screen.findAllByRole("checkbox", { name: /solved two sum/i }))[0] as HTMLInputElement;
+    await waitFor(() => expect(box.disabled).toBe(true));
+    fireEvent.click(box);
+    expect((screen.getByLabelText("Search") as HTMLInputElement).disabled).toBe(false);
+    expect((screen.getByRole("button", { name: /reset progress/i }) as HTMLButtonElement).disabled).toBe(true);
+    expect(puts.length).toBe(0);
+  });
 });

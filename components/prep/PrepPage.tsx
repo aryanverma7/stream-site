@@ -133,7 +133,7 @@ function ProblemRow({ p, it, onPatch }: { p: Problem; it: ItemState | undefined;
           <option value="solved">Solved</option>
           <option value="revisit">Revisit</option>
         </select>
-        <button className="text-xs text-dim underline" onClick={() => setOpen(!open)} aria-expanded={open}>
+        <button data-nav className="text-xs text-dim underline" onClick={() => setOpen(!open)} aria-expanded={open}>
           {open ? "Hide" : "Details"}
         </button>
       </div>
@@ -177,7 +177,7 @@ function BlockView({ block, items, filters, onPatch }: { block: Block; items: Re
         <span className="text-xs text-dim">
           {block.topic} · {h1(block.hours)} · {Math.round(frac * 100)}%
         </span>
-        <button className="ml-auto text-xs underline" onClick={() => setOpen(!open)} aria-expanded={open || !!filtering}>
+        <button data-nav className="ml-auto text-xs underline" onClick={() => setOpen(!open)} aria-expanded={open || !!filtering}>
           {open || filtering ? "Collapse" : "Open"}
         </button>
       </div>
@@ -208,7 +208,8 @@ function BlockView({ block, items, filters, onPatch }: { block: Block; items: Re
 }
 
 export function PrepPage() {
-  const { data, loading, save, dispatch, retry } = usePrep();
+  const { data, loading, save, dispatch, retry, canEdit } = usePrep();
+  const root = useRef<HTMLDivElement>(null);
   const [today] = useState(() => dayOf(new Date()));
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
@@ -254,24 +255,32 @@ export function PrepPage() {
     }
   }
 
-  if (loading) return <p className="p-6 text-dim">Loading your plan…</p>;
+  useEffect(() => {
+    if (canEdit) return;
+    root.current?.querySelectorAll<HTMLInputElement>("input, select, textarea, button").forEach((el) => {
+      if (!el.hasAttribute("data-nav")) el.disabled = true;
+    });
+  });
+
+  if (loading) return <p className="p-6 text-dim">Loading the plan…</p>;
 
   return (
-    <div className="p4">
+    <div className={canEdit ? "p4" : "p4 ro"} ref={root}>
     <main className="mx-auto w-full max-w-[1800px] px-4 py-6 text-paper sm:px-8 xl:px-12">
       <header className="mb-4 flex flex-wrap items-end justify-between gap-2">
         <div>
           <h1 className="text-3xl font-bold uppercase">Interview prep</h1>
           <p className="text-dim">SDE-2 roadmap · {Math.round(prog.pct)}% done · {h1(prog.remaining)} left</p>
         </div>
-        <p role="status" className={save === "error" ? "text-rec" : "text-dim"}>
-          {save === "saving" ? "Saving…" : save === "error" ? "Not saved. " : "Saved"}
-          {save === "error" && (
-            <button className="underline" onClick={() => void retry()}>
-              Retry
-            </button>
-          )}
-        </p>
+        {!canEdit && <p className="text-dim">View only</p>}
+{canEdit && (        <p role="status" className={save === "error" ? "text-rec" : "text-dim"}>
+            {save === "saving" ? "Saving…" : save === "error" ? "Not saved. " : "Saved"}
+            {save === "error" && (
+              <button className="underline" onClick={() => void retry()}>
+                Retry
+              </button>
+            )}
+          </p>)}
       </header>
 
       <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -329,7 +338,7 @@ export function PrepPage() {
         )}
         <Stopwatch blocks={plan.map((x) => x.block)} onLog={(block, minutes) => dispatch({ t: "log", entry: { at: Date.now(), block, minutes } })} />
         {next && (
-          <button className="mt-2 text-sm underline" onClick={() => document.getElementById(`b-${next.id}`)?.scrollIntoView?.({ behavior: "smooth" })}>
+          <button data-nav className="mt-2 text-sm underline" onClick={() => document.getElementById(`b-${next.id}`)?.scrollIntoView?.({ behavior: "smooth" })}>
             Next up: {next.title} ({nextPhase?.title})
           </button>
         )}
@@ -373,7 +382,7 @@ export function PrepPage() {
           Language
           <input className="ml-1 w-24 bg-bezel-2 p-1" placeholder="Java / Python" value={s.language} onChange={(e) => dispatch({ t: "settings", patch: { language: e.target.value } })} />
         </label>
-        <button className="bg-bezel-2 px-2 py-1" onClick={exportJson}>
+        <button data-nav className="bg-bezel-2 px-2 py-1" onClick={exportJson}>
           Export
         </button>
         <button className="bg-bezel-2 px-2 py-1" onClick={() => fileRef.current?.click()}>
@@ -398,39 +407,39 @@ export function PrepPage() {
       </section>
 
       <section className="mb-4 flex flex-wrap gap-2 text-sm" aria-label="Filters">
-        <input aria-label="Search" placeholder="Search" className="bg-bezel-2 p-1" value={filters.q} onChange={(e) => set("q", e.target.value)} />
-        <select aria-label="Topic" className="bg-bezel-2 p-1" value={filters.topic} onChange={(e) => set("topic", e.target.value)}>
+        <input data-nav aria-label="Search" placeholder="Search" className="bg-bezel-2 p-1" value={filters.q} onChange={(e) => set("q", e.target.value)} />
+        <select data-nav aria-label="Topic" className="bg-bezel-2 p-1" value={filters.topic} onChange={(e) => set("topic", e.target.value)}>
           <option value="">All topics</option>
           {topics.map((t) => (
             <option key={t}>{t}</option>
           ))}
         </select>
-        <select aria-label="Difficulty" className="bg-bezel-2 p-1" value={filters.difficulty} onChange={(e) => set("difficulty", e.target.value as Filters["difficulty"])}>
+        <select data-nav aria-label="Difficulty" className="bg-bezel-2 p-1" value={filters.difficulty} onChange={(e) => set("difficulty", e.target.value as Filters["difficulty"])}>
           <option value="">Any difficulty</option>
           <option value="E">Easy</option>
           <option value="M">Medium</option>
           <option value="H">Hard</option>
         </select>
-        <select aria-label="Company" className="bg-bezel-2 p-1" value={filters.company} onChange={(e) => set("company", e.target.value)}>
+        <select data-nav aria-label="Company" className="bg-bezel-2 p-1" value={filters.company} onChange={(e) => set("company", e.target.value)}>
           <option value="">Any company</option>
           {companies.map((c) => (
             <option key={c}>{c}</option>
           ))}
         </select>
-        <select aria-label="Status" className="bg-bezel-2 p-1" value={filters.status} onChange={(e) => set("status", e.target.value as Filters["status"])}>
+        <select data-nav aria-label="Status" className="bg-bezel-2 p-1" value={filters.status} onChange={(e) => set("status", e.target.value as Filters["status"])}>
           <option value="">Any status</option>
           <option value="todo">To do</option>
           <option value="solved">Solved</option>
           <option value="revisit">Revisit</option>
         </select>
-        <button className="underline" onClick={() => setFilters(NO_FILTERS)}>
+        <button data-nav className="underline" onClick={() => setFilters(NO_FILTERS)}>
           Clear
         </button>
       </section>
 
       {ROADMAP.map((phase) => (
         <section key={phase.id} className="mb-6">
-          <button className="mb-2 w-full text-left text-xl font-bold uppercase" aria-expanded={!collapsed[phase.id]} onClick={() => setCollapsed((c) => ({ ...c, [phase.id]: !c[phase.id] }))}>
+          <button data-nav className="mb-2 w-full text-left text-xl font-bold uppercase" aria-expanded={!collapsed[phase.id]} onClick={() => setCollapsed((c) => ({ ...c, [phase.id]: !c[phase.id] }))}>
             {collapsed[phase.id] ? "▸" : "▾"} {phase.title} <span className="text-sm font-normal text-dim">{phase.when}</span>
           </button>
           {!collapsed[phase.id] &&
