@@ -34,4 +34,21 @@ describe("ROADMAP", () => {
   it("never invents a video url", () => {
     for (const b of allBlocks(ROADMAP)) for (const v of b.videos) expect(v.url).toBeUndefined();
   });
+
+  it("never lists the same video twice in one block", () => {
+    for (const b of allBlocks(ROADMAP)) {
+      const titles = b.videos.map((v) => `${v.channel} ${v.title}`);
+      expect(new Set(titles).size, b.id).toBe(titles.length);
+    }
+  });
+
+  it("lists a 2D array / matrix video in every block with a matrix problem", () => {
+    const matrix = [36, 48, 54, 73, 74];
+    for (const b of allBlocks(ROADMAP)) {
+      if (!b.problems.some((p) => matrix.includes(p.num))) continue;
+      expect(b.videos.some((v) => /2D|matrix/i.test(v.title)), b.id).toBe(true);
+    }
+    const arrays = allBlocks(ROADMAP).find((b) => b.id === "dsa-arrays-01")!;
+    expect(arrays.videos.some((v) => v.channel.startsWith("take U forward") && /2D arrays and matrix/.test(v.title))).toBe(true);
+  });
 });

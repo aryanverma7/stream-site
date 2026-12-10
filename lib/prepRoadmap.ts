@@ -76,6 +76,8 @@ function block(id: string, title: string, topic: string, hours: number, videos: 
 
 const NC = (section: string): V => ["NeetCode", `NeetCode 150 playlist: ${section}`];
 const STRIVER = (section: string): V => ["take U forward (Striver)", `Strivers A2Z DSA Course: ${section}`];
+/** Striver's 2D-array lectures (rotate, spiral, set zeroes); every block with a matrix problem lists it. */
+const MATRIX = STRIVER("Arrays: 2D arrays and matrix (rotate image, spiral, set matrix zeroes)");
 const SD = (title: string): V[] => [
   ["Hello Interview", title],
   ["ByteByteGo", title],
@@ -116,7 +118,14 @@ export const ROADMAP: Phase[] = [
             ["NeetCode", "Big-O Notation - For Coding Interviews"],
             ["Abdul Bari", "Algorithms playlist: 1.x Introduction and asymptotic notations"],
           ]),
-          block("dsa-arrays-01", "Arrays and hashing", "Arrays & hashing", 7, [NC("Arrays & Hashing"), STRIVER("Arrays")], [
+          block("dsa-arrays-01", "Arrays and hashing", "Arrays & hashing", 7, [
+            NC("Arrays & Hashing"),
+            STRIVER("Arrays: Easy problems"),
+            STRIVER("Arrays: Medium problems"),
+            STRIVER("Learn basic hashing"),
+            STRIVER("Strings: basic and medium problems"),
+            MATRIX,
+          ], [
             [1, "two-sum", "Two Sum", "E", [G, A, MS, AD]],
             [217, "contains-duplicate", "Contains Duplicate", "E", [A]],
             [242, "valid-anagram", "Valid Anagram", "E", [A, MS]],
@@ -126,7 +135,7 @@ export const ROADMAP: Phase[] = [
             [36, "valid-sudoku", "Valid Sudoku", "M", [U, A]],
             [128, "longest-consecutive-sequence", "Longest Consecutive Sequence", "M", [G, A, W]],
           ]),
-          block("dsa-twoptr-01", "Two pointers", "Two pointers", 5, [NC("Two Pointers")], [
+          block("dsa-twoptr-01", "Two pointers", "Two pointers", 5, [NC("Two Pointers"), STRIVER("Arrays: Medium problems"), STRIVER("Arrays: Hard problems")], [
             [125, "valid-palindrome", "Valid Palindrome", "E", [MS, F]],
             [167, "two-sum-ii-input-array-is-sorted", "Two Sum II", "M", [A]],
             [15, "3sum", "3Sum", "M", [A, MS, AD, W]],
@@ -139,19 +148,29 @@ export const ROADMAP: Phase[] = [
         id: "w02",
         title: "Sliding window, stack, binary search",
         blocks: [
-          block("dsa-window-01", "Sliding window", "Sliding window", 5, [NC("Sliding Window"), STRIVER("Sliding Window & Two Pointer")], [
+          block("dsa-window-01", "Sliding window", "Sliding window", 5, [NC("Sliding Window"), STRIVER("Sliding Window & Two Pointer: Medium problems"), STRIVER("Arrays: Medium problems")], [
             [121, "best-time-to-buy-and-sell-stock", "Best Time to Buy and Sell Stock", "E", [A, MS, F]],
             [3, "longest-substring-without-repeating-characters", "Longest Substring Without Repeating Characters", "M", [A, G, AD, MS]],
             [424, "longest-repeating-character-replacement", "Longest Repeating Character Replacement", "M", [G]],
             [567, "permutation-in-string", "Permutation in String", "M", [MS]],
           ]),
-          block("dsa-stack-01", "Stack", "Stack", 5, [NC("Stack"), STRIVER("Stack and Queues")], [
+          block("dsa-stack-01", "Stack", "Stack", 5, [
+            NC("Stack"),
+            STRIVER("Stack and Queues: learning"),
+            STRIVER("Stack and Queues: prefix, infix, postfix conversion"),
+            STRIVER("Stack and Queues: monotonic stack"),
+          ], [
             [20, "valid-parentheses", "Valid Parentheses", "E", [A, G, MS, AT]],
             [155, "min-stack", "Min Stack", "M", [A, W]],
             [150, "evaluate-reverse-polish-notation", "Evaluate Reverse Polish Notation", "M", [A]],
             [739, "daily-temperatures", "Daily Temperatures", "M", [G, F]],
           ]),
-          block("dsa-bsearch-01", "Binary search", "Binary search", 7, [NC("Binary Search"), STRIVER("Binary Search")], [
+          block("dsa-bsearch-01", "Binary search", "Binary search", 7, [
+            NC("Binary Search"),
+            STRIVER("Binary Search on 1D arrays"),
+            STRIVER("Binary Search on answers"),
+            STRIVER("Binary Search on 2D arrays (matrix)"),
+          ], [
             [704, "binary-search", "Binary Search", "E"],
             [74, "search-a-2d-matrix", "Search a 2D Matrix", "M", [A, MS]],
             [875, "koko-eating-bananas", "Koko Eating Bananas", "M", [G, F]],
@@ -166,7 +185,14 @@ export const ROADMAP: Phase[] = [
         id: "w03",
         title: "Linked lists, trees I",
         blocks: [
-          block("dsa-list-01", "Linked list", "Linked list", 8, [NC("Linked List"), STRIVER("Linked List")], [
+          block("dsa-list-01", "Linked list", "Linked list", 8, [
+            NC("Linked List"),
+            STRIVER("Linked List: singly linked list"),
+            STRIVER("Linked List: medium problems"),
+            STRIVER("Linked List: hard problems"),
+            STRIVER("Linked List: doubly linked list"),
+            STRIVER("Stack and Queues: implementation problems (LRU cache)"),
+          ], [
             [206, "reverse-linked-list", "Reverse Linked List", "E", [A, MS]],
             [21, "merge-two-sorted-lists", "Merge Two Sorted Lists", "E", [A, AD]],
             [141, "linked-list-cycle", "Linked List Cycle", "E", [A, MS]],
@@ -177,7 +203,7 @@ export const ROADMAP: Phase[] = [
             [287, "find-the-duplicate-number", "Find the Duplicate Number", "M", [A, G]],
             [146, "lru-cache", "LRU Cache", "M", [A, MS, G, U, AT, F, W]],
           ]),
-          block("dsa-trees-01", "Trees I: traversal and recursion", "Trees", 6, [NC("Trees"), STRIVER("Binary Trees")], [
+          block("dsa-trees-01", "Trees I: traversal and recursion", "Trees", 6, [NC("Trees"), STRIVER("Binary Trees: traversals"), STRIVER("Binary Trees: medium problems")], [
             [226, "invert-binary-tree", "Invert Binary Tree", "E", [G]],
             [104, "maximum-depth-of-binary-tree", "Maximum Depth of Binary Tree", "E", [A]],
             [543, "diameter-of-binary-tree", "Diameter of Binary Tree", "E", [F, G]],
@@ -192,7 +218,14 @@ export const ROADMAP: Phase[] = [
         id: "w04",
         title: "Trees II, tries, heaps",
         blocks: [
-          block("dsa-trees-02", "Trees II: BST and BFS", "Trees", 8, [NC("Trees"), STRIVER("Binary Search Trees")], [
+          block("dsa-trees-02", "Trees II: BST and BFS", "Trees", 8, [
+            NC("Trees"),
+            STRIVER("Binary Search Trees: concepts"),
+            STRIVER("Binary Search Trees: practice problems"),
+            STRIVER("Binary Trees: traversals"),
+            STRIVER("Binary Trees: medium problems"),
+            STRIVER("Binary Trees: hard problems"),
+          ], [
             [235, "lowest-common-ancestor-of-a-binary-search-tree", "Lowest Common Ancestor of a BST", "M", [A, MS]],
             [102, "binary-tree-level-order-traversal", "Binary Tree Level Order Traversal", "M", [A, MS, F]],
             [199, "binary-tree-right-side-view", "Binary Tree Right Side View", "M", [A, F]],
@@ -201,11 +234,16 @@ export const ROADMAP: Phase[] = [
             [230, "kth-smallest-element-in-a-bst", "Kth Smallest Element in a BST", "M", [A, U]],
             [105, "construct-binary-tree-from-preorder-and-inorder-traversal", "Construct Binary Tree from Preorder and Inorder", "M", [A, MS]],
           ]),
-          block("dsa-tries-01", "Tries", "Tries", 4, [NC("Tries")], [
+          block("dsa-tries-01", "Tries", "Tries", 4, [NC("Tries"), STRIVER("Tries: theory and implementation")], [
             [208, "implement-trie-prefix-tree", "Implement Trie (Prefix Tree)", "M", [G, A, U]],
             [211, "design-add-and-search-words-data-structure", "Design Add and Search Words Data Structure", "M", [G, A]],
           ]),
-          block("dsa-heap-01", "Heap / priority queue", "Heap", 6, [NC("Heap / Priority Queue"), STRIVER("Heaps")], [
+          block("dsa-heap-01", "Heap / priority queue", "Heap", 6, [
+            NC("Heap / Priority Queue"),
+            STRIVER("Heaps: learning"),
+            STRIVER("Heaps: medium problems"),
+            STRIVER("Heaps: hard problems"),
+          ], [
             [703, "kth-largest-element-in-a-stream", "Kth Largest Element in a Stream", "E", [A]],
             [1046, "last-stone-weight", "Last Stone Weight", "E"],
             [973, "k-closest-points-to-origin", "K Closest Points to Origin", "M", [A, U]],
@@ -220,7 +258,13 @@ export const ROADMAP: Phase[] = [
         id: "w05",
         title: "Backtracking, graphs I",
         blocks: [
-          block("dsa-backtrack-01", "Backtracking", "Backtracking", 8, [NC("Backtracking"), ["Aditya Verma", "Recursion playlist"]], [
+          block("dsa-backtrack-01", "Backtracking", "Backtracking", 8, [
+            NC("Backtracking"),
+            ["Aditya Verma", "Recursion playlist"],
+            STRIVER("Recursion: get a strong hold"),
+            STRIVER("Recursion: subsequences pattern"),
+            STRIVER("Recursion: trying out all combos (hard)"),
+          ], [
             [78, "subsets", "Subsets", "M", [A, F]],
             [39, "combination-sum", "Combination Sum", "M", [A, U]],
             [46, "permutations", "Permutations", "M", [MS, G]],
@@ -230,7 +274,12 @@ export const ROADMAP: Phase[] = [
             [131, "palindrome-partitioning", "Palindrome Partitioning", "M", [G]],
             [17, "letter-combinations-of-a-phone-number", "Letter Combinations of a Phone Number", "M", [A, U]],
           ]),
-          block("dsa-graphs-01", "Graphs I: BFS and DFS on grids", "Graphs", 7, [NC("Graphs"), ["William Fiset", "Graph Theory Algorithms playlist"]], [
+          block("dsa-graphs-01", "Graphs I: BFS and DFS on grids", "Graphs", 7, [
+            NC("Graphs"),
+            ["William Fiset", "Graph Theory Algorithms playlist"],
+            STRIVER("Graphs: learning (BFS, DFS)"),
+            STRIVER("Graphs: problems on BFS and DFS"),
+          ], [
             [200, "number-of-islands", "Number of Islands", "M", [A, G, MS, U, F]],
             [133, "clone-graph", "Clone Graph", "M", [G, MS]],
             [695, "max-area-of-island", "Max Area of Island", "M", [A]],
@@ -245,7 +294,13 @@ export const ROADMAP: Phase[] = [
         id: "w06",
         title: "Graphs II, 1-D DP",
         blocks: [
-          block("dsa-graphs-02", "Graphs II: topo sort, union find, shortest paths", "Graphs", 7, [NC("Advanced Graphs"), STRIVER("Graphs")], [
+          block("dsa-graphs-02", "Graphs II: topo sort, union find, shortest paths", "Graphs", 7, [
+            NC("Advanced Graphs"),
+            STRIVER("Graphs: topo sort and problems"),
+            STRIVER("Graphs: shortest path algorithms"),
+            STRIVER("Graphs: minimum spanning tree and disjoint set"),
+            NC("Graphs"),
+          ], [
             [207, "course-schedule", "Course Schedule", "M", [A, G, U]],
             [210, "course-schedule-ii", "Course Schedule II", "M", [A, G]],
             [684, "redundant-connection", "Redundant Connection", "M", [G]],
@@ -254,7 +309,16 @@ export const ROADMAP: Phase[] = [
             [743, "network-delay-time", "Network Delay Time", "M", [G, A]],
             [787, "cheapest-flights-within-k-stops", "Cheapest Flights Within K Stops", "M", [A, U, F]],
           ]),
-          block("dsa-dp1-01", "1-D dynamic programming", "1-D DP", 9, [NC("1-D Dynamic Programming"), ["Aditya Verma", "Dynamic Programming playlist"]], [
+          block("dsa-dp1-01", "1-D dynamic programming", "1-D DP", 9, [
+            NC("1-D Dynamic Programming"),
+            ["Aditya Verma", "Dynamic Programming playlist"],
+            STRIVER("DP: introduction"),
+            STRIVER("DP: 1D DP"),
+            STRIVER("DP on subsequences"),
+            STRIVER("DP on strings"),
+            STRIVER("DP on LIS"),
+            STRIVER("Arrays: Hard problems"),
+          ], [
             [70, "climbing-stairs", "Climbing Stairs", "E", [A, AD]],
             [746, "min-cost-climbing-stairs", "Min Cost Climbing Stairs", "E"],
             [198, "house-robber", "House Robber", "M", [A, G]],
@@ -275,7 +339,14 @@ export const ROADMAP: Phase[] = [
         id: "w07",
         title: "2-D DP, greedy and intervals, bits",
         blocks: [
-          block("dsa-dp2-01", "2-D dynamic programming", "2-D DP", 8, [NC("2-D Dynamic Programming"), ["Tushar Roy - Coding Made Simple", "Dynamic Programming playlist"]], [
+          block("dsa-dp2-01", "2-D dynamic programming", "2-D DP", 8, [
+            NC("2-D Dynamic Programming"),
+            ["Tushar Roy - Coding Made Simple", "Dynamic Programming playlist"],
+            STRIVER("DP: 2D/3D DP and DP on grids"),
+            STRIVER("DP on subsequences"),
+            STRIVER("DP on strings"),
+            STRIVER("DP on stocks"),
+          ], [
             [62, "unique-paths", "Unique Paths", "M", [G, A]],
             [1143, "longest-common-subsequence", "Longest Common Subsequence", "M", [A, G]],
             [309, "best-time-to-buy-and-sell-stock-with-cooldown", "Best Time to Buy and Sell Stock with Cooldown", "M"],
@@ -284,7 +355,15 @@ export const ROADMAP: Phase[] = [
             [97, "interleaving-string", "Interleaving String", "M"],
             [329, "longest-increasing-path-in-a-matrix", "Longest Increasing Path in a Matrix", "M", [G]],
           ]),
-          block("dsa-greedy-01", "Greedy and intervals", "Greedy & intervals", 8, [NC("Greedy"), NC("Intervals"), ["Back To Back SWE", "Greedy algorithms"]], [
+          block("dsa-greedy-01", "Greedy and intervals", "Greedy & intervals", 8, [
+            NC("Greedy"),
+            NC("Intervals"),
+            ["Back To Back SWE", "Greedy algorithms"],
+            STRIVER("Greedy: easy problems"),
+            STRIVER("Greedy: medium and hard problems"),
+            STRIVER("Arrays: Medium problems"),
+            STRIVER("Arrays: Hard problems"),
+          ], [
             [53, "maximum-subarray", "Maximum Subarray", "M", [A, MS, AD]],
             [55, "jump-game", "Jump Game", "M", [A, F]],
             [45, "jump-game-ii", "Jump Game II", "M", [A]],
@@ -296,7 +375,14 @@ export const ROADMAP: Phase[] = [
             [252, "meeting-rooms", "Meeting Rooms", "E", [A]],
             [253, "meeting-rooms-ii", "Meeting Rooms II", "M", [A, G, U, AT]],
           ]),
-          block("dsa-bits-01", "Bit manipulation and math", "Bits & math", 5, [NC("Bit Manipulation"), NC("Math & Geometry")], [
+          block("dsa-bits-01", "Bit manipulation and math", "Bits & math", 5, [
+            NC("Bit Manipulation"),
+            NC("Math & Geometry"),
+            STRIVER("Bit Manipulation: learning"),
+            STRIVER("Bit Manipulation: interview problems"),
+            STRIVER("Bit Manipulation: advanced maths"),
+            MATRIX,
+          ], [
             [136, "single-number", "Single Number", "E", [A]],
             [191, "number-of-1-bits", "Number of 1 Bits", "E"],
             [338, "counting-bits", "Counting Bits", "E"],
@@ -323,7 +409,13 @@ export const ROADMAP: Phase[] = [
         id: "w08",
         title: "Hards: arrays, window, stack",
         blocks: [
-          block("dsa-hard-01", "Hards: arrays, two pointers, window, stack", "Hards", 8, [NC("Two Pointers"), NC("Sliding Window"), NC("Stack")], [
+          block("dsa-hard-01", "Hards: arrays, two pointers, window, stack", "Hards", 8, [
+            NC("Two Pointers"),
+            NC("Sliding Window"),
+            NC("Stack"),
+            STRIVER("Stack and Queues: monotonic stack"),
+            STRIVER("Sliding Window & Two Pointer: Hard problems"),
+          ], [
             [42, "trapping-rain-water", "Trapping Rain Water", "H", [A, G, F]],
             [76, "minimum-window-substring", "Minimum Window Substring", "H", [G, U, AT]],
             [239, "sliding-window-maximum", "Sliding Window Maximum", "H", [A, G]],
@@ -337,7 +429,16 @@ export const ROADMAP: Phase[] = [
         id: "w09",
         title: "Hards: binary search, lists, trees",
         blocks: [
-          block("dsa-hard-02", "Hards: binary search, linked lists, trees", "Hards", 10, [NC("Binary Search"), NC("Linked List"), NC("Trees")], [
+          block("dsa-hard-02", "Hards: binary search, linked lists, trees", "Hards", 10, [
+            NC("Binary Search"),
+            NC("Linked List"),
+            NC("Trees"),
+            STRIVER("Binary Search on answers"),
+            STRIVER("Linked List: hard problems"),
+            STRIVER("Heaps: medium problems"),
+            STRIVER("Binary Trees: medium problems"),
+            STRIVER("Binary Trees: hard problems"),
+          ], [
             [4, "median-of-two-sorted-arrays", "Median of Two Sorted Arrays", "H", [G, A, MS]],
             [23, "merge-k-sorted-lists", "Merge k Sorted Lists", "H", [A, G, U]],
             [25, "reverse-nodes-in-k-group", "Reverse Nodes in k-Group", "H", [MS, A]],
@@ -351,12 +452,24 @@ export const ROADMAP: Phase[] = [
         id: "w10",
         title: "Hards: tries, heaps, backtracking, graphs",
         blocks: [
-          block("dsa-hard-03", "Hards: tries, heaps, backtracking", "Hards", 7, [NC("Tries"), NC("Heap / Priority Queue"), NC("Backtracking")], [
+          block("dsa-hard-03", "Hards: tries, heaps, backtracking", "Hards", 7, [
+            NC("Tries"),
+            NC("Heap / Priority Queue"),
+            NC("Backtracking"),
+            STRIVER("Tries: problems"),
+            STRIVER("Heaps: hard problems"),
+            STRIVER("Recursion: trying out all combos (hard)"),
+          ], [
             [212, "word-search-ii", "Word Search II", "H", [A, U, G]],
             [295, "find-median-from-data-stream", "Find Median from Data Stream", "H", [A, G, U]],
             [51, "n-queens", "N-Queens", "H", [A]],
           ]),
-          block("dsa-hard-04", "Hards: graphs", "Hards", 7, [NC("Advanced Graphs")], [
+          block("dsa-hard-04", "Hards: graphs", "Hards", 7, [
+            NC("Advanced Graphs"),
+            NC("Graphs"),
+            STRIVER("Graphs: problems on BFS and DFS"),
+            STRIVER("Graphs: shortest path algorithms"),
+          ], [
             [127, "word-ladder", "Word Ladder", "H", [A, G, U]],
             [778, "swim-in-rising-water", "Swim in Rising Water", "H", [G]],
             [332, "reconstruct-itinerary", "Reconstruct Itinerary", "H", [G, U]],
@@ -368,7 +481,12 @@ export const ROADMAP: Phase[] = [
         id: "w11",
         title: "Hards: DP and intervals",
         blocks: [
-          block("dsa-hard-05", "Hards: dynamic programming", "Hards", 8, [NC("2-D Dynamic Programming"), ["Aditya Verma", "Dynamic Programming playlist"]], [
+          block("dsa-hard-05", "Hards: dynamic programming", "Hards", 8, [
+            NC("2-D Dynamic Programming"),
+            ["Aditya Verma", "Dynamic Programming playlist"],
+            STRIVER("DP on strings"),
+            STRIVER("DP: MCM and partition DP"),
+          ], [
             [72, "edit-distance", "Edit Distance", "H", [A, G, MS]],
             [312, "burst-balloons", "Burst Balloons", "H", [G]],
             [10, "regular-expression-matching", "Regular Expression Matching", "H", [G, MS]],
