@@ -101,7 +101,7 @@ export const ROADMAP: Phase[] = [
         title: "Big-O, arrays, two pointers",
         blocks: [
           block("dsa-bigo-01", "Big-O and how to practise", "Arrays & hashing", 4, [
-            ["NeetCode", "Algorithms & Data Structures for Beginners"],
+            ["NeetCode", "Big-O Notation - For Coding Interviews"],
             ["Abdul Bari", "Algorithms playlist: 1.x Introduction and asymptotic notations"],
           ]),
           block("dsa-arrays-01", "Arrays and hashing", "Arrays & hashing", 7, [NC("Arrays & Hashing"), STRIVER("Arrays")], [
