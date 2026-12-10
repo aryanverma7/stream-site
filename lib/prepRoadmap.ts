@@ -83,7 +83,17 @@ const SD = (title: string): V[] => [
 ];
 const LLD = (title: string): V[] => [["Concept && Coding", `Low Level Design: ${title}`]];
 
-const sdBasics = (id: string, title: string) => block(id, title, "System design", 2, SD(title));
+/** A short note on what a video is for, shown after its link. */
+export function videoNote(v: Video): string {
+  if (v.title.startsWith("NeetCode 150 playlist")) return "Solution walkthroughs: try the problems below first, watch only after 30 minutes stuck.";
+  if (v.channel.startsWith("take U forward")) return "Theory then problems: watch the topic first, then solve the problems below.";
+  if (v.channel === "Hello Interview" || v.channel === "Jordan Has No Life" || v.title.startsWith("Design "))
+    return "Design walkthrough: watch, then redo the design on paper without it.";
+  if (v.title.startsWith("Low Level Design:")) return "Walkthrough: watch, then code it yourself.";
+  return "Explainer: watch the theory first, then solve the problems below.";
+}
+
+const sdBasics =(id: string, title: string) => block(id, title, "System design", 2, SD(title));
 const sdDesign = (id: string, title: string) =>
   block(id, `Design: ${title}`, "System design", 3.5, [...SD(`Design ${title}`), ["Jordan Has No Life", `Design ${title}`]]);
 const lldBlock = (id: string, title: string, hours: number) => block(id, title, "LLD", hours, LLD(title));

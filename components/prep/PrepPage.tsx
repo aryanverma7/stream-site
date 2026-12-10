@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import "./prep-theme.css";
-import { ROADMAP, type Block, type Problem, type Video } from "@/lib/prepRoadmap";
+import { ROADMAP, videoNote, type Block, type Problem, type Video } from "@/lib/prepRoadmap";
 import {
   NO_FILTERS,
   REVISION_DAYS,
@@ -183,6 +183,7 @@ function BlockView({ block, items, filters, onPatch }: { block: Block; items: Re
       </div>
       {(open || filtering) && (
         <div className="mt-2">
+          {block.videos.length > 0 && <p className="text-xs text-dim">Order: watch the theory, solve the problems yourself, use solution videos only when stuck.</p>}
           {block.videos.length > 0 && (
             <ul className="mb-2 text-sm">
               {block.videos.map((v) => (
@@ -191,6 +192,7 @@ function BlockView({ block, items, filters, onPatch }: { block: Block; items: Re
                   <a href={ytSearch(v)} target="_blank" rel="noreferrer">
                     {v.channel}: {v.title}
                   </a>
+                  <span className="text-xs text-dim">{videoNote(v)}</span>
                 </li>
               ))}
             </ul>
