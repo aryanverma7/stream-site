@@ -17,6 +17,7 @@ describe("ROADMAP", () => {
   });
   it("every block has a positive time estimate and every problem a slug", () => {
     for (const b of allBlocks(ROADMAP)) expect(b.hours).toBeGreaterThan(0);
+    for (const p of allProblems(ROADMAP)) expect(p.slug).toMatch(/^[a-z0-9-]+$/);
   });
 
   it("gives the video-less heap block a note and no block with videos a note", () => {
@@ -26,7 +27,6 @@ describe("ROADMAP", () => {
     expect(heap.note).toMatch(/^No verified video for this topic yet/);
     expect(heap.note).not.toMatch(/https?:/);
     for (const b of blocks) if (b.videos.length > 0) expect(b.note).toBeUndefined();
-    for (const p of allProblems(ROADMAP)) expect(p.slug).toMatch(/^[a-z0-9-]+$/);
   });
   it("every video is a verified youtube watch link, never a search", () => {
     for (const b of allBlocks(ROADMAP)) for (const v of b.videos) expect(v.url, v.id).toMatch(WATCH);
