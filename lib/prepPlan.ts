@@ -88,6 +88,9 @@ const RENAMED: Record<string, string> = {
     ["e30joxK7UxM", "N0MgLvceX7M", "Z0R2u6gd3GU", "3Zv-s9UUrFM"].map((v) => [`dsa-arrays-01-yt-${v}`, `dsa-matrix-01-yt-${v}`]),
   ),
   "dsa-stack-01-yt-z9bJUPxzFOw": "dsa-list-01-yt-z9bJUPxzFOw",
+  ...Object.fromEntries(
+    ["yVdKa8dnKiE", "kvRjNm4rVBE", "kHi1DUhp9kM"].map((v) => [`dsa-backtrack-01-yt-${v}`, `dsa-recursion-01-yt-${v}`]),
+  ),
 };
 
 export function normalize(raw: unknown): PrepData {

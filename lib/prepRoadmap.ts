@@ -131,6 +131,10 @@ export const ROADMAP: Phase[] = [
         title: "Big-O, arrays, two pointers",
         blocks: [
           block("dsa-bigo-01", "Big-O and how to practise", "Arrays & hashing"),
+          block("dsa-sort-01", "Sorting: merge sort and quick sort", "Sorting", [
+            [75, "sort-colors", "Sort Colors", "M", [A, MS]],
+            [912, "sort-an-array", "Sort an Array", "M", [G, A]],
+          ]),
           block("dsa-arrays-01", "Arrays and hashing", "Arrays & hashing", [
             [1, "two-sum", "Two Sum", "E", [G, A, MS, AD]],
             [217, "contains-duplicate", "Contains Duplicate", "E", [A]],
@@ -141,6 +145,7 @@ export const ROADMAP: Phase[] = [
             [36, "valid-sudoku", "Valid Sudoku", "M", [U, A]],
             [128, "longest-consecutive-sequence", "Longest Consecutive Sequence", "M", [G, A, W]],
             [560, "subarray-sum-equals-k", "Subarray Sum Equals K", "M", [G, A, MS, F]],
+            [380, "insert-delete-getrandom-o1", "Insert Delete GetRandom O(1)", "M", [A, U, G]],
           ]),
           block("dsa-matrix-01", "2D arrays and matrices", "Arrays & hashing", [
             [48, "rotate-image", "Rotate Image", "M", [A, MS]],
@@ -188,6 +193,7 @@ export const ROADMAP: Phase[] = [
         id: "w03",
         title: "Linked lists, trees I",
         blocks: [
+          block("dsa-recursion-01", "Recursion basics", "Recursion"),
           block("dsa-list-01", "Linked list", "Linked list", [
             [206, "reverse-linked-list", "Reverse Linked List", "E", [A, MS]],
             [21, "merge-two-sorted-lists", "Merge Two Sorted Lists", "E", [A, AD]],
@@ -222,6 +228,7 @@ export const ROADMAP: Phase[] = [
             [98, "validate-binary-search-tree", "Validate Binary Search Tree", "M", [A, MS, W]],
             [230, "kth-smallest-element-in-a-bst", "Kth Smallest Element in a BST", "M", [A, U]],
             [105, "construct-binary-tree-from-preorder-and-inorder-traversal", "Construct Binary Tree from Preorder and Inorder", "M", [A, MS]],
+            [236, "lowest-common-ancestor-of-a-binary-tree", "Lowest Common Ancestor of a Binary Tree", "M", [A, MS, F]],
           ]),
           block("dsa-tries-01", "Tries", "Tries", [
             [208, "implement-trie-prefix-tree", "Implement Trie (Prefix Tree)", "M", [G, A, U]],
@@ -235,6 +242,7 @@ export const ROADMAP: Phase[] = [
             [621, "task-scheduler", "Task Scheduler", "M", [A, U]],
             [355, "design-twitter", "Design Twitter", "M", [A]],
           ]),
+          sdBasics("sd-db-01", "Databases: SQL vs NoSQL, and indexes"),
           sdBasics("sd-data-01", "Sharding, replication and consistent hashing"),
         ],
       },
@@ -267,7 +275,7 @@ export const ROADMAP: Phase[] = [
         id: "w06",
         title: "Graphs II, 1-D DP",
         blocks: [
-          block("dsa-graphs-02", "Graphs II: topo sort, union find, shortest paths", "Graphs", [
+          block("dsa-graphs-02", "Graphs II: topo sort, union find, shortest paths, MST", "Graphs", [
             [207, "course-schedule", "Course Schedule", "M", [A, G, U]],
             [210, "course-schedule-ii", "Course Schedule II", "M", [A, G]],
             [684, "redundant-connection", "Redundant Connection", "M", [G]],
@@ -275,6 +283,7 @@ export const ROADMAP: Phase[] = [
             [261, "graph-valid-tree", "Graph Valid Tree", "M", [G]],
             [743, "network-delay-time", "Network Delay Time", "M", [G, A]],
             [787, "cheapest-flights-within-k-stops", "Cheapest Flights Within K Stops", "M", [A, U, F]],
+            [1584, "min-cost-to-connect-all-points", "Min Cost to Connect All Points", "M", [A, U]],
           ]),
           block("dsa-dp1-01", "1-D dynamic programming", "1-D DP", [
             [70, "climbing-stairs", "Climbing Stairs", "E", [A, AD]],
@@ -419,7 +428,9 @@ export const ROADMAP: Phase[] = [
         id: "w13",
         title: "SOLID and patterns",
         blocks: [
+          block("apply-01", "Referrals and applications to your target companies", "Job search"),
           sdBasics("sd-framework-01", "How to run a system design interview, and estimation"),
+          sdBasics("sd-api-01", "API design: REST, pagination, idempotency"),
           lldBlock("lld-solid-01", "SOLID principles"),
           lldBlock("lld-patterns-01", "Design patterns: strategy, observer, factory"),
           lldBlock("lld-patterns-02", "Design patterns: singleton, decorator"),
@@ -489,7 +500,7 @@ export const ROADMAP: Phase[] = [
       {
         id: "w19",
         title: "Mock interviews",
-        blocks: [3, 4, 5].map((n) => mock(n, "")),
+        blocks: [mock(3, ": DSA + machine coding"), mock(4, ": system design"), mock(5, ": behavioural")],
       },
     ],
   },
