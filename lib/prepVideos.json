@@ -34,35 +34,23 @@
     "channel": "take U forward"
    },
    {
-    "id": "e30joxK7UxM",
-    "url": "https://www.youtube.com/watch?v=e30joxK7UxM",
-    "title": "Master 2D Array Problems in C++ | Striver's A2Z DSA Sheet",
-    "channel": "take U forward"
-   },
-   {
-    "id": "N0MgLvceX7M",
-    "url": "https://www.youtube.com/watch?v=N0MgLvceX7M",
-    "title": "Set Matrix Zeroes | O(1) Space Approach | Brute - Better - Optimal",
-    "channel": "take U forward"
-   },
-   {
-    "id": "Z0R2u6gd3GU",
-    "url": "https://www.youtube.com/watch?v=Z0R2u6gd3GU",
-    "title": "Rotate Matrix/Image by 90 Degrees | Brute - Optimal",
-    "channel": "take U forward"
-   },
-   {
-    "id": "3Zv-s9UUrFM",
-    "url": "https://www.youtube.com/watch?v=3Zv-s9UUrFM",
-    "title": "Spiral Traversal of a Matrix | Spiral Matrix",
+    "id": "xvNwoz-ufXA",
+    "url": "https://www.youtube.com/watch?v=xvNwoz-ufXA",
+    "title": "Count Subarray sum Equals K | Brute - Better -Optimal",
     "channel": "take U forward"
    }
   ],
   "dsa-twoptr-01": [
    {
-    "id": "9kdHxplyl5I",
-    "url": "https://www.youtube.com/watch?v=9kdHxplyl5I",
-    "title": "L1. Introduction to Sliding Window and 2 Pointers | Templates | Patterns",
+    "id": "QzZ7nmouLTI",
+    "url": "https://www.youtube.com/watch?v=QzZ7nmouLTI",
+    "title": "Two Pointers in 7 minutes | LeetCode Pattern",
+    "channel": "AlgoMasterIO"
+   },
+   {
+    "id": "DhFh8Kw7ymk",
+    "url": "https://www.youtube.com/watch?v=DhFh8Kw7ymk",
+    "title": "3 Sum | Brute -  Better - Optimal with Codes",
     "channel": "take U forward"
    }
   ],
@@ -88,21 +76,9 @@
     "channel": "take U forward"
    },
    {
-    "id": "4pIc9UBHJtk",
-    "url": "https://www.youtube.com/watch?v=4pIc9UBHJtk",
-    "title": "L3. Prefix, Infix, and Postfix Conversion | Stack and Queue Playlist",
-    "channel": "take U forward"
-   },
-   {
-    "id": "v0e8p9JCgRc",
-    "url": "https://www.youtube.com/watch?v=v0e8p9JCgRc",
-    "title": "L9. Sum of Subarray Minimum | Stack and Queue Playlist",
-    "channel": "take U forward"
-   },
-   {
-    "id": "z9bJUPxzFOw",
-    "url": "https://www.youtube.com/watch?v=z9bJUPxzFOw",
-    "title": "L18. Implement LRU Cache",
+    "id": "e7XQLtOQM3I",
+    "url": "https://www.youtube.com/watch?v=e7XQLtOQM3I",
+    "title": "L5. Next Greater Element | Stack and Queue Playlist",
     "channel": "take U forward"
    }
   ],
@@ -132,6 +108,24 @@
     "url": "https://www.youtube.com/watch?v=Nq7ok-OyEpg",
     "title": "L1. Introduction to LinkedList | Traversal | Length | Search an Element",
     "channel": "take U forward"
+   },
+   {
+    "id": "D2vI2DNJGd8",
+    "url": "https://www.youtube.com/watch?v=D2vI2DNJGd8",
+    "title": "L9. Reverse a LinkedList | Iterative and Recursive",
+    "channel": "take U forward"
+   },
+   {
+    "id": "wiOo4DC5GGA",
+    "url": "https://www.youtube.com/watch?v=wiOo4DC5GGA",
+    "title": "L14. Detect a loop or cycle in LinkedList | With proof and Intuition",
+    "channel": "take U forward"
+   },
+   {
+    "id": "z9bJUPxzFOw",
+    "url": "https://www.youtube.com/watch?v=z9bJUPxzFOw",
+    "title": "L18. Implement LRU Cache",
+    "channel": "take U forward"
    }
   ],
   "dsa-trees-01": [
@@ -153,6 +147,24 @@
     "id": "p7-9UvDQZ3w",
     "url": "https://www.youtube.com/watch?v=p7-9UvDQZ3w",
     "title": "L39. Introduction to Binary Search Tree | BST",
+    "channel": "take U forward"
+   },
+   {
+    "id": "EoAsWbO7sqg",
+    "url": "https://www.youtube.com/watch?v=EoAsWbO7sqg",
+    "title": "L8. Level Order Traversal of Binary Tree | BFS | C++ | Java",
+    "channel": "take U forward"
+   },
+   {
+    "id": "cX_kPV_foZc",
+    "url": "https://www.youtube.com/watch?v=cX_kPV_foZc",
+    "title": "L47. LCA in Binary Search Tree",
+    "channel": "take U forward"
+   },
+   {
+    "id": "aZNaLrVebKQ",
+    "url": "https://www.youtube.com/watch?v=aZNaLrVebKQ",
+    "title": "L34. Construct a Binary Tree from Preorder and Inorder Traversal | C++ | Java",
     "channel": "take U forward"
    }
   ],
@@ -344,6 +356,12 @@
     "url": "https://www.youtube.com/watch?v=L521gizea4s",
     "title": "Sharding in System Design Interviews w/ Meta Staff Engineer",
     "channel": "Hello Interview"
+   },
+   {
+    "id": "zaRkONvyGr8",
+    "url": "https://www.youtube.com/watch?v=zaRkONvyGr8",
+    "title": "What is CONSISTENT HASHING and Where is it used?",
+    "channel": "Gaurav Sen"
    }
   ],
   "sd-cap-01": [
@@ -476,6 +494,12 @@
     "url": "https://www.youtube.com/watch?v=Dwt8R0KPu7k",
     "title": "How Key value Stores Work (Redis, DynamoDB, Memcached)?",
     "channel": "ByteByteGo"
+   },
+   {
+    "id": "Uqk7IQFS-Eo",
+    "url": "https://www.youtube.com/watch?v=Uqk7IQFS-Eo",
+    "title": "Distributed Key-Value Store: System Design Interview (Stripe & Amazon Offers)",
+    "channel": "TechPrep"
    }
   ],
   "sd-typeahead-01": [
@@ -595,6 +619,94 @@
     "id": "L7hvkK188Ek",
     "url": "https://www.youtube.com/watch?v=L7hvkK188Ek",
     "title": "Snakes and Ladders LLD in Java | UML, Extensible Design & Code Explained",
+    "channel": "Shubh Patel"
+   }
+  ],
+  "dsa-matrix-01": [
+   {
+    "id": "e30joxK7UxM",
+    "url": "https://www.youtube.com/watch?v=e30joxK7UxM",
+    "title": "Master 2D Array Problems in C++ | Striver's A2Z DSA Sheet",
+    "channel": "take U forward"
+   },
+   {
+    "id": "N0MgLvceX7M",
+    "url": "https://www.youtube.com/watch?v=N0MgLvceX7M",
+    "title": "Set Matrix Zeroes | O(1) Space Approach | Brute - Better - Optimal",
+    "channel": "take U forward"
+   },
+   {
+    "id": "Z0R2u6gd3GU",
+    "url": "https://www.youtube.com/watch?v=Z0R2u6gd3GU",
+    "title": "Rotate Matrix/Image by 90 Degrees | Brute - Optimal",
+    "channel": "take U forward"
+   },
+   {
+    "id": "3Zv-s9UUrFM",
+    "url": "https://www.youtube.com/watch?v=3Zv-s9UUrFM",
+    "title": "Spiral Traversal of a Matrix | Spiral Matrix",
+    "channel": "take U forward"
+   }
+  ],
+  "dsa-heap-01": [
+   {
+    "id": "HqPJF2L5h9U",
+    "url": "https://www.youtube.com/watch?v=HqPJF2L5h9U",
+    "title": "2.6.3 Heap - Heap Sort - Heapify - Priority Queues",
+    "channel": "Abdul Bari"
+   }
+  ],
+  "sd-framework-01": [
+   {
+    "id": "FkLAEAcQXcc",
+    "url": "https://www.youtube.com/watch?v=FkLAEAcQXcc",
+    "title": "How to Answer Any System Design Interview (The Delivery Framework)",
+    "channel": "Hello Interview"
+   },
+   {
+    "id": "UC5xf8FbdJc",
+    "url": "https://www.youtube.com/watch?v=UC5xf8FbdJc",
+    "title": "Back-Of-The-Envelope Estimation / Capacity Planning",
+    "channel": "ByteByteGo"
+   }
+  ],
+  "lld-concurrency-01": [
+   {
+    "id": "HjIpFuQpCkM",
+    "url": "https://www.youtube.com/watch?v=HjIpFuQpCkM",
+    "title": "Basics of Concurrency, Threads, Process C++ | Multi Threading 1",
+    "channel": "Sahil Batra"
+   },
+   {
+    "id": "zOnQdxALxIM",
+    "url": "https://www.youtube.com/watch?v=zOnQdxALxIM",
+    "title": "Hello World using Multi-Threading in C++ | Multi-Threading 2",
+    "channel": "Sahil Batra"
+   },
+   {
+    "id": "hlyLFX68sIs",
+    "url": "https://www.youtube.com/watch?v=hlyLFX68sIs",
+    "title": "Locks Mutex And Race Conditions in C++ | Multi-Threading 3",
+    "channel": "Sahil Batra"
+   },
+   {
+    "id": "M-8F5tSLO9M",
+    "url": "https://www.youtube.com/watch?v=M-8F5tSLO9M",
+    "title": "Condition Variables in C++ | Solving Producer Consumer Problem | Multi-Threading 4",
+    "channel": "Sahil Batra"
+   }
+  ],
+  "lld-machine-01": [
+   {
+    "id": "f5-7f8G9OuM",
+    "url": "https://www.youtube.com/watch?v=f5-7f8G9OuM",
+    "title": "How to prepare for Machine Coding Rounds? | Tips from Ex-@Google  SWE",
+    "channel": "Sanket Singh"
+   },
+   {
+    "id": "eh4e1VJ05Gc",
+    "url": "https://www.youtube.com/watch?v=eh4e1VJ05Gc",
+    "title": "Flipkart Machine Coding Round: FlipMed | LLD + Code Walkthrough",
     "channel": "Shubh Patel"
    }
   ]
@@ -1420,6 +1532,12 @@
    "id": "5hQ5WWW5awQ",
    "url": "https://www.youtube.com/watch?v=5hQ5WWW5awQ",
    "title": "Minimum Interval to Include Each Query - Leetcode 1851 - Python",
+   "channel": "NeetCode"
+  },
+  "560": {
+   "id": "fFVZt-6sgyo",
+   "url": "https://www.youtube.com/watch?v=fFVZt-6sgyo",
+   "title": "Subarray Sum Equals K - Prefix Sums - Leetcode 560 - Python",
    "channel": "NeetCode"
   }
  }

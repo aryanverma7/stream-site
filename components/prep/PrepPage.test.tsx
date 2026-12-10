@@ -83,6 +83,7 @@ describe("PrepPage", () => {
     await screen.findAllByRole("link", { name: /^Video: Two Sum - Leetcode 1/ });
     expect(screen.queryByText(/No verified video for this topic yet/)).toBeNull();
     fireEvent.change(screen.getByLabelText("Search"), { target: { value: "last stone weight" } });
-    expect((await screen.findAllByText(/No verified video for this topic yet: watch any heap/)).length).toBeGreaterThan(0);
+    await screen.findAllByRole("link", { name: /^Video: Last Stone Weight/ });
+    expect(screen.queryByText(/No verified video for this topic yet/)).toBeNull();
   });
 });

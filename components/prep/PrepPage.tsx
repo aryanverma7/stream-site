@@ -14,6 +14,7 @@ import {
   looksLikePrep,
   nextUp,
   normalize,
+  phaseDates,
   progress,
   revisedPatch,
   revisionQueue,
@@ -31,7 +32,8 @@ import { usePrep } from "@/lib/usePrep";
 
 const pct = (b: Bar) => (b.total ? Math.round((100 * b.done) / b.total) : 0);
 const h1 = (n: number) => `${Math.round(n * 10) / 10}h`;
-const lc = (p: Problem) => `https://leetcode.com/problems/${p.slug}/`;
+const lc = (p: Problem) => p.url ?? `https://leetcode.com/problems/${p.slug}/`;
+const freeCopy = (p: Problem) => p.url && <span className="text-xs text-dim">(free copy: LeetCode&apos;s is Premium)</span>;
 const DIFF = { E: "Easy", M: "Medium", H: "Hard" } as const;
 
 function BarView({ label, bar, text }: { label: string; bar: Bar; text?: string }) {
@@ -116,6 +118,7 @@ function ProblemRow({ p, it, onPatch }: { p: Problem; it: ItemState | undefined;
         <a href={lc(p)} target="_blank" rel="noreferrer" className={status === "solved" ? "text-dim line-through" : ""}>
           {p.num}. {p.title}
         </a>
+        {freeCopy(p)}
         <span className={p.difficulty === "H" ? "text-rec" : p.difficulty === "M" ? "text-amber" : "text-signal"}>{DIFF[p.difficulty]}</span>
         {p.video?.url && (
           <span className="text-xs">
@@ -229,6 +232,10 @@ export function PrepPage() {
 
   const prog = useMemo(() => progress(ROADMAP, data.items), [data.items]);
   const fc = useMemo(() => forecast(ROADMAP, data, today), [data, today]);
+  const dates = useMemo(
+    () => Object.fromEntries(phaseDates(ROADMAP, data.settings).map((d) => [d.id, `${d.from} - ${d.to}`])),
+    [data.settings],
+  );
   const diff = useMemo(() => solvedByDifficulty(ROADMAP, data.items), [data.items]);
   const queue = useMemo(() => revisionQueue(ROADMAP, data.items, today), [data.items, today]);
   const plan = useMemo(() => todayPlan(ROADMAP, data.items, data.settings.hoursPerDay), [data.items, data.settings.hoursPerDay]);
@@ -336,6 +343,7 @@ export function PrepPage() {
                   <a href={lc(p)} target="_blank" rel="noreferrer">
                     {p.num}. {p.title}
                   </a>
+                  {freeCopy(p)}
                   <button className="ml-auto bg-bezel-2 px-2" onClick={() => patch(p.id, revisedPatch(data.items[p.id], today))}>
                     Revised
                   </button>
@@ -460,7 +468,7 @@ export function PrepPage() {
       {ROADMAP.map((phase) => (
         <section key={phase.id} className="mb-6">
           <button data-nav className="mb-2 w-full text-left text-xl font-bold uppercase" aria-expanded={!collapsed[phase.id]} onClick={() => setCollapsed((c) => ({ ...c, [phase.id]: !c[phase.id] }))}>
-            {collapsed[phase.id] ? "▸" : "▾"} {phase.title} <span className="text-sm font-normal text-dim">{phase.when}</span>
+            {collapsed[phase.id] ? "▸" : "▾"} {phase.title} <span className="text-sm font-normal text-dim">{dates[phase.id]}</span>
           </button>
           {!collapsed[phase.id] &&
             phase.weeks.map((w) => (
