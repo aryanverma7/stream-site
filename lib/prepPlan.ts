@@ -82,6 +82,14 @@ export const looksLikePrep = (raw: unknown) =>
   !!raw && typeof raw === "object" && !Array.isArray(raw) && ("items" in raw || "settings" in raw);
 
 /** Anything (server data, an imported file, nothing) into a usable PrepData. */
+// videos that moved to another block keep their saved state under the new id
+const RENAMED: Record<string, string> = {
+  ...Object.fromEntries(
+    ["e30joxK7UxM", "N0MgLvceX7M", "Z0R2u6gd3GU", "3Zv-s9UUrFM"].map((v) => [`dsa-arrays-01-yt-${v}`, `dsa-matrix-01-yt-${v}`]),
+  ),
+  "dsa-stack-01-yt-z9bJUPxzFOw": "dsa-list-01-yt-z9bJUPxzFOw",
+};
+
 export function normalize(raw: unknown): PrepData {
   const r = (raw && typeof raw === "object" ? raw : {}) as Partial<PrepData>;
   const s = (r.settings && typeof r.settings === "object" ? r.settings : {}) as Partial<Settings>;
@@ -91,6 +99,12 @@ export function normalize(raw: unknown): PrepData {
       if (id === "__proto__") continue;
       const it = cleanItem(v);
       if (it) items[id] = it;
+    }
+  }
+  for (const [from, to] of Object.entries(RENAMED)) {
+    if (items[from] && !items[to]) {
+      items[to] = items[from];
+      delete items[from];
     }
   }
   return {

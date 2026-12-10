@@ -30,6 +30,12 @@ describe("normalize and applyOp", () => {
     expect(applyOp(a, { t: "log", entry: { at: 1, block: "b1", minutes: 5 } }).log).toHaveLength(1);
     expect(applyOp(a, { t: "replace", data: d })).toEqual(d);
   });
+  it("moves saved state of moved videos to their new ids, never over existing state", () => {
+    const n = normalize({ items: { "dsa-arrays-01-yt-N0MgLvceX7M": { done: 5 }, "dsa-stack-01-yt-z9bJUPxzFOw": { done: 7 } } });
+    expect(n.items).toEqual({ "dsa-matrix-01-yt-N0MgLvceX7M": { done: 5 }, "dsa-list-01-yt-z9bJUPxzFOw": { done: 7 } });
+    const kept = normalize({ items: { "dsa-arrays-01-yt-N0MgLvceX7M": { done: 5 }, "dsa-matrix-01-yt-N0MgLvceX7M": { done: 9 } } });
+    expect(kept.items["dsa-matrix-01-yt-N0MgLvceX7M"]).toEqual({ done: 9 });
+  });
 });
 
 describe("days", () => {
