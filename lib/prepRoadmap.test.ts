@@ -20,6 +20,15 @@ describe("ROADMAP", () => {
     for (const p of allProblems(ROADMAP)) expect(p.slug).toMatch(/^[a-z0-9-]+$/);
   });
 
+  it("sets block hours from video length and problem time", () => {
+    const hours = Object.fromEntries(allBlocks(ROADMAP).map((b) => [b.id, b.hours]));
+    expect(hours["dsa-arrays-01"]).toBe(16);
+    expect(hours["dsa-dp1-01"]).toBe(17);
+    expect(hours["dsa-contest-01"]).toBe(4);
+    expect(hours["sd-kv-01"]).toBe(3.5);
+    expect(Object.values(hours).reduce((a, b) => a + b, 0)).toBe(383.5);
+  });
+
   it("gives the video-less heap block a note and no block with videos a note", () => {
     const blocks = allBlocks(ROADMAP);
     const heap = blocks.find((b) => b.id === "dsa-heap-01")!;
