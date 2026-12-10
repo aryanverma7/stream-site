@@ -64,6 +64,11 @@ type P = [num: number, slug: string, title: string, difficulty: Difficulty, comp
 type Found = { id: string; url: string; title: string; channel: string };
 const FOUND = VIDEOS as { blocks: Record<string, Found[]>; problems: Record<string, Found> };
 
+// Block hours: 1.5 x theory video length (pause, notes) + problems (Easy 45 min,
+// Medium 75, Hard 120, each including attempt, solution video and re-solve, for a
+// beginner) + per-block extra (DSA recap 30 min; System design basics 30, Design 90;
+// LLD code-it-yourself 90, small ones 60; contests 240 with upsolve), rounded up to
+// 0.5 h, never below the old estimate.
 function block(id: string, title: string, topic: string, hours: number, problems: P[] = []): Block {
   return {
     id,
@@ -98,10 +103,10 @@ export function videoNote(v: Video, block?: Pick<Block, "title" | "topic">): str
   return "Theory video.";
 }
 
-const sdBasics = (id: string, title: string) => block(id, title, "System design", 2);
-const sdDesign = (id: string, title: string) => block(id, `Design: ${title}`, "System design", 3.5);
+const sdBasics = (id: string, title: string, hours: number) => block(id, title, "System design", hours);
+const sdDesign = (id: string, title: string, hours: number) => block(id, `Design: ${title}`, "System design", hours);
 const lldBlock = (id: string, title: string, hours: number) => block(id, title, "LLD", hours);
-const contest = (n: number) => block(`dsa-contest-${String(n).padStart(2, "0")}`, "Two timed LeetCode contests (weekly + biweekly)", "Contests", 3);
+const contest = (n: number, hours: number) => block(`dsa-contest-${String(n).padStart(2, "0")}`, "Two timed LeetCode contests (weekly + biweekly)", "Contests", hours);
 
 export const ROADMAP: Phase[] = [
   {
@@ -114,7 +119,7 @@ export const ROADMAP: Phase[] = [
         title: "Big-O, arrays, two pointers",
         blocks: [
           block("dsa-bigo-01", "Big-O and how to practise", "Arrays & hashing", 4),
-          block("dsa-arrays-01", "Arrays and hashing", "Arrays & hashing", 7, [
+          block("dsa-arrays-01", "Arrays and hashing", "Arrays & hashing", 16, [
             [1, "two-sum", "Two Sum", "E", [G, A, MS, AD]],
             [217, "contains-duplicate", "Contains Duplicate", "E", [A]],
             [242, "valid-anagram", "Valid Anagram", "E", [A, MS]],
@@ -124,32 +129,32 @@ export const ROADMAP: Phase[] = [
             [36, "valid-sudoku", "Valid Sudoku", "M", [U, A]],
             [128, "longest-consecutive-sequence", "Longest Consecutive Sequence", "M", [G, A, W]],
           ]),
-          block("dsa-twoptr-01", "Two pointers", "Two pointers", 5, [
+          block("dsa-twoptr-01", "Two pointers", "Two pointers", 6, [
             [125, "valid-palindrome", "Valid Palindrome", "E", [MS, F]],
             [167, "two-sum-ii-input-array-is-sorted", "Two Sum II", "M", [A]],
             [15, "3sum", "3Sum", "M", [A, MS, AD, W]],
             [11, "container-with-most-water", "Container With Most Water", "M", [A, G]],
           ]),
-          sdBasics("sd-basics-01", "Scaling basics: vertical vs horizontal, stateless services"),
+          sdBasics("sd-basics-01", "Scaling basics: vertical vs horizontal, stateless services", 2.5),
         ],
       },
       {
         id: "w02",
         title: "Sliding window, stack, binary search",
         blocks: [
-          block("dsa-window-01", "Sliding window", "Sliding window", 5, [
+          block("dsa-window-01", "Sliding window", "Sliding window", 7, [
             [121, "best-time-to-buy-and-sell-stock", "Best Time to Buy and Sell Stock", "E", [A, MS, F]],
             [3, "longest-substring-without-repeating-characters", "Longest Substring Without Repeating Characters", "M", [A, G, AD, MS]],
             [424, "longest-repeating-character-replacement", "Longest Repeating Character Replacement", "M", [G]],
             [567, "permutation-in-string", "Permutation in String", "M", [MS]],
           ]),
-          block("dsa-stack-01", "Stack", "Stack", 5, [
+          block("dsa-stack-01", "Stack", "Stack", 9.5, [
             [20, "valid-parentheses", "Valid Parentheses", "E", [A, G, MS, AT]],
             [155, "min-stack", "Min Stack", "M", [A, W]],
             [150, "evaluate-reverse-polish-notation", "Evaluate Reverse Polish Notation", "M", [A]],
             [739, "daily-temperatures", "Daily Temperatures", "M", [G, F]],
           ]),
-          block("dsa-bsearch-01", "Binary search", "Binary search", 7, [
+          block("dsa-bsearch-01", "Binary search", "Binary search", 10, [
             [704, "binary-search", "Binary Search", "E"],
             [74, "search-a-2d-matrix", "Search a 2D Matrix", "M", [A, MS]],
             [875, "koko-eating-bananas", "Koko Eating Bananas", "M", [G, F]],
@@ -157,14 +162,14 @@ export const ROADMAP: Phase[] = [
             [33, "search-in-rotated-sorted-array", "Search in Rotated Sorted Array", "M", [A, MS, AD, F]],
             [981, "time-based-key-value-store", "Time Based Key-Value Store", "M", [G, AT, U]],
           ]),
-          sdBasics("sd-caching-01", "Caching and CDNs"),
+          sdBasics("sd-caching-01", "Caching and CDNs", 2),
         ],
       },
       {
         id: "w03",
         title: "Linked lists, trees I",
         blocks: [
-          block("dsa-list-01", "Linked list", "Linked list", 8, [
+          block("dsa-list-01", "Linked list", "Linked list", 11.5, [
             [206, "reverse-linked-list", "Reverse Linked List", "E", [A, MS]],
             [21, "merge-two-sorted-lists", "Merge Two Sorted Lists", "E", [A, AD]],
             [141, "linked-list-cycle", "Linked List Cycle", "E", [A, MS]],
@@ -183,14 +188,14 @@ export const ROADMAP: Phase[] = [
             [100, "same-tree", "Same Tree", "E"],
             [572, "subtree-of-another-tree", "Subtree of Another Tree", "E", [A]],
           ]),
-          sdBasics("sd-lb-01", "Load balancing"),
+          sdBasics("sd-lb-01", "Load balancing", 2),
         ],
       },
       {
         id: "w04",
         title: "Trees II, tries, heaps",
         blocks: [
-          block("dsa-trees-02", "Trees II: BST and BFS", "Trees", 8, [
+          block("dsa-trees-02", "Trees II: BST and BFS", "Trees", 9.5, [
             [235, "lowest-common-ancestor-of-a-binary-search-tree", "Lowest Common Ancestor of a BST", "M", [A, MS]],
             [102, "binary-tree-level-order-traversal", "Binary Tree Level Order Traversal", "M", [A, MS, F]],
             [199, "binary-tree-right-side-view", "Binary Tree Right Side View", "M", [A, F]],
@@ -204,7 +209,7 @@ export const ROADMAP: Phase[] = [
             [211, "design-add-and-search-words-data-structure", "Design Add and Search Words Data Structure", "M", [G, A]],
           ]),
           {
-            ...block("dsa-heap-01", "Heap / priority queue", "Heap", 6, [
+            ...block("dsa-heap-01", "Heap / priority queue", "Heap", 8.5, [
             [703, "kth-largest-element-in-a-stream", "Kth Largest Element in a Stream", "E", [A]],
             [1046, "last-stone-weight", "Last Stone Weight", "E"],
             [973, "k-closest-points-to-origin", "K Closest Points to Origin", "M", [A, U]],
@@ -214,14 +219,14 @@ export const ROADMAP: Phase[] = [
           ]),
             note: "No verified video for this topic yet: watch any heap / priority queue lesson first (Striver's Heaps series, NeetCode's Heap / Priority Queue section, or another you trust), then solve the problems below.",
           },
-          sdBasics("sd-data-01", "Sharding and replication"),
+          sdBasics("sd-data-01", "Sharding and replication", 2),
         ],
       },
       {
         id: "w05",
         title: "Backtracking, graphs I",
         blocks: [
-          block("dsa-backtrack-01", "Backtracking", "Backtracking", 8, [
+          block("dsa-backtrack-01", "Backtracking", "Backtracking", 13, [
             [78, "subsets", "Subsets", "M", [A, F]],
             [39, "combination-sum", "Combination Sum", "M", [A, U]],
             [46, "permutations", "Permutations", "M", [MS, G]],
@@ -231,7 +236,7 @@ export const ROADMAP: Phase[] = [
             [131, "palindrome-partitioning", "Palindrome Partitioning", "M", [G]],
             [17, "letter-combinations-of-a-phone-number", "Letter Combinations of a Phone Number", "M", [A, U]],
           ]),
-          block("dsa-graphs-01", "Graphs I: BFS and DFS on grids", "Graphs", 7, [
+          block("dsa-graphs-01", "Graphs I: BFS and DFS on grids", "Graphs", 9, [
             [200, "number-of-islands", "Number of Islands", "M", [A, G, MS, U, F]],
             [133, "clone-graph", "Clone Graph", "M", [G, MS]],
             [695, "max-area-of-island", "Max Area of Island", "M", [A]],
@@ -239,14 +244,14 @@ export const ROADMAP: Phase[] = [
             [130, "surrounded-regions", "Surrounded Regions", "M", [G]],
             [994, "rotting-oranges", "Rotting Oranges", "M", [A, MS, F]],
           ]),
-          sdBasics("sd-cap-01", "CAP theorem and consistency models"),
+          sdBasics("sd-cap-01", "CAP theorem and consistency models", 2),
         ],
       },
       {
         id: "w06",
         title: "Graphs II, 1-D DP",
         blocks: [
-          block("dsa-graphs-02", "Graphs II: topo sort, union find, shortest paths", "Graphs", 7, [
+          block("dsa-graphs-02", "Graphs II: topo sort, union find, shortest paths", "Graphs", 12, [
             [207, "course-schedule", "Course Schedule", "M", [A, G, U]],
             [210, "course-schedule-ii", "Course Schedule II", "M", [A, G]],
             [684, "redundant-connection", "Redundant Connection", "M", [G]],
@@ -255,7 +260,7 @@ export const ROADMAP: Phase[] = [
             [743, "network-delay-time", "Network Delay Time", "M", [G, A]],
             [787, "cheapest-flights-within-k-stops", "Cheapest Flights Within K Stops", "M", [A, U, F]],
           ]),
-          block("dsa-dp1-01", "1-D dynamic programming", "1-D DP", 9, [
+          block("dsa-dp1-01", "1-D dynamic programming", "1-D DP", 17, [
             [70, "climbing-stairs", "Climbing Stairs", "E", [A, AD]],
             [746, "min-cost-climbing-stairs", "Min Cost Climbing Stairs", "E"],
             [198, "house-robber", "House Robber", "M", [A, G]],
@@ -269,14 +274,14 @@ export const ROADMAP: Phase[] = [
             [300, "longest-increasing-subsequence", "Longest Increasing Subsequence", "M", [MS, G]],
             [416, "partition-equal-subset-sum", "Partition Equal Subset Sum", "M", [F, A]],
           ]),
-          sdBasics("sd-queues-01", "Message queues and Kafka"),
+          sdBasics("sd-queues-01", "Message queues and Kafka", 2),
         ],
       },
       {
         id: "w07",
         title: "2-D DP, greedy and intervals, bits",
         blocks: [
-          block("dsa-dp2-01", "2-D dynamic programming", "2-D DP", 8, [
+          block("dsa-dp2-01", "2-D dynamic programming", "2-D DP", 14, [
             [62, "unique-paths", "Unique Paths", "M", [G, A]],
             [1143, "longest-common-subsequence", "Longest Common Subsequence", "M", [A, G]],
             [309, "best-time-to-buy-and-sell-stock-with-cooldown", "Best Time to Buy and Sell Stock with Cooldown", "M"],
@@ -285,7 +290,7 @@ export const ROADMAP: Phase[] = [
             [97, "interleaving-string", "Interleaving String", "M"],
             [329, "longest-increasing-path-in-a-matrix", "Longest Increasing Path in a Matrix", "M", [G]],
           ]),
-          block("dsa-greedy-01", "Greedy and intervals", "Greedy & intervals", 8, [
+          block("dsa-greedy-01", "Greedy and intervals", "Greedy & intervals", 13.5, [
             [53, "maximum-subarray", "Maximum Subarray", "M", [A, MS, AD]],
             [55, "jump-game", "Jump Game", "M", [A, F]],
             [45, "jump-game-ii", "Jump Game II", "M", [A]],
@@ -297,7 +302,7 @@ export const ROADMAP: Phase[] = [
             [252, "meeting-rooms", "Meeting Rooms", "E", [A]],
             [253, "meeting-rooms-ii", "Meeting Rooms II", "M", [A, G, U, AT]],
           ]),
-          block("dsa-bits-01", "Bit manipulation and math", "Bits & math", 5, [
+          block("dsa-bits-01", "Bit manipulation and math", "Bits & math", 15, [
             [136, "single-number", "Single Number", "E", [A]],
             [191, "number-of-1-bits", "Number of 1 Bits", "E"],
             [338, "counting-bits", "Counting Bits", "E"],
@@ -324,28 +329,28 @@ export const ROADMAP: Phase[] = [
         id: "w08",
         title: "Hards: arrays, window, stack",
         blocks: [
-          block("dsa-hard-01", "Hards: arrays, two pointers, window, stack", "Hards", 8, [
+          block("dsa-hard-01", "Hards: arrays, two pointers, window, stack", "Hards", 8.5, [
             [42, "trapping-rain-water", "Trapping Rain Water", "H", [A, G, F]],
             [76, "minimum-window-substring", "Minimum Window Substring", "H", [G, U, AT]],
             [239, "sliding-window-maximum", "Sliding Window Maximum", "H", [A, G]],
             [84, "largest-rectangle-in-histogram", "Largest Rectangle in Histogram", "H", [A, G]],
           ]),
-          contest(1),
-          contest(2),
+          contest(1, 4),
+          contest(2, 4),
         ],
       },
       {
         id: "w09",
         title: "Hards: binary search, lists, trees",
         blocks: [
-          block("dsa-hard-02", "Hards: binary search, linked lists, trees", "Hards", 10, [
+          block("dsa-hard-02", "Hards: binary search, linked lists, trees", "Hards", 10.5, [
             [4, "median-of-two-sorted-arrays", "Median of Two Sorted Arrays", "H", [G, A, MS]],
             [23, "merge-k-sorted-lists", "Merge k Sorted Lists", "H", [A, G, U]],
             [25, "reverse-nodes-in-k-group", "Reverse Nodes in k-Group", "H", [MS, A]],
             [124, "binary-tree-maximum-path-sum", "Binary Tree Maximum Path Sum", "H", [G, A]],
             [297, "serialize-and-deserialize-binary-tree", "Serialize and Deserialize Binary Tree", "H", [A, G, U]],
           ]),
-          contest(3),
+          contest(3, 4),
         ],
       },
       {
@@ -362,7 +367,7 @@ export const ROADMAP: Phase[] = [
             [778, "swim-in-rising-water", "Swim in Rising Water", "H", [G]],
             [332, "reconstruct-itinerary", "Reconstruct Itinerary", "H", [G, U]],
           ]),
-          contest(4),
+          contest(4, 4),
         ],
       },
       {
@@ -377,7 +382,7 @@ export const ROADMAP: Phase[] = [
           block("dsa-hard-06", "Hards: intervals", "Hards", 3, [
             [1851, "minimum-interval-to-include-each-query", "Minimum Interval to Include Each Query", "H", [G]],
           ]),
-          contest(5),
+          contest(5, 4),
         ],
       },
       {
@@ -386,9 +391,9 @@ export const ROADMAP: Phase[] = [
         blocks: [
           block("dsa-patterns-01", "Pattern sheet: write each topic's template from memory", "Patterns", 5),
           block("dsa-revise-01", "Re-solve 15 revisit problems, timed", "Patterns", 6),
-          contest(6),
-          contest(7),
-          contest(8),
+          contest(6, 4),
+          contest(7, 4),
+          contest(8, 4),
         ],
       },
     ],
@@ -402,21 +407,21 @@ export const ROADMAP: Phase[] = [
         id: "w13",
         title: "SOLID and patterns",
         blocks: [
-          lldBlock("lld-solid-01", "SOLID principles", 3),
+          lldBlock("lld-solid-01", "SOLID principles", 3.5),
           lldBlock("lld-patterns-01", "Design patterns: strategy, observer, factory", 4),
-          lldBlock("lld-patterns-02", "Design patterns: singleton, decorator", 3),
-          sdDesign("sd-url-01", "a URL shortener"),
+          lldBlock("lld-patterns-02", "Design patterns: singleton, decorator", 4.5),
+          sdDesign("sd-url-01", "a URL shortener", 3.5),
         ],
       },
       {
         id: "w14",
         title: "First LLD problems",
         blocks: [
-          lldBlock("lld-parking-01", "Parking lot", 3),
-          lldBlock("lld-lru-01", "LRU cache", 2),
-          lldBlock("lld-elevator-01", "Elevator system", 3),
-          sdDesign("sd-ratelimit-01", "a rate limiter"),
-          sdDesign("sd-feed-01", "a news feed"),
+          lldBlock("lld-parking-01", "Parking lot", 3.5),
+          lldBlock("lld-lru-01", "LRU cache", 3),
+          lldBlock("lld-elevator-01", "Elevator system", 4),
+          sdDesign("sd-ratelimit-01", "a rate limiter", 3.5),
+          sdDesign("sd-feed-01", "a news feed", 3.5),
         ],
       },
       {
@@ -425,29 +430,29 @@ export const ROADMAP: Phase[] = [
         blocks: [
           lldBlock("lld-bms-01", "BookMyShow", 3),
           lldBlock("lld-splitwise-01", "Splitwise", 3),
-          sdDesign("sd-chat-01", "a chat app (WhatsApp)"),
-          sdDesign("sd-notify-01", "a notification system"),
+          sdDesign("sd-chat-01", "a chat app (WhatsApp)", 3.5),
+          sdDesign("sd-notify-01", "a notification system", 3.5),
         ],
       },
       {
         id: "w16",
         title: "Small LLDs, video and rides",
         blocks: [
-          lldBlock("lld-snake-01", "Snake and Ladder", 2),
+          lldBlock("lld-snake-01", "Snake and Ladder", 2.5),
           lldBlock("lld-ratelimit-01", "Rate limiter", 2),
           lldBlock("lld-logger-01", "Logger", 2),
-          sdDesign("sd-video-01", "YouTube / Netflix"),
-          sdDesign("sd-uber-01", "Uber"),
+          sdDesign("sd-video-01", "YouTube / Netflix", 4),
+          sdDesign("sd-uber-01", "Uber", 3.5),
         ],
       },
       {
         id: "w17",
         title: "Storage designs",
         blocks: [
-          sdDesign("sd-dropbox-01", "Dropbox"),
-          sdDesign("sd-typeahead-01", "search typeahead"),
-          sdDesign("sd-kv-01", "a key-value store"),
-          sdDesign("sd-payment-01", "a payment system"),
+          sdDesign("sd-dropbox-01", "Dropbox", 3.5),
+          sdDesign("sd-typeahead-01", "search typeahead", 3.5),
+          sdDesign("sd-kv-01", "a key-value store", 3.5),
+          sdDesign("sd-payment-01", "a payment system", 3.5),
         ],
       },
     ],
