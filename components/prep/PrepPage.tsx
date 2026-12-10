@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import "./prep-theme.css";
-import { ROADMAP, type Block, type Problem, type Video } from "@/lib/prepRoadmap";
+import { ROADMAP, videoNote, type Block, type Problem, type Video } from "@/lib/prepRoadmap";
 import {
   NO_FILTERS,
   REVISION_DAYS,
@@ -183,14 +183,16 @@ function BlockView({ block, items, filters, onPatch }: { block: Block; items: Re
       </div>
       {(open || filtering) && (
         <div className="mt-2">
+          {block.videos.length > 0 && block.problems.length > 0 && <p className="text-xs text-dim">Order: watch the theory, solve the problems yourself, use solution videos only when stuck.</p>}
           {block.videos.length > 0 && (
             <ul className="mb-2 text-sm">
               {block.videos.map((v) => (
-                <li key={v.id} className="flex items-center gap-2">
+                <li key={v.id} className="flex flex-wrap items-center gap-2">
                   <input type="checkbox" aria-label={`Watched ${v.title}`} checked={isDone(items[v.id])} onChange={(e) => onPatch(v.id, e.target.checked ? { done: Date.now(), status: "solved" } : { done: undefined, status: "todo" })} />
                   <a href={ytSearch(v)} target="_blank" rel="noreferrer">
                     {v.channel}: {v.title}
                   </a>
+                  <span className="text-xs text-dim">{videoNote(v, block.problems.length > 0)}</span>
                 </li>
               ))}
             </ul>
