@@ -35,6 +35,7 @@ describe("normalize and applyOp", () => {
     expect(n.items).toEqual({ "dsa-matrix-01-yt-N0MgLvceX7M": { done: 5 }, "dsa-list-01-yt-z9bJUPxzFOw": { done: 7 } });
     const kept = normalize({ items: { "dsa-arrays-01-yt-N0MgLvceX7M": { done: 5 }, "dsa-matrix-01-yt-N0MgLvceX7M": { done: 9 } } });
     expect(kept.items["dsa-matrix-01-yt-N0MgLvceX7M"]).toEqual({ done: 9 });
+    expect(normalize({ items: { "dsa-backtrack-01-yt-kvRjNm4rVBE": { done: 3 } } }).items).toEqual({ "dsa-recursion-01-yt-kvRjNm4rVBE": { done: 3 } });
   });
 });
 

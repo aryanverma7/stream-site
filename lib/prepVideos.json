@@ -178,28 +178,10 @@
   ],
   "dsa-backtrack-01": [
    {
-    "id": "yVdKa8dnKiE",
-    "url": "https://www.youtube.com/watch?v=yVdKa8dnKiE",
-    "title": "Re 1. Introduction to Recursion | Recursion Tree | Stack Space | Strivers A2Z DSA Course",
-    "channel": "take U forward"
-   },
-   {
-    "id": "kvRjNm4rVBE",
-    "url": "https://www.youtube.com/watch?v=kvRjNm4rVBE",
-    "title": "Re 5. Multiple Recursion Calls | Problems | Strivers A2Z DSA Course",
-    "channel": "take U forward"
-   },
-   {
     "id": "Zq4upTEaQyM",
     "url": "https://www.youtube.com/watch?v=Zq4upTEaQyM",
     "title": "The Backtracking Blueprint: The Legendary 3 Keys To Backtracking Algorithms",
     "channel": "Back To Back SWE"
-   },
-   {
-    "id": "kHi1DUhp9kM",
-    "url": "https://www.youtube.com/watch?v=kHi1DUhp9kM",
-    "title": "Recursion Introduction and Identification",
-    "channel": "Aditya Verma"
    }
   ],
   "dsa-graphs-01": [
@@ -245,6 +227,24 @@
     "id": "V6H1qAeB-l4",
     "url": "https://www.youtube.com/watch?v=V6H1qAeB-l4",
     "title": "G-32. Dijkstra's Algorithm - Using Priority Queue - C++ and Java - Part 1",
+    "channel": "take U forward"
+   },
+   {
+    "id": "ZSPjZuZWCME",
+    "url": "https://www.youtube.com/watch?v=ZSPjZuZWCME",
+    "title": "G-44. Minimum Spanning Tree - Theory",
+    "channel": "take U forward"
+   },
+   {
+    "id": "mJcZjjKzeqk",
+    "url": "https://www.youtube.com/watch?v=mJcZjjKzeqk",
+    "title": "G-45. Prim's Algorithm - Minimum Spanning Tree - C++ and Java",
+    "channel": "take U forward"
+   },
+   {
+    "id": "DMnDM_sxVig",
+    "url": "https://www.youtube.com/watch?v=DMnDM_sxVig",
+    "title": "G-47. Kruskal's Algorithm - Minimum Spanning Tree - C++ and Java",
     "channel": "take U forward"
    }
   ],
@@ -708,6 +708,62 @@
     "url": "https://www.youtube.com/watch?v=eh4e1VJ05Gc",
     "title": "Flipkart Machine Coding Round: FlipMed | LLD + Code Walkthrough",
     "channel": "Shubh Patel"
+   }
+  ],
+  "dsa-recursion-01": [
+   {
+    "id": "yVdKa8dnKiE",
+    "url": "https://www.youtube.com/watch?v=yVdKa8dnKiE",
+    "title": "Re 1. Introduction to Recursion | Recursion Tree | Stack Space | Strivers A2Z DSA Course",
+    "channel": "take U forward"
+   },
+   {
+    "id": "kvRjNm4rVBE",
+    "url": "https://www.youtube.com/watch?v=kvRjNm4rVBE",
+    "title": "Re 5. Multiple Recursion Calls | Problems | Strivers A2Z DSA Course",
+    "channel": "take U forward"
+   },
+   {
+    "id": "kHi1DUhp9kM",
+    "url": "https://www.youtube.com/watch?v=kHi1DUhp9kM",
+    "title": "Recursion Introduction and Identification",
+    "channel": "Aditya Verma"
+   }
+  ],
+  "dsa-sort-01": [
+   {
+    "id": "ogjf7ORKfd8",
+    "url": "https://www.youtube.com/watch?v=ogjf7ORKfd8",
+    "title": "Merge Sort | Algorithm | Pseudocode | Dry Run | Code | Strivers A2Z DSA Course",
+    "channel": "take U forward"
+   },
+   {
+    "id": "WIrA4YexLRQ",
+    "url": "https://www.youtube.com/watch?v=WIrA4YexLRQ",
+    "title": "Quick Sort For Beginners | Strivers A2Z DSA Course",
+    "channel": "take U forward"
+   }
+  ],
+  "sd-db-01": [
+   {
+    "id": "kkeFE6iRfMM",
+    "url": "https://www.youtube.com/watch?v=kkeFE6iRfMM",
+    "title": "How To Choose The Right Database?",
+    "channel": "ByteByteGo"
+   },
+   {
+    "id": "BHCSL_ZifI0",
+    "url": "https://www.youtube.com/watch?v=BHCSL_ZifI0",
+    "title": "DB Indexing in System Design Interviews - B-tree, Geospatial, Inverted Index, and more!",
+    "channel": "Hello Interview"
+   }
+  ],
+  "sd-api-01": [
+   {
+    "id": "DQ57zYedMdQ",
+    "url": "https://www.youtube.com/watch?v=DQ57zYedMdQ",
+    "title": "API Design in System Design Interviews w/ Meta Staff Engineer",
+    "channel": "Hello Interview"
    }
   ]
  },
@@ -1538,6 +1594,36 @@
    "id": "fFVZt-6sgyo",
    "url": "https://www.youtube.com/watch?v=fFVZt-6sgyo",
    "title": "Subarray Sum Equals K - Prefix Sums - Leetcode 560 - Python",
+   "channel": "NeetCode"
+  },
+  "75": {
+   "id": "4xbWSRZHqac",
+   "url": "https://www.youtube.com/watch?v=4xbWSRZHqac",
+   "title": "Sort Colors - Quicksort Partition - Leetcode 75 - Python",
+   "channel": "NeetCode"
+  },
+  "912": {
+   "id": "MsYZSinhuFo",
+   "url": "https://www.youtube.com/watch?v=MsYZSinhuFo",
+   "title": "Sort an Array - Leetcode 912 - Python",
+   "channel": "NeetCodeIO"
+  },
+  "380": {
+   "id": "j4KwhBziOpg",
+   "url": "https://www.youtube.com/watch?v=j4KwhBziOpg",
+   "title": "Insert Delete GetRandom O(1) - Leetcode 380 - Python",
+   "channel": "NeetCode"
+  },
+  "236": {
+   "id": "_-QHfMDde90",
+   "url": "https://www.youtube.com/watch?v=_-QHfMDde90",
+   "title": "L27. Lowest Common Ancestor in Binary Tree | LCA | C++ | Java",
+   "channel": "take U forward"
+  },
+  "1584": {
+   "id": "f7JOBJIC-NA",
+   "url": "https://www.youtube.com/watch?v=f7JOBJIC-NA",
+   "title": "Prim's Algorithm - Minimum Spanning Tree - Min Cost to Connect all Points - Leetcode 1584 - Python",
    "channel": "NeetCode"
   }
  }

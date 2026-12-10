@@ -21,10 +21,10 @@ describe("ROADMAP", () => {
     for (const p of allProblems(ROADMAP)) expect(p.slug).toMatch(/^[a-z0-9-]+$/);
   });
 
-  it("takes every block's hours from prepHours.json, 398 in all", () => {
+  it("takes every block's hours from prepHours.json, 415.5 in all", () => {
     const hours = Object.fromEntries(allBlocks(ROADMAP).map((b) => [b.id, b.hours]));
     expect(hours).toEqual(HOURS);
-    expect(Object.values(hours).reduce((a, b) => a + b, 0)).toBe(398);
+    expect(Object.values(hours).reduce((a, b) => a + b, 0)).toBe(415.5);
   });
 
   it("no block with videos has a note, the heap block included", () => {
@@ -41,14 +41,25 @@ describe("ROADMAP", () => {
     expect(blk("dsa-matrix-01").problems.map((p) => p.num)).toEqual([48, 54, 73]);
     expect(blk("dsa-bits-01").problems.map((p) => p.num)).not.toEqual(expect.arrayContaining([48]));
     expect(blk("dsa-arrays-01").problems.map((p) => p.num)).toContain(560);
+    expect(at("dsa-sort-01")).toBe(at("dsa-bigo-01") + 1);
+    expect(at("sd-db-01")).toBe(at("sd-data-01") - 1);
+    expect(at("sd-api-01")).toBe(at("sd-framework-01") + 1);
+    expect(blk("dsa-sort-01").problems.map((p) => p.num)).toEqual([75, 912]);
+    expect(blk("dsa-recursion-01").videos.length).toBe(3);
+    expect(blk("dsa-arrays-01").problems.map((p) => p.num)).toContain(380);
+    expect(blk("dsa-trees-02").problems.map((p) => p.num)).toContain(236);
+    expect(blk("dsa-graphs-02").problems.map((p) => p.num)).toContain(1584);
+    expect(ROADMAP[2].weeks[0].blocks[0].id).toBe("apply-01");
     expect(at("beh-resume-01")).toBe(at("sd-basics-01") + 1);
     const weekOf = (id: string) => ROADMAP.flatMap((p) => p.weeks).find((w) => w.blocks.some((b) => b.id === id))!;
+    expect(weekOf("dsa-recursion-01").blocks[0].id).toBe("dsa-recursion-01");
+    expect(blk("mock-03").title).toBe("Mock interview 3: DSA + machine coding (Pramp, interviewing.io or a friend)");
     const phaseOf = (id: string) => ROADMAP.find((p) => p.weeks.some((w) => w.blocks.some((b) => b.id === id)))!;
     expect(weekOf("beh-resume-01").id).toBe("w01");
     expect(ROADMAP[1].weeks.at(-1)!.blocks.at(-1)!.title).toBe("Mock interview 1: DSA (Pramp, interviewing.io or a friend)");
     expect(ROADMAP[2].weeks.at(-1)!.blocks.at(-1)!.id).toBe("mock-02");
     for (const id of ["mock-03", "mock-04", "mock-05"]) expect(phaseOf(id).id).toBe("p4");
-    expect(weekOf("sd-framework-01").blocks[0].id).toBe("sd-framework-01");
+    expect(weekOf("sd-framework-01").blocks[1].id).toBe("sd-framework-01");
     expect(weekOf("lld-concurrency-01").blocks[0].id).toBe("lld-concurrency-01");
     expect(weekOf("lld-machine-02").blocks.slice(-2).map((b) => b.id)).toEqual(["lld-machine-01", "lld-machine-02"]);
   });
@@ -73,7 +84,7 @@ describe("ROADMAP", () => {
   it("every problem has its solution video", () => {
     for (const p of allProblems(ROADMAP)) {
       expect(p.video?.url, p.id).toMatch(WATCH);
-      expect(p.video!.channel).toBe("NeetCode");
+      expect(p.video!.channel, p.id).toBeTruthy();
     }
   });
   it("blocks with nothing verified have no videos", () => {

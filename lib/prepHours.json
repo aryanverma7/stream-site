@@ -1,6 +1,6 @@
 {
  "dsa-bigo-01": 4,
- "dsa-arrays-01": 15.5,
+ "dsa-arrays-01": 17.0,
  "dsa-twoptr-01": 6.5,
  "sd-basics-01": 2.5,
  "dsa-window-01": 7.0,
@@ -10,14 +10,14 @@
  "dsa-list-01": 13.5,
  "dsa-trees-01": 6,
  "sd-lb-01": 2,
- "dsa-trees-02": 10.5,
+ "dsa-trees-02": 12.0,
  "dsa-tries-01": 4,
  "dsa-heap-01": 8.5,
  "sd-data-01": 2.0,
- "dsa-backtrack-01": 13.0,
+ "dsa-backtrack-01": 11.0,
  "dsa-graphs-01": 9.0,
  "sd-cap-01": 2,
- "dsa-graphs-02": 12.0,
+ "dsa-graphs-02": 14.0,
  "dsa-dp1-01": 17.0,
  "sd-queues-01": 2,
  "dsa-dp2-01": 14.0,
@@ -73,5 +73,10 @@
  "sd-framework-01": 1.5,
  "lld-concurrency-01": 2.5,
  "lld-machine-01": 4.0,
- "lld-machine-02": 2.5
+ "lld-machine-02": 2.5,
+ "dsa-recursion-01": 3.0,
+ "dsa-sort-01": 5.5,
+ "sd-db-01": 1.5,
+ "sd-api-01": 1.5,
+ "apply-01": 3
 }
