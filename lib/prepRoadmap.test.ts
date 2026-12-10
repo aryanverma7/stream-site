@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ROADMAP, videoNote } from "./prepRoadmap";
-import { allBlocks, allProblems } from "./prepPlan";
+import { allBlocks, allProblems, blockFraction } from "./prepPlan";
 import VIDEOS from "./prepVideos.json";
 
 const WATCH = /^https:\/\/www\.youtube\.com\/watch\?v=[\w-]{11}$/;
@@ -37,11 +37,18 @@ describe("ROADMAP", () => {
     const ids = allBlocks(ROADMAP).filter((b) => !b.videos.length).map((b) => b.id);
     expect(ids).toEqual(expect.arrayContaining(["dsa-heap-01", "dsa-hard-01", "dsa-contest-01", "dsa-patterns-01", "dsa-revise-01"]));
     expect(allBlocks(ROADMAP).find((b) => b.id === "dsa-bigo-01")!.videos[0]).toEqual({
-      id: "dsa-bigo-01-v1",
+      id: "dsa-bigo-01-yt-FPu9Uld7W-E",
       channel: "take U forward",
       title: "Time and Space Complexity - Strivers A2Z DSA Course",
       url: "https://www.youtube.com/watch?v=FPu9Uld7W-E",
     });
+  });
+  it("video ids carry the YouTube id, so old positional ticks match nothing", () => {
+    const b = allBlocks(ROADMAP).find((x) => x.id === "dsa-bigo-01")!;
+    for (const v of allBlocks(ROADMAP).flatMap((x) => x.videos)) expect(v.id).toMatch(/-yt-[\w-]{11}$/);
+    // A Watched tick saved under the old id counts for nothing.
+    expect(blockFraction(b, { "dsa-bigo-01-v1": { done: 1 }, "dsa-bigo-01-v2": { done: 1 } })).toBe(0);
+    expect(blockFraction(b, { [b.videos[0].id]: { done: 1 } })).toBeGreaterThan(0);
   });
   it("says what each video is for", () => {
     const blk = (id: string) => allBlocks(ROADMAP).find((b) => b.id === id)!;

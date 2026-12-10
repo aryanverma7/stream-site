@@ -193,7 +193,7 @@ function BlockView({ block, items, filters, onPatch }: { block: Block; items: Re
           {block.videos.length > 0 && block.problems.length > 0 && <p className="text-xs text-dim">Order: watch the theory, solve the problems yourself, use solution videos only when stuck.</p>}
           {block.videos.length > 0 && (
             <ul className="mb-2 text-sm">
-              {block.videos.filter((v) => v.url).map((v) => (
+              {block.videos.map((v) => (
                 <li key={v.id} className="flex flex-wrap items-center gap-2">
                   <input type="checkbox" aria-label={`Watched ${v.title}`} checked={isDone(items[v.id])} onChange={(e) => onPatch(v.id, e.target.checked ? { done: Date.now(), status: "solved" } : { done: undefined, status: "todo" })} />
                   <a href={v.url} target="_blank" rel="noreferrer">

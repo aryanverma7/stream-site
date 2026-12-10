@@ -68,7 +68,7 @@ function block(id: string, title: string, topic: string, hours: number, problems
     title,
     topic,
     hours,
-    videos: (FOUND.blocks[id] ?? []).map(({ url, title: t, channel }, i) => ({ id: `${id}-v${i + 1}`, channel, title: t, url })),
+    videos: (FOUND.blocks[id] ?? []).map(({ id: yt, url, title: t, channel }) => ({ id: `${id}-yt-${yt}`, channel, title: t, url })),
     problems: problems.map(([num, slug, t, difficulty, companies = []]) => {
       const v = FOUND.problems[num];
       return {
