@@ -35,6 +35,17 @@ describe("PrepPage", () => {
     expect(puts[0].data.items["lc-1"].status).toBe("solved");
   });
 
+  it("links every problem's solution video and never a YouTube search", async () => {
+    const { container } = render(<PrepPage />);
+    await screen.findByRole("heading", { name: /interview prep/i });
+    fireEvent.change(screen.getByLabelText("Search"), { target: { value: "two sum" } });
+    const link = (await screen.findAllByRole("link", { name: /^Video: Two Sum - Leetcode 1/ }))[0] as HTMLAnchorElement;
+    expect(link.href).toBe("https://www.youtube.com/watch?v=KLlXCFG5TnA");
+    expect(link.target).toBe("_blank");
+    expect(screen.getAllByText(/Solution: watch only after 30 minutes stuck/).length).toBeGreaterThan(0);
+    expect(container.innerHTML).not.toMatch(/results\?search_query/);
+  });
+
   it("only enables Reset after typing RESET", async () => {
     render(<PrepPage />);
     await screen.findByRole("heading", { name: /interview prep/i });
