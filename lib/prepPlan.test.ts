@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { Phase } from "./prepRoadmap";
 import {
-  DEFAULT_SETTINGS, NO_FILTERS, looksLikePrep, addDays, applyOp, finishDate, forecast, isWorkDay, normalize, progress, revisedPatch,
+  DEFAULT_SETTINGS, NO_FILTERS, looksLikePrep, addDays, applyOp, finishDate, forecast, isWorkDay, normalize, phaseDates, progress, revisedPatch,
   revisionQueue, statusPatch, streak, todayPlan, visibleProblems, workDaysBetween, type PrepData,
 } from "./prepPlan";
 
 const tiny: Phase[] = [
-  { id: "p", title: "P", when: "", weeks: [{ id: "w", title: "W", blocks: [
+  { id: "p", title: "P", weeks: [{ id: "w", title: "W", blocks: [
     { id: "b1", title: "B1", topic: "T", hours: 4, videos: [{ id: "v1", channel: "c", title: "t", url: "https://www.youtube.com/watch?v=aaaaaaaaaaa" }], problems: [
       { id: "lc-1", num: 1, slug: "a", title: "A", difficulty: "E", pattern: "T", companies: ["Google"] },
       { id: "lc-2", num: 2, slug: "b", title: "B", difficulty: "H", pattern: "T", companies: [] },
@@ -53,6 +53,18 @@ describe("progress and forecast", () => {
     expect(finishDate(10, data().settings, "2026-12-14")).toBe("2026-12-18");
     expect(forecast(tiny, data(), "2026-12-10").behindDays).toBeLessThanOrEqual(0);
     expect(forecast(tiny, data(), "2026-12-17").behindDays).toBe(3); // Dec 14-16 planned: 6h, none done, 2h/day
+  });
+  it("dates each phase from the settings, back to back", () => {
+    const two: Phase[] = [...tiny, { id: "q", title: "Q", weeks: [{ id: "w2", title: "W2", blocks: [{ id: "b3", title: "B3", topic: "T", hours: 3, videos: [], problems: [] }] }] }];
+    const s = data().settings;
+    expect(phaseDates(two, s)).toEqual([
+      { id: "p", from: "2026-12-14", to: "2026-12-18" },
+      { id: "q", from: "2026-12-19", to: "2026-12-20" },
+    ]);
+    // 4h a day: p ends mid-day Dec 16, so q starts that same day
+    expect(phaseDates(two, { ...s, hoursPerDay: 4 }).map((d) => [d.from, d.to])).toEqual([["2026-12-14", "2026-12-16"], ["2026-12-16", "2026-12-17"]]);
+    // Sunday off, starting on a Saturday
+    expect(phaseDates(two, { ...s, start: "2026-12-12", daysOff: 1 })[0]).toEqual({ id: "p", from: "2026-12-12", to: "2026-12-17" });
   });
 });
 

@@ -212,6 +212,21 @@ export function finishDate(remaining: number, s: Settings, today: string): strin
   return day;
 }
 
+/**
+ * Each phase's planned [first, last] work day from the settings: the phases' hours
+ * worked back to back from `start`, same day logic as `finishDate`. A phase that
+ * begins mid-day shares that day with the one before.
+ */
+export function phaseDates(roadmap: Phase[], s: Settings): { id: string; from: string; to: string }[] {
+  let before = 0;
+  return roadmap.map((p) => {
+    const hours = p.weeks.reduce((n, w) => n + w.blocks.reduce((m, b) => m + b.hours, 0), 0);
+    const from = finishDate(before + 1e-6, s, s.start);
+    before += hours;
+    return { id: p.id, from, to: finishDate(before, s, s.start) };
+  });
+}
+
 export function forecast(roadmap: Phase[], data: PrepData, today: string) {
   const s = data.settings;
   const prog = progress(roadmap, data.items);

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ROADMAP, videoNote } from "./prepRoadmap";
 import { allBlocks, allProblems, blockFraction } from "./prepPlan";
 import VIDEOS from "./prepVideos.json";
+import HOURS from "./prepHours.json";
 
 const WATCH = /^https:\/\/www\.youtube\.com\/watch\?v=[\w-]{11}$/;
 
@@ -20,22 +21,46 @@ describe("ROADMAP", () => {
     for (const p of allProblems(ROADMAP)) expect(p.slug).toMatch(/^[a-z0-9-]+$/);
   });
 
-  it("sets block hours from video length and problem time", () => {
+  it("takes every block's hours from prepHours.json, 398 in all", () => {
     const hours = Object.fromEntries(allBlocks(ROADMAP).map((b) => [b.id, b.hours]));
-    expect(hours["dsa-arrays-01"]).toBe(16);
-    expect(hours["dsa-dp1-01"]).toBe(17);
-    expect(hours["dsa-contest-01"]).toBe(4);
-    expect(hours["sd-kv-01"]).toBe(3.5);
-    expect(Object.values(hours).reduce((a, b) => a + b, 0)).toBe(383.5);
+    expect(hours).toEqual(HOURS);
+    expect(Object.values(hours).reduce((a, b) => a + b, 0)).toBe(398);
   });
 
-  it("gives the video-less heap block a note and no block with videos a note", () => {
+  it("no block with videos has a note, the heap block included", () => {
     const blocks = allBlocks(ROADMAP);
-    const heap = blocks.find((b) => b.id === "dsa-heap-01")!;
-    expect(heap.videos).toEqual([]);
-    expect(heap.note).toMatch(/^No verified video for this topic yet/);
-    expect(heap.note).not.toMatch(/https?:/);
+    expect(blocks.find((b) => b.id === "dsa-heap-01")!.videos.length).toBeGreaterThan(0);
     for (const b of blocks) if (b.videos.length > 0) expect(b.note).toBeUndefined();
+  });
+
+  it("places the new and moved blocks", () => {
+    const order = allBlocks(ROADMAP).map((b) => b.id);
+    const at = (id: string) => order.indexOf(id);
+    const blk = (id: string) => allBlocks(ROADMAP).find((b) => b.id === id)!;
+    expect(at("dsa-matrix-01")).toBe(at("dsa-arrays-01") + 1);
+    expect(blk("dsa-matrix-01").problems.map((p) => p.num)).toEqual([48, 54, 73]);
+    expect(blk("dsa-bits-01").problems.map((p) => p.num)).not.toEqual(expect.arrayContaining([48]));
+    expect(blk("dsa-arrays-01").problems.map((p) => p.num)).toContain(560);
+    expect(at("beh-resume-01")).toBe(at("sd-basics-01") + 1);
+    const weekOf = (id: string) => ROADMAP.flatMap((p) => p.weeks).find((w) => w.blocks.some((b) => b.id === id))!;
+    const phaseOf = (id: string) => ROADMAP.find((p) => p.weeks.some((w) => w.blocks.some((b) => b.id === id)))!;
+    expect(weekOf("beh-resume-01").id).toBe("w01");
+    expect(ROADMAP[1].weeks.at(-1)!.blocks.at(-1)!.title).toBe("Mock interview 1: DSA (Pramp, interviewing.io or a friend)");
+    expect(ROADMAP[2].weeks.at(-1)!.blocks.at(-1)!.id).toBe("mock-02");
+    for (const id of ["mock-03", "mock-04", "mock-05"]) expect(phaseOf(id).id).toBe("p4");
+    expect(weekOf("sd-framework-01").blocks[0].id).toBe("sd-framework-01");
+    expect(weekOf("lld-concurrency-01").blocks[0].id).toBe("lld-concurrency-01");
+    expect(weekOf("lld-machine-02").blocks.slice(-2).map((b) => b.id)).toEqual(["lld-machine-01", "lld-machine-02"]);
+  });
+
+  it("links the four Premium problems to NeetCode's free copy, the rest to nothing extra", () => {
+    const urls = Object.fromEntries(allProblems(ROADMAP).filter((p) => p.url).map((p) => [p.num, p.url]));
+    expect(urls).toEqual({
+      252: "https://neetcode.io/problems/meeting-schedule/question",
+      253: "https://neetcode.io/problems/meeting-schedule-ii/question",
+      261: "https://neetcode.io/problems/valid-tree/question",
+      323: "https://neetcode.io/problems/count-connected-components/question",
+    });
   });
   it("every video is a verified youtube watch link, never a search", () => {
     for (const b of allBlocks(ROADMAP)) for (const v of b.videos) expect(v.url, v.id).toMatch(WATCH);
@@ -53,7 +78,7 @@ describe("ROADMAP", () => {
   });
   it("blocks with nothing verified have no videos", () => {
     const ids = allBlocks(ROADMAP).filter((b) => !b.videos.length).map((b) => b.id);
-    expect(ids).toEqual(expect.arrayContaining(["dsa-heap-01", "dsa-hard-01", "dsa-contest-01", "dsa-patterns-01", "dsa-revise-01"]));
+    expect(ids).toEqual(expect.arrayContaining(["dsa-hard-01", "dsa-contest-01", "dsa-patterns-01", "dsa-revise-01"]));
     expect(allBlocks(ROADMAP).find((b) => b.id === "dsa-bigo-01")!.videos[0]).toEqual({
       id: "dsa-bigo-01-yt-FPu9Uld7W-E",
       channel: "take U forward",
