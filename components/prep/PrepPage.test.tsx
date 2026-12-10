@@ -76,4 +76,13 @@ describe("PrepPage", () => {
     fireEvent.click(screen.getAllByRole("button", { name: "Details", expanded: false })[0]);
     await waitFor(() => expect(screen.getAllByLabelText(/notes on/i).every((n) => (n as HTMLTextAreaElement).disabled)).toBe(true));
   });
+  it("shows a block's note where its videos would be, and no note on blocks with videos", async () => {
+    render(<PrepPage />);
+    await screen.findByRole("heading", { name: /interview prep/i });
+    fireEvent.change(screen.getByLabelText("Search"), { target: { value: "two sum" } });
+    await screen.findAllByRole("link", { name: /^Video: Two Sum - Leetcode 1/ });
+    expect(screen.queryByText(/No verified video for this topic yet/)).toBeNull();
+    fireEvent.change(screen.getByLabelText("Search"), { target: { value: "last stone weight" } });
+    expect((await screen.findAllByText(/No verified video for this topic yet: watch any heap/)).length).toBeGreaterThan(0);
+  });
 });
