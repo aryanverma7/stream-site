@@ -42,7 +42,7 @@ describe("PrepPage", () => {
     const link = (await screen.findAllByRole("link", { name: /^Video: Two Sum - Leetcode 1/ }))[0] as HTMLAnchorElement;
     expect(link.href).toBe("https://www.youtube.com/watch?v=KLlXCFG5TnA");
     expect(link.target).toBe("_blank");
-    expect(screen.getAllByText(/Solution: watch only after 30 minutes stuck/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Solution video: only after 30 min stuck/).length).toBeGreaterThan(0);
     expect(container.innerHTML).not.toMatch(/results\?search_query/);
   });
 

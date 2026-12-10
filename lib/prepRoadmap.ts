@@ -91,14 +91,11 @@ function block(id: string, title: string, topic: string, hours: number, problems
  * A short note on what a video is for, shown after its link. With no block
  * it is a problem's own (NeetCode) solution video.
  */
-export function videoNote(v: Video, block?: Pick<Block, "title" | "topic" | "problems">): string {
-  if (!block) return "Solution: watch only after 30 minutes stuck.";
-  if (block.topic === "LLD") return "Walkthrough: watch, then code it yourself.";
-  if (block.topic === "System design")
-    return block.title.startsWith("Design: ")
-      ? "Design walkthrough: watch, then redo the design on paper without it."
-      : "Explainer: watch, then summarise it from memory.";
-  return block.problems.length ? "Theory then problems: watch the topic first, then solve the problems below." : "Explainer: watch the theory.";
+export function videoNote(v: Video, block?: Pick<Block, "title" | "topic">): string {
+  if (!block) return "Solution video: only after 30 min stuck.";
+  if (block.topic === "LLD") return "Walkthrough video: code it yourself after.";
+  if (block.topic === "System design") return block.title.startsWith("Design: ") ? "Design walkthrough video." : "Explainer video.";
+  return "Theory video.";
 }
 
 const sdBasics = (id: string, title: string) => block(id, title, "System design", 2);

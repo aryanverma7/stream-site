@@ -62,13 +62,13 @@ describe("ROADMAP", () => {
   it("says what each video is for", () => {
     const blk = (id: string) => allBlocks(ROADMAP).find((b) => b.id === id)!;
     const note = (id: string) => videoNote(blk(id).videos[0], blk(id));
-    expect(videoNote(allProblems(ROADMAP)[0].video!)).toBe("Solution: watch only after 30 minutes stuck.");
-    expect(note("dsa-arrays-01")).toMatch(/^Theory then problems/);
-    expect(note("dsa-bigo-01")).toBe("Explainer: watch the theory.");
-    expect(note("sd-cap-01")).toBe("Explainer: watch, then summarise it from memory.");
-    expect(note("sd-uber-01")).toMatch(/^Design walkthrough/);
-    expect(note("lld-parking-01")).toMatch(/^Walkthrough/);
-    for (const b of allBlocks(ROADMAP)) if (!b.problems.length) for (const v of b.videos) expect(videoNote(v, b)).not.toMatch(/problems below/);
+    expect(videoNote(allProblems(ROADMAP)[0].video!)).toBe("Solution video: only after 30 min stuck.");
+    expect(note("dsa-arrays-01")).toBe("Theory video.");
+    expect(note("dsa-bigo-01")).toBe("Theory video.");
+    expect(note("sd-cap-01")).toBe("Explainer video.");
+    expect(note("sd-uber-01")).toBe("Design walkthrough video.");
+    expect(note("lld-parking-01")).toBe("Walkthrough video: code it yourself after.");
+    for (const b of allBlocks(ROADMAP)) for (const v of b.videos) expect(videoNote(v, b)).not.toMatch(/problems below|watch the topic/);
   });
   it("never lists the same video twice in one block", () => {
     for (const b of allBlocks(ROADMAP)) {
