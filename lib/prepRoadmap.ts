@@ -41,6 +41,8 @@ export interface Block {
   hours: number;
   videos: Video[];
   problems: Problem[];
+  /** shown where the video list would be, e.g. when no verified video exists */
+  note?: string;
 }
 
 export interface Week {
@@ -204,7 +206,8 @@ export const ROADMAP: Phase[] = [
             [208, "implement-trie-prefix-tree", "Implement Trie (Prefix Tree)", "M", [G, A, U]],
             [211, "design-add-and-search-words-data-structure", "Design Add and Search Words Data Structure", "M", [G, A]],
           ]),
-          block("dsa-heap-01", "Heap / priority queue", "Heap", 6, [
+          {
+            ...block("dsa-heap-01", "Heap / priority queue", "Heap", 6, [
             [703, "kth-largest-element-in-a-stream", "Kth Largest Element in a Stream", "E", [A]],
             [1046, "last-stone-weight", "Last Stone Weight", "E"],
             [973, "k-closest-points-to-origin", "K Closest Points to Origin", "M", [A, U]],
@@ -212,6 +215,8 @@ export const ROADMAP: Phase[] = [
             [621, "task-scheduler", "Task Scheduler", "M", [A, U]],
             [355, "design-twitter", "Design Twitter", "M", [A]],
           ]),
+            note: "No verified video for this topic yet: watch any heap / priority queue lesson first (Striver's Heaps series, NeetCode's Heap / Priority Queue section, or another you trust), then solve the problems below.",
+          },
           sdBasics("sd-data-01", "Sharding and replication"),
         ],
       },

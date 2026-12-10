@@ -17,6 +17,15 @@ describe("ROADMAP", () => {
   });
   it("every block has a positive time estimate and every problem a slug", () => {
     for (const b of allBlocks(ROADMAP)) expect(b.hours).toBeGreaterThan(0);
+  });
+
+  it("gives the video-less heap block a note and no block with videos a note", () => {
+    const blocks = allBlocks(ROADMAP);
+    const heap = blocks.find((b) => b.id === "dsa-heap-01")!;
+    expect(heap.videos).toEqual([]);
+    expect(heap.note).toMatch(/^No verified video for this topic yet/);
+    expect(heap.note).not.toMatch(/https?:/);
+    for (const b of blocks) if (b.videos.length > 0) expect(b.note).toBeUndefined();
     for (const p of allProblems(ROADMAP)) expect(p.slug).toMatch(/^[a-z0-9-]+$/);
   });
   it("every video is a verified youtube watch link, never a search", () => {

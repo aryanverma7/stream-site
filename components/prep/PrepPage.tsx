@@ -191,6 +191,7 @@ function BlockView({ block, items, filters, onPatch }: { block: Block; items: Re
       {(open || filtering) && (
         <div className="mt-2">
           {block.videos.length > 0 && block.problems.length > 0 && <p className="text-xs text-dim">Order: watch the theory, solve the problems yourself, use solution videos only when stuck.</p>}
+          {block.note && <p className="mb-2 text-xs text-dim">{block.note}</p>}
           {block.videos.length > 0 && (
             <ul className="mb-2 text-sm">
               {block.videos.map((v) => (
