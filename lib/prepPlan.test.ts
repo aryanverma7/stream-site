@@ -7,7 +7,7 @@ import {
 
 const tiny: Phase[] = [
   { id: "p", title: "P", when: "", weeks: [{ id: "w", title: "W", blocks: [
-    { id: "b1", title: "B1", topic: "T", hours: 4, videos: [{ id: "v1", channel: "c", title: "t" }], problems: [
+    { id: "b1", title: "B1", topic: "T", hours: 4, videos: [{ id: "v1", channel: "c", title: "t", url: "https://www.youtube.com/watch?v=aaaaaaaaaaa" }], problems: [
       { id: "lc-1", num: 1, slug: "a", title: "A", difficulty: "E", pattern: "T", companies: ["Google"] },
       { id: "lc-2", num: 2, slug: "b", title: "B", difficulty: "H", pattern: "T", companies: [] },
     ] },

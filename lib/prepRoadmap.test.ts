@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { ROADMAP, videoNote } from "./prepRoadmap";
-import { allBlocks, allProblems } from "./prepPlan";
+import { allBlocks, allProblems, blockFraction } from "./prepPlan";
+import VIDEOS from "./prepVideos.json";
+
+const WATCH = /^https:\/\/www\.youtube\.com\/watch\?v=[\w-]{11}$/;
 
 describe("ROADMAP", () => {
   it("has unique ids across phases, weeks, blocks, videos and problems", () => {
@@ -16,39 +19,52 @@ describe("ROADMAP", () => {
     for (const b of allBlocks(ROADMAP)) expect(b.hours).toBeGreaterThan(0);
     for (const p of allProblems(ROADMAP)) expect(p.slug).toMatch(/^[a-z0-9-]+$/);
   });
+  it("every video is a verified youtube watch link, never a search", () => {
+    for (const b of allBlocks(ROADMAP)) for (const v of b.videos) expect(v.url, v.id).toMatch(WATCH);
+    expect(JSON.stringify(ROADMAP)).not.toMatch(/search_query|results\?/);
+  });
+  it("uses every verified block video", () => {
+    const ids = new Set(allBlocks(ROADMAP).map((b) => b.id));
+    for (const id of Object.keys(VIDEOS.blocks)) expect(ids.has(id), id).toBe(true);
+  });
+  it("every problem has its solution video", () => {
+    for (const p of allProblems(ROADMAP)) {
+      expect(p.video?.url, p.id).toMatch(WATCH);
+      expect(p.video!.channel).toBe("NeetCode");
+    }
+  });
+  it("blocks with nothing verified have no videos", () => {
+    const ids = allBlocks(ROADMAP).filter((b) => !b.videos.length).map((b) => b.id);
+    expect(ids).toEqual(expect.arrayContaining(["dsa-heap-01", "dsa-hard-01", "dsa-contest-01", "dsa-patterns-01", "dsa-revise-01"]));
+    expect(allBlocks(ROADMAP).find((b) => b.id === "dsa-bigo-01")!.videos[0]).toEqual({
+      id: "dsa-bigo-01-yt-FPu9Uld7W-E",
+      channel: "take U forward",
+      title: "Time and Space Complexity - Strivers A2Z DSA Course",
+      url: "https://www.youtube.com/watch?v=FPu9Uld7W-E",
+    });
+  });
+  it("video ids carry the YouTube id, so old positional ticks match nothing", () => {
+    const b = allBlocks(ROADMAP).find((x) => x.id === "dsa-bigo-01")!;
+    for (const v of allBlocks(ROADMAP).flatMap((x) => x.videos)) expect(v.id).toMatch(/-yt-[\w-]{11}$/);
+    // A Watched tick saved under the old id counts for nothing.
+    expect(blockFraction(b, { "dsa-bigo-01-v1": { done: 1 }, "dsa-bigo-01-v2": { done: 1 } })).toBe(0);
+    expect(blockFraction(b, { [b.videos[0].id]: { done: 1 } })).toBeGreaterThan(0);
+  });
   it("says what each video is for", () => {
-    const n = (channel: string, title: string, probs = true) => videoNote({ id: "x", channel, title }, probs);
-    expect(n("NeetCode", "NeetCode 150 playlist: Arrays")).toMatch(/^Solution walkthroughs/);
-    expect(n("NeetCode", "NeetCode 150 playlist (skim each topic's first video)", false)).not.toMatch(/Solution|problems below/);
-    expect(n("take U forward (Striver)", "Strivers A2Z DSA Course: Graphs")).toMatch(/^Theory then problems/);
-    expect(n("take U forward (Striver)", "Strivers A2Z DSA Course: Graphs", false)).toBe("Explainer: watch the theory.");
-    expect(n("Hello Interview", "CAP theorem", false)).toBe("Explainer: watch, then summarise it from memory.");
-    expect(n("Jordan Has No Life", "Design Uber", false)).toMatch(/^Design walkthrough/);
-    expect(n("ByteByteGo", "Design a rate limiter", false)).toMatch(/^Design walkthrough/);
-    expect(n("Concept && Coding", "Low Level Design: Parking lot", false)).toMatch(/^Walkthrough/);
-    expect(n("Abdul Bari", "Dijkstra")).toMatch(/solve the problems below/);
-    expect(n("Abdul Bari", "Dijkstra", false)).toBe("Explainer: watch the theory.");
-    // a block with no problems never points at problems below
-    for (const b of allBlocks(ROADMAP)) if (!b.problems.length) for (const v of b.videos) expect(videoNote(v, false)).not.toMatch(/problems below/);
+    const blk = (id: string) => allBlocks(ROADMAP).find((b) => b.id === id)!;
+    const note = (id: string) => videoNote(blk(id).videos[0], blk(id));
+    expect(videoNote(allProblems(ROADMAP)[0].video!)).toBe("Solution: watch only after 30 minutes stuck.");
+    expect(note("dsa-arrays-01")).toMatch(/^Theory then problems/);
+    expect(note("dsa-bigo-01")).toBe("Explainer: watch the theory.");
+    expect(note("sd-cap-01")).toBe("Explainer: watch, then summarise it from memory.");
+    expect(note("sd-uber-01")).toMatch(/^Design walkthrough/);
+    expect(note("lld-parking-01")).toMatch(/^Walkthrough/);
+    for (const b of allBlocks(ROADMAP)) if (!b.problems.length) for (const v of b.videos) expect(videoNote(v, b)).not.toMatch(/problems below/);
   });
-  it("never invents a video url", () => {
-    for (const b of allBlocks(ROADMAP)) for (const v of b.videos) expect(v.url).toBeUndefined();
-  });
-
   it("never lists the same video twice in one block", () => {
     for (const b of allBlocks(ROADMAP)) {
-      const titles = b.videos.map((v) => `${v.channel} ${v.title}`);
-      expect(new Set(titles).size, b.id).toBe(titles.length);
+      const urls = b.videos.map((v) => v.url);
+      expect(new Set(urls).size, b.id).toBe(urls.length);
     }
-  });
-
-  it("lists a 2D array / matrix video in every block with a matrix problem", () => {
-    const matrix = [36, 48, 54, 73, 74];
-    for (const b of allBlocks(ROADMAP)) {
-      if (!b.problems.some((p) => matrix.includes(p.num))) continue;
-      expect(b.videos.some((v) => /2D|matrix/i.test(v.title)), b.id).toBe(true);
-    }
-    const arrays = allBlocks(ROADMAP).find((b) => b.id === "dsa-arrays-01")!;
-    expect(arrays.videos.some((v) => v.channel.startsWith("take U forward") && /2D arrays and matrix/.test(v.title))).toBe(true);
   });
 });

@@ -1,0 +1,1426 @@
+{
+ "blocks": {
+  "dsa-bigo-01": [
+   {
+    "id": "FPu9Uld7W-E",
+    "url": "https://www.youtube.com/watch?v=FPu9Uld7W-E",
+    "title": "Time and Space Complexity - Strivers A2Z DSA Course",
+    "channel": "take U forward"
+   },
+   {
+    "id": "ddsP7NecEBk",
+    "url": "https://www.youtube.com/watch?v=ddsP7NecEBk",
+    "title": "Asymptotic Notations - Simplified",
+    "channel": "Abdul Bari"
+   }
+  ],
+  "dsa-arrays-01": [
+   {
+    "id": "37E9ckMDdTk",
+    "url": "https://www.youtube.com/watch?v=37E9ckMDdTk",
+    "title": "Find Second Largest Element in Array | Remove duplicates from Sorted Array | Arrays Intro Video",
+    "channel": "take U forward"
+   },
+   {
+    "id": "wvcQg43_V8U",
+    "url": "https://www.youtube.com/watch?v=wvcQg43_V8U",
+    "title": "Rotate Array by K places | Union, Intersection of Sorted Arrays | Move Zeros to End | Arrays Part-2",
+    "channel": "take U forward"
+   },
+   {
+    "id": "KEs5UyBJ39g",
+    "url": "https://www.youtube.com/watch?v=KEs5UyBJ39g",
+    "title": "Hashing | Maps | Time Complexity | Collisions | Division Rule of Hashing | Strivers A2Z DSA Course",
+    "channel": "take U forward"
+   },
+   {
+    "id": "e30joxK7UxM",
+    "url": "https://www.youtube.com/watch?v=e30joxK7UxM",
+    "title": "Master 2D Array Problems in C++ | Striver's A2Z DSA Sheet",
+    "channel": "take U forward"
+   },
+   {
+    "id": "N0MgLvceX7M",
+    "url": "https://www.youtube.com/watch?v=N0MgLvceX7M",
+    "title": "Set Matrix Zeroes | O(1) Space Approach | Brute - Better - Optimal",
+    "channel": "take U forward"
+   },
+   {
+    "id": "Z0R2u6gd3GU",
+    "url": "https://www.youtube.com/watch?v=Z0R2u6gd3GU",
+    "title": "Rotate Matrix/Image by 90 Degrees | Brute - Optimal",
+    "channel": "take U forward"
+   },
+   {
+    "id": "3Zv-s9UUrFM",
+    "url": "https://www.youtube.com/watch?v=3Zv-s9UUrFM",
+    "title": "Spiral Traversal of a Matrix | Spiral Matrix",
+    "channel": "take U forward"
+   }
+  ],
+  "dsa-twoptr-01": [
+   {
+    "id": "9kdHxplyl5I",
+    "url": "https://www.youtube.com/watch?v=9kdHxplyl5I",
+    "title": "L1. Introduction to Sliding Window and 2 Pointers | Templates | Patterns",
+    "channel": "take U forward"
+   }
+  ],
+  "dsa-window-01": [
+   {
+    "id": "9kdHxplyl5I",
+    "url": "https://www.youtube.com/watch?v=9kdHxplyl5I",
+    "title": "L1. Introduction to Sliding Window and 2 Pointers | Templates | Patterns",
+    "channel": "take U forward"
+   },
+   {
+    "id": "-zSxTJkcdAo",
+    "url": "https://www.youtube.com/watch?v=-zSxTJkcdAo",
+    "title": "L3. Longest Substring Without Repeating Characters | 2 Pointers and Sliding Window Playlist",
+    "channel": "take U forward"
+   }
+  ],
+  "dsa-stack-01": [
+   {
+    "id": "tqQ5fTamIN4",
+    "url": "https://www.youtube.com/watch?v=tqQ5fTamIN4",
+    "title": "L1. Introduction to Stack and Queue | Implementation using Data Structures",
+    "channel": "take U forward"
+   },
+   {
+    "id": "4pIc9UBHJtk",
+    "url": "https://www.youtube.com/watch?v=4pIc9UBHJtk",
+    "title": "L3. Prefix, Infix, and Postfix Conversion | Stack and Queue Playlist",
+    "channel": "take U forward"
+   },
+   {
+    "id": "v0e8p9JCgRc",
+    "url": "https://www.youtube.com/watch?v=v0e8p9JCgRc",
+    "title": "L9. Sum of Subarray Minimum | Stack and Queue Playlist",
+    "channel": "take U forward"
+   },
+   {
+    "id": "z9bJUPxzFOw",
+    "url": "https://www.youtube.com/watch?v=z9bJUPxzFOw",
+    "title": "L18. Implement LRU Cache",
+    "channel": "take U forward"
+   }
+  ],
+  "dsa-bsearch-01": [
+   {
+    "id": "MHf6awe89xw",
+    "url": "https://www.youtube.com/watch?v=MHf6awe89xw",
+    "title": "BS-1. Binary Search Introduction | Real Life Example | Iterative | Recursive | Overflow Cases",
+    "channel": "take U forward"
+   },
+   {
+    "id": "6zhGS79oQ4k",
+    "url": "https://www.youtube.com/watch?v=6zhGS79oQ4k",
+    "title": "BS-2. Implement Lower Bound and Upper Bound | Search Insert Position | Floor and Ceil",
+    "channel": "take U forward"
+   },
+   {
+    "id": "JXU4Akft7yk",
+    "url": "https://www.youtube.com/watch?v=JXU4Akft7yk",
+    "title": "BS-24. Search in a 2D Matrix - I | Binary Search of 2D",
+    "channel": "take U forward"
+   }
+  ],
+  "dsa-list-01": [
+   {
+    "id": "Nq7ok-OyEpg",
+    "url": "https://www.youtube.com/watch?v=Nq7ok-OyEpg",
+    "title": "L1. Introduction to LinkedList | Traversal | Length | Search an Element",
+    "channel": "take U forward"
+   }
+  ],
+  "dsa-trees-01": [
+   {
+    "id": "_ANrF3FJm7I",
+    "url": "https://www.youtube.com/watch?v=_ANrF3FJm7I",
+    "title": "L1. Introduction to Trees | Types of Trees",
+    "channel": "take U forward"
+   },
+   {
+    "id": "jmy0LaGET1I",
+    "url": "https://www.youtube.com/watch?v=jmy0LaGET1I",
+    "title": "L4. Binary Tree Traversals in Binary Tree | BFS | DFS",
+    "channel": "take U forward"
+   }
+  ],
+  "dsa-trees-02": [
+   {
+    "id": "p7-9UvDQZ3w",
+    "url": "https://www.youtube.com/watch?v=p7-9UvDQZ3w",
+    "title": "L39. Introduction to Binary Search Tree | BST",
+    "channel": "take U forward"
+   }
+  ],
+  "dsa-tries-01": [
+   {
+    "id": "dBGUmUQhjaM",
+    "url": "https://www.youtube.com/watch?v=dBGUmUQhjaM",
+    "title": "L1. Implement TRIE | INSERT | SEARCH | STARTSWITH",
+    "channel": "take U forward"
+   }
+  ],
+  "dsa-backtrack-01": [
+   {
+    "id": "yVdKa8dnKiE",
+    "url": "https://www.youtube.com/watch?v=yVdKa8dnKiE",
+    "title": "Re 1. Introduction to Recursion | Recursion Tree | Stack Space | Strivers A2Z DSA Course",
+    "channel": "take U forward"
+   },
+   {
+    "id": "kvRjNm4rVBE",
+    "url": "https://www.youtube.com/watch?v=kvRjNm4rVBE",
+    "title": "Re 5. Multiple Recursion Calls | Problems | Strivers A2Z DSA Course",
+    "channel": "take U forward"
+   },
+   {
+    "id": "Zq4upTEaQyM",
+    "url": "https://www.youtube.com/watch?v=Zq4upTEaQyM",
+    "title": "The Backtracking Blueprint: The Legendary 3 Keys To Backtracking Algorithms",
+    "channel": "Back To Back SWE"
+   },
+   {
+    "id": "kHi1DUhp9kM",
+    "url": "https://www.youtube.com/watch?v=kHi1DUhp9kM",
+    "title": "Recursion Introduction and Identification",
+    "channel": "Aditya Verma"
+   }
+  ],
+  "dsa-graphs-01": [
+   {
+    "id": "M3_pLsDdeuU",
+    "url": "https://www.youtube.com/watch?v=M3_pLsDdeuU",
+    "title": "G-1. Introduction to Graph | Types | Different Conventions Used",
+    "channel": "take U forward"
+   },
+   {
+    "id": "-tgVpUgsQ5k",
+    "url": "https://www.youtube.com/watch?v=-tgVpUgsQ5k",
+    "title": "G-5. Breadth-First Search (BFS) | C++ and Java | Traversal Technique in Graphs",
+    "channel": "take U forward"
+   },
+   {
+    "id": "DgXR2OWQnLc",
+    "url": "https://www.youtube.com/watch?v=DgXR2OWQnLc",
+    "title": "Graph Theory Algorithms",
+    "channel": "WilliamFiset"
+   }
+  ],
+  "dsa-graphs-02": [
+   {
+    "id": "5lZ0iJMrUMk",
+    "url": "https://www.youtube.com/watch?v=5lZ0iJMrUMk",
+    "title": "G-21. Topological Sort Algorithm | DFS",
+    "channel": "take U forward"
+   },
+   {
+    "id": "73sneFXuTEg",
+    "url": "https://www.youtube.com/watch?v=73sneFXuTEg",
+    "title": "G-22. Kahn's Algorithm | Topological Sort Algorithm | BFS",
+    "channel": "take U forward"
+   },
+   {
+    "id": "aBxjDBC4M1U",
+    "url": "https://www.youtube.com/watch?v=aBxjDBC4M1U",
+    "title": "G-46. Disjoint Set | Union by Rank | Union by Size | Path Compression",
+    "channel": "take U forward"
+   },
+   {
+    "id": "V6H1qAeB-l4",
+    "url": "https://www.youtube.com/watch?v=V6H1qAeB-l4",
+    "title": "G-32. Dijkstra's Algorithm - Using Priority Queue - C++ and Java - Part 1",
+    "channel": "take U forward"
+   }
+  ],
+  "dsa-dp1-01": [
+   {
+    "id": "tyB0ztf0DNY",
+    "url": "https://www.youtube.com/watch?v=tyB0ztf0DNY",
+    "title": "DP 1. Introduction to Dynamic Programming | Memoization | Tabulation | Space Optimization Techniques",
+    "channel": "take U forward"
+   },
+   {
+    "id": "GrMBfJNk_NY",
+    "url": "https://www.youtube.com/watch?v=GrMBfJNk_NY",
+    "title": "DP 5. Maximum Sum of Non-Adjacent Elements | House Robber | 1-D | DP on Subsequences",
+    "channel": "take U forward"
+   },
+   {
+    "id": "nqowUJzG-iM",
+    "url": "https://www.youtube.com/watch?v=nqowUJzG-iM",
+    "title": "Dynamic Programming | Introduction",
+    "channel": "Aditya Verma"
+   }
+  ],
+  "dsa-dp2-01": [
+   {
+    "id": "sdE0A2Oxofw",
+    "url": "https://www.youtube.com/watch?v=sdE0A2Oxofw",
+    "title": "DP 8. Grid Unique Paths | Learn Everything about DP on Grids | ALL TECHNIQUES 🔥",
+    "channel": "take U forward"
+   },
+   {
+    "id": "NPZn9jBrX8U",
+    "url": "https://www.youtube.com/watch?v=NPZn9jBrX8U",
+    "title": "Dp 25. Longest Common Subsequence | Top Down | Bottom-Up | Space Optimised | DP on Strings",
+    "channel": "take U forward"
+   },
+   {
+    "id": "ekcwMsSIzVc",
+    "url": "https://www.youtube.com/watch?v=ekcwMsSIzVc",
+    "title": "DP 41. Longest Increasing Subsequence | Memoization",
+    "channel": "take U forward"
+   },
+   {
+    "id": "excAOvwF_Wk",
+    "url": "https://www.youtube.com/watch?v=excAOvwF_Wk",
+    "title": "DP 35. Best Time to Buy and Sell Stock | DP on Stocks 🔥",
+    "channel": "take U forward"
+   },
+   {
+    "id": "vRVfmbCFW7Y",
+    "url": "https://www.youtube.com/watch?v=vRVfmbCFW7Y",
+    "title": "DP 48. Matrix Chain Multiplication | MCM | Partition DP Starts 🔥",
+    "channel": "take U forward"
+   }
+  ],
+  "dsa-greedy-01": [
+   {
+    "id": "DIX2p7vb9co",
+    "url": "https://www.youtube.com/watch?v=DIX2p7vb9co",
+    "title": "L1. Assign Cookies | Greedy Algorithm Playlist",
+    "channel": "take U forward"
+   },
+   {
+    "id": "hVhOeaONg1Y",
+    "url": "https://www.youtube.com/watch?v=hVhOeaONg1Y",
+    "title": "Interval Scheduling Maximization (Proof w/ Exchange Argument)",
+    "channel": "Back To Back SWE"
+   }
+  ],
+  "dsa-bits-01": [
+   {
+    "id": "qQd-ViW7bfk",
+    "url": "https://www.youtube.com/watch?v=qQd-ViW7bfk",
+    "title": "L1. Introduction to Bit Manipulation | 1's 2's Compliment | Bit Operators",
+    "channel": "take U forward"
+   },
+   {
+    "id": "nttpF8kwgd4",
+    "url": "https://www.youtube.com/watch?v=nttpF8kwgd4",
+    "title": "L2. Must Know Tricks in Bit Manipulation | Swap two numbers without third variable",
+    "channel": "take U forward"
+   },
+   {
+    "id": "sFBCAl8yBfE",
+    "url": "https://www.youtube.com/watch?v=sFBCAl8yBfE",
+    "title": "L5. Single Number-I | Bit Manipulation",
+    "channel": "take U forward"
+   }
+  ],
+  "sd-queues-01": [
+   {
+    "id": "DU8o-OTeoCc",
+    "url": "https://www.youtube.com/watch?v=DU8o-OTeoCc",
+    "title": "Kafka System Design Deep Dive w/ a Ex-Meta Staff Engineer",
+    "channel": "Hello Interview"
+   }
+  ],
+  "sd-lb-01": [
+   {
+    "id": "dBmxNsS3BGE",
+    "url": "https://www.youtube.com/watch?v=dBmxNsS3BGE",
+    "title": "Top 6 Load Balancing Algorithms Every Developer Should Know",
+    "channel": "ByteByteGo"
+   }
+  ],
+  "sd-data-01": [
+   {
+    "id": "L521gizea4s",
+    "url": "https://www.youtube.com/watch?v=L521gizea4s",
+    "title": "Sharding in System Design Interviews w/ Meta Staff Engineer",
+    "channel": "Hello Interview"
+   }
+  ],
+  "sd-cap-01": [
+   {
+    "id": "BHqjEjzAicA",
+    "url": "https://www.youtube.com/watch?v=BHqjEjzAicA",
+    "title": "CAP Theorem Simplified",
+    "channel": "ByteByteGo"
+   }
+  ],
+  "sd-caching-01": [
+   {
+    "id": "dGAgxozNWFE",
+    "url": "https://www.youtube.com/watch?v=dGAgxozNWFE",
+    "title": "Cache Systems Every Developer Should Know",
+    "channel": "ByteByteGo"
+   },
+   {
+    "id": "RI9np1LWzqw",
+    "url": "https://www.youtube.com/watch?v=RI9np1LWzqw",
+    "title": "What Is A CDN? How Does It Work?",
+    "channel": "ByteByteGo"
+   }
+  ],
+  "sd-basics-01": [
+   {
+    "id": "xpDnVSmNFX0",
+    "url": "https://www.youtube.com/watch?v=xpDnVSmNFX0",
+    "title": "System Design BASICS: Horizontal vs. Vertical Scaling",
+    "channel": "Gaurav Sen"
+   },
+   {
+    "id": "iYIjJ7utdDI",
+    "url": "https://www.youtube.com/watch?v=iYIjJ7utdDI",
+    "title": "Systems Design in an Hour",
+    "channel": "Jordan has no life"
+   }
+  ],
+  "sd-url-01": [
+   {
+    "id": "iUU4O1sWtJA",
+    "url": "https://www.youtube.com/watch?v=iUU4O1sWtJA",
+    "title": "Beginner System Design Interview: Design Bitly w/ a Ex-Meta Staff Engineer",
+    "channel": "Hello Interview"
+   },
+   {
+    "id": "xFeWVugaouk",
+    "url": "https://www.youtube.com/watch?v=xFeWVugaouk",
+    "title": "Design a URL Shortener (TinyURL, Bit.ly) | Systems Design Questions 3.0 With Ex-Google SWE",
+    "channel": "Jordan has no life"
+   }
+  ],
+  "sd-ratelimit-01": [
+   {
+    "id": "MIJFyUPG4Z4",
+    "url": "https://www.youtube.com/watch?v=MIJFyUPG4Z4",
+    "title": "Design a Distributed Rate Limiter w/ a Ex-Meta Staff Engineer: System Design Breakdown",
+    "channel": "Hello Interview"
+   }
+  ],
+  "sd-chat-01": [
+   {
+    "id": "cr6p0n0N-VA",
+    "url": "https://www.youtube.com/watch?v=cr6p0n0N-VA",
+    "title": "Design Whatsapp: System Design Interview w/ a Ex-Meta Senior Manager",
+    "channel": "Hello Interview"
+   }
+  ],
+  "sd-feed-01": [
+   {
+    "id": "Qj4-GruzyDU",
+    "url": "https://www.youtube.com/watch?v=Qj4-GruzyDU",
+    "title": "Design FB News Feed System Design Interview w/ ex: Meta Senior Manager",
+    "channel": "Hello Interview"
+   },
+   {
+    "id": "qogwP78LzAk",
+    "url": "https://www.youtube.com/watch?v=qogwP78LzAk",
+    "title": "Design the Facebook/Twitter News Feed | Systems Design Questions 3.0 With Ex-Google SWE",
+    "channel": "Jordan has no life"
+   }
+  ],
+  "sd-uber-01": [
+   {
+    "id": "lsKU38RKQSo",
+    "url": "https://www.youtube.com/watch?v=lsKU38RKQSo",
+    "title": "Design Uber w/ a Ex-Meta Staff Engineer: System Design Interview breakdown",
+    "channel": "Hello Interview"
+   },
+   {
+    "id": "rUAdeHpCPq8",
+    "url": "https://www.youtube.com/watch?v=rUAdeHpCPq8",
+    "title": "Design Uber/Lyft (Part 1) | Systems Design Questions 3.0 With Ex-Google SWE",
+    "channel": "Jordan has no life"
+   }
+  ],
+  "sd-dropbox-01": [
+   {
+    "id": "_UZ1ngy-kOI",
+    "url": "https://www.youtube.com/watch?v=_UZ1ngy-kOI",
+    "title": "Design Dropbox or Google Drive w/ a Ex-Meta Staff Engineer System Design Interview",
+    "channel": "Hello Interview"
+   }
+  ],
+  "sd-video-01": [
+   {
+    "id": "IUrQ5_g3XKs",
+    "url": "https://www.youtube.com/watch?v=IUrQ5_g3XKs",
+    "title": "System Design Interview: Design YouTube",
+    "channel": "Hello Interview"
+   },
+   {
+    "id": "43bB7oSn190",
+    "url": "https://www.youtube.com/watch?v=43bB7oSn190",
+    "title": "5: Netflix + YouTube | Systems Design Interview Questions With Ex-Google SWE",
+    "channel": "Jordan has no life"
+   }
+  ],
+  "sd-notify-01": [
+   {
+    "id": "J-5JozlYIqI",
+    "url": "https://www.youtube.com/watch?v=J-5JozlYIqI",
+    "title": "19: Notification Service | Systems Design Interview Questions With Ex-Google SWE",
+    "channel": "Jordan has no life"
+   }
+  ],
+  "sd-kv-01": [
+   {
+    "id": "Dwt8R0KPu7k",
+    "url": "https://www.youtube.com/watch?v=Dwt8R0KPu7k",
+    "title": "How Key value Stores Work (Redis, DynamoDB, Memcached)?",
+    "channel": "ByteByteGo"
+   }
+  ],
+  "sd-typeahead-01": [
+   {
+    "id": "MCKX3n4-UR4",
+    "url": "https://www.youtube.com/watch?v=MCKX3n4-UR4",
+    "title": "6: Typeahead Suggestion + Google Search Bar | Systems Design Interview Questions With Ex-Google SWE",
+    "channel": "Jordan has no life"
+   }
+  ],
+  "sd-payment-01": [
+   {
+    "id": "olfaBgJrUBI",
+    "url": "https://www.youtube.com/watch?v=olfaBgJrUBI",
+    "title": "Design a Payment System - System Design Interview",
+    "channel": "Code with Lucian"
+   }
+  ],
+  "lld-parking-01": [
+   {
+    "id": "kzfrbkDcYjA",
+    "url": "https://www.youtube.com/watch?v=kzfrbkDcYjA",
+    "title": "Design Parking Lot | Low Level Design (LLD), UML, Concurrency & Code Explained",
+    "channel": "Shubh Patel"
+   }
+  ],
+  "lld-elevator-01": [
+   {
+    "id": "fODT0ldeBiU",
+    "url": "https://www.youtube.com/watch?v=fODT0ldeBiU",
+    "title": "Low-Level Design Interview: Design an Elevator w/ a Ex-Meta Staff Engineer",
+    "channel": "Hello Interview"
+   },
+   {
+    "id": "4OjHA-BcJhw",
+    "url": "https://www.youtube.com/watch?v=4OjHA-BcJhw",
+    "title": "Elevator System | Google SWE Teaches Low Level Design Episode 3",
+    "channel": "Jordan has no life"
+   }
+  ],
+  "lld-bms-01": [
+   {
+    "id": "t2FiaSThCw8",
+    "url": "https://www.youtube.com/watch?v=t2FiaSThCw8",
+    "title": "BookMyShow Low level design with code & Concurrency | Movie Ticket Booking System Design #lld #easy",
+    "channel": "Mrunmai Dahare"
+   }
+  ],
+  "lld-splitwise-01": [
+   {
+    "id": "6UeDb7ORVPI",
+    "url": "https://www.youtube.com/watch?v=6UeDb7ORVPI",
+    "title": "22. Splitwise Simplify Debt Algorithm | LLD of Splitwise | Optimal Account Balancing | LLD Splitwise",
+    "channel": "Concept && Coding - by Shrayansh"
+   }
+  ],
+  "lld-solid-01": [
+   {
+    "id": "-UjjfzJ574w",
+    "url": "https://www.youtube.com/watch?v=-UjjfzJ574w",
+    "title": "1. Live LLD session | SOLID principles and Approach to solve Low Level Design Interview questions",
+    "channel": "Concept && Coding - by Shrayansh"
+   }
+  ],
+  "lld-patterns-01": [
+   {
+    "id": "DBDnUkTobaE",
+    "url": "https://www.youtube.com/watch?v=DBDnUkTobaE",
+    "title": "41. All Behavioral Design Patterns | Strategy, Observer, State, Template, Command, Visitor, Memento",
+    "channel": "Concept && Coding - by Shrayansh"
+   },
+   {
+    "id": "u8DttUrXtEw",
+    "url": "https://www.youtube.com/watch?v=u8DttUrXtEw",
+    "title": "2. Strategy Design Pattern explanation (Hindi) | LLD System Design  | Design pattern in Java",
+    "channel": "Concept && Coding - by Shrayansh"
+   }
+  ],
+  "lld-patterns-02": [
+   {
+    "id": "OuNOyFg942M",
+    "url": "https://www.youtube.com/watch?v=OuNOyFg942M",
+    "title": "27. All Creational Design Patterns | Prototype, Singleton, Factory, AbstractFactory, Builder Pattern",
+    "channel": "Concept && Coding - by Shrayansh"
+   },
+   {
+    "id": "WxGtmIBZszk",
+    "url": "https://www.youtube.com/watch?v=WxGtmIBZszk",
+    "title": "32. All Structural Design Patterns | Decorator, Proxy, Composite, Adapter, Bridge, Facade, FlyWeight",
+    "channel": "Concept && Coding - by Shrayansh"
+   },
+   {
+    "id": "w6a9MXUwcfY",
+    "url": "https://www.youtube.com/watch?v=w6a9MXUwcfY",
+    "title": "4. Decorator Design Pattern Explanation with Java Coding (Hindi) | LLD System Design",
+    "channel": "Concept && Coding - by Shrayansh"
+   }
+  ],
+  "lld-lru-01": [
+   {
+    "id": "8qcxn7eJdw4",
+    "url": "https://www.youtube.com/watch?v=8qcxn7eJdw4",
+    "title": "Low Level design of Cache 💿 | LLD + Multithreading | Write Policies + Eviction Policies ...🔥",
+    "channel": "codeWithAryan"
+   }
+  ],
+  "lld-logger-01": [
+   {
+    "id": "hOzH7ecc8vg",
+    "url": "https://www.youtube.com/watch?v=hOzH7ecc8vg",
+    "title": "Logger System LLD in Java | UML, Concurrency & Design Patterns Explained 📝",
+    "channel": "Shubh Patel"
+   }
+  ],
+  "lld-snake-01": [
+   {
+    "id": "L7hvkK188Ek",
+    "url": "https://www.youtube.com/watch?v=L7hvkK188Ek",
+    "title": "Snakes and Ladders LLD in Java | UML, Extensible Design & Code Explained",
+    "channel": "Shubh Patel"
+   }
+  ]
+ },
+ "problems": {
+  "1": {
+   "id": "KLlXCFG5TnA",
+   "url": "https://www.youtube.com/watch?v=KLlXCFG5TnA",
+   "title": "Two Sum - Leetcode 1 - HashMap - Python",
+   "channel": "NeetCode"
+  },
+  "217": {
+   "id": "3OamzN90kPg",
+   "url": "https://www.youtube.com/watch?v=3OamzN90kPg",
+   "title": "Contains Duplicate - Leetcode 217 - Python",
+   "channel": "NeetCode"
+  },
+  "242": {
+   "id": "9UtInBqnCgA",
+   "url": "https://www.youtube.com/watch?v=9UtInBqnCgA",
+   "title": "Valid Anagram - Leetcode 242 - Python",
+   "channel": "NeetCode"
+  },
+  "49": {
+   "id": "vzdNOK2oB2E",
+   "url": "https://www.youtube.com/watch?v=vzdNOK2oB2E",
+   "title": "Group Anagrams - Categorize Strings by Count - Leetcode 49",
+   "channel": "NeetCode"
+  },
+  "347": {
+   "id": "YPTqKIgVk-k",
+   "url": "https://www.youtube.com/watch?v=YPTqKIgVk-k",
+   "title": "Top K Frequent Elements - Bucket Sort - Leetcode 347 - Python",
+   "channel": "NeetCode"
+  },
+  "238": {
+   "id": "bNvIQI2wAjk",
+   "url": "https://www.youtube.com/watch?v=bNvIQI2wAjk",
+   "title": "Product of Array Except Self - Leetcode 238 - Python",
+   "channel": "NeetCode"
+  },
+  "36": {
+   "id": "TjFXEUCMqI8",
+   "url": "https://www.youtube.com/watch?v=TjFXEUCMqI8",
+   "title": "Valid Sudoku - Amazon Interview Question - Leetcode 36 - Python",
+   "channel": "NeetCode"
+  },
+  "128": {
+   "id": "P6RZZMu_maU",
+   "url": "https://www.youtube.com/watch?v=P6RZZMu_maU",
+   "title": "Leetcode 128 - LONGEST CONSECUTIVE SEQUENCE",
+   "channel": "NeetCode"
+  },
+  "125": {
+   "id": "jJXJ16kPFWg",
+   "url": "https://www.youtube.com/watch?v=jJXJ16kPFWg",
+   "title": "Valid Palindrome - Leetcode 125 - Python",
+   "channel": "NeetCode"
+  },
+  "167": {
+   "id": "cQ1Oz4ckceM",
+   "url": "https://www.youtube.com/watch?v=cQ1Oz4ckceM",
+   "title": "TWO SUM II - Amazon Coding Interview Question - Leetcode 167 - Python",
+   "channel": "NeetCode"
+  },
+  "15": {
+   "id": "jzZsG8n2R9A",
+   "url": "https://www.youtube.com/watch?v=jzZsG8n2R9A",
+   "title": "3Sum - Leetcode 15 - Python",
+   "channel": "NeetCode"
+  },
+  "11": {
+   "id": "UuiTKBwPgAo",
+   "url": "https://www.youtube.com/watch?v=UuiTKBwPgAo",
+   "title": "Container with Most Water - Leetcode 11 - Python",
+   "channel": "NeetCode"
+  },
+  "121": {
+   "id": "1pkOgXD63yU",
+   "url": "https://www.youtube.com/watch?v=1pkOgXD63yU",
+   "title": "Sliding Window: Best Time to Buy and Sell Stock - Leetcode 121 - Python",
+   "channel": "NeetCode"
+  },
+  "3": {
+   "id": "wiGpQwVHdE0",
+   "url": "https://www.youtube.com/watch?v=wiGpQwVHdE0",
+   "title": "Longest Substring Without Repeating Characters - Leetcode 3 - Python",
+   "channel": "NeetCode"
+  },
+  "424": {
+   "id": "gqXU1UyA8pk",
+   "url": "https://www.youtube.com/watch?v=gqXU1UyA8pk",
+   "title": "Longest Repeating Character Replacement - Leetcode 424 - Python",
+   "channel": "NeetCode"
+  },
+  "567": {
+   "id": "UbyhOgBN834",
+   "url": "https://www.youtube.com/watch?v=UbyhOgBN834",
+   "title": "Permutation in String - Leetcode 567 - Python",
+   "channel": "NeetCode"
+  },
+  "20": {
+   "id": "WTzjTskDFMg",
+   "url": "https://www.youtube.com/watch?v=WTzjTskDFMg",
+   "title": "Valid Parentheses - Stack - Leetcode 20 - Python",
+   "channel": "NeetCode"
+  },
+  "155": {
+   "id": "qkLl7nAwDPo",
+   "url": "https://www.youtube.com/watch?v=qkLl7nAwDPo",
+   "title": "Design Min Stack - Amazon Interview Question - Leetcode 155 - Python",
+   "channel": "NeetCode"
+  },
+  "150": {
+   "id": "iu0082c4HDE",
+   "url": "https://www.youtube.com/watch?v=iu0082c4HDE",
+   "title": "Evaluate Reverse Polish Notation - Leetcode 150 - Python",
+   "channel": "NeetCode"
+  },
+  "739": {
+   "id": "cTBiBSnjO3c",
+   "url": "https://www.youtube.com/watch?v=cTBiBSnjO3c",
+   "title": "Daily Temperatures - Monotonic Stack - Leetcode 739 - Python",
+   "channel": "NeetCode"
+  },
+  "704": {
+   "id": "s4DPM8ct1pI",
+   "url": "https://www.youtube.com/watch?v=s4DPM8ct1pI",
+   "title": "Binary Search - Leetcode 704 - Python",
+   "channel": "NeetCode"
+  },
+  "74": {
+   "id": "Ber2pi2C0j0",
+   "url": "https://www.youtube.com/watch?v=Ber2pi2C0j0",
+   "title": "Search a 2D Matrix - Leetcode 74 - Python",
+   "channel": "NeetCode"
+  },
+  "875": {
+   "id": "U2SozAs9RzA",
+   "url": "https://www.youtube.com/watch?v=U2SozAs9RzA",
+   "title": "Koko Eating Bananas - Binary Search - Leetcode 875 - Python",
+   "channel": "NeetCode"
+  },
+  "153": {
+   "id": "nIVW4P8b1VA",
+   "url": "https://www.youtube.com/watch?v=nIVW4P8b1VA",
+   "title": "Find Minimum in Rotated Sorted Array - Binary Search - Leetcode 153 - Python",
+   "channel": "NeetCode"
+  },
+  "33": {
+   "id": "U8XENwh8Oy8",
+   "url": "https://www.youtube.com/watch?v=U8XENwh8Oy8",
+   "title": "Search in rotated sorted array - Leetcode 33 - Python",
+   "channel": "NeetCode"
+  },
+  "981": {
+   "id": "fu2cD_6E8Hw",
+   "url": "https://www.youtube.com/watch?v=fu2cD_6E8Hw",
+   "title": "Time Based Key-Value Store - Leetcode 981 - Python",
+   "channel": "NeetCode"
+  },
+  "206": {
+   "id": "G0_I-ZF0S38",
+   "url": "https://www.youtube.com/watch?v=G0_I-ZF0S38",
+   "title": "Reverse Linked List - Iterative AND Recursive - Leetcode 206 - Python",
+   "channel": "NeetCode"
+  },
+  "21": {
+   "id": "XIdigk956u0",
+   "url": "https://www.youtube.com/watch?v=XIdigk956u0",
+   "title": "Merge Two Sorted Lists - Leetcode 21 - Python",
+   "channel": "NeetCode"
+  },
+  "141": {
+   "id": "gBTe7lFR3vc",
+   "url": "https://www.youtube.com/watch?v=gBTe7lFR3vc",
+   "title": "Linked List Cycle - Floyd's Tortoise and Hare - Leetcode 141 - Python",
+   "channel": "NeetCode"
+  },
+  "143": {
+   "id": "S5bfdUTrKLM",
+   "url": "https://www.youtube.com/watch?v=S5bfdUTrKLM",
+   "title": "Linkedin Interview Question - Reorder List - Leetcode 143 - Python",
+   "channel": "NeetCode"
+  },
+  "19": {
+   "id": "XVuQxVej6y8",
+   "url": "https://www.youtube.com/watch?v=XVuQxVej6y8",
+   "title": "Remove Nth Node from End of List - Oracle Interview Question - Leetcode 19",
+   "channel": "NeetCode"
+  },
+  "138": {
+   "id": "5Y2EiZST97Y",
+   "url": "https://www.youtube.com/watch?v=5Y2EiZST97Y",
+   "title": "Copy List with Random Pointer - Linked List - Leetcode 138",
+   "channel": "NeetCode"
+  },
+  "2": {
+   "id": "wgFPrzTjm7s",
+   "url": "https://www.youtube.com/watch?v=wgFPrzTjm7s",
+   "title": "Add Two Numbers - Leetcode 2 - Python",
+   "channel": "NeetCode"
+  },
+  "287": {
+   "id": "wjYnzkAhcNk",
+   "url": "https://www.youtube.com/watch?v=wjYnzkAhcNk",
+   "title": "Find the Duplicate Number - Floyd's Cycle Detection - Leetcode 287 - Python",
+   "channel": "NeetCode"
+  },
+  "146": {
+   "id": "7ABFKPK2hD4",
+   "url": "https://www.youtube.com/watch?v=7ABFKPK2hD4",
+   "title": "LRU Cache - Twitch Interview Question - Leetcode 146",
+   "channel": "NeetCode"
+  },
+  "226": {
+   "id": "OnSn2XEQ4MY",
+   "url": "https://www.youtube.com/watch?v=OnSn2XEQ4MY",
+   "title": "Invert Binary Tree - Depth First Search - Leetcode 226",
+   "channel": "NeetCode"
+  },
+  "104": {
+   "id": "hTM3phVI6YQ",
+   "url": "https://www.youtube.com/watch?v=hTM3phVI6YQ",
+   "title": "Maximum Depth of Binary Tree - 3 Solutions - Leetcode 104 - Python",
+   "channel": "NeetCode"
+  },
+  "543": {
+   "id": "K81C31ytOZE",
+   "url": "https://www.youtube.com/watch?v=K81C31ytOZE",
+   "title": "Diameter of Binary Tree - Leetcode 543 - Python",
+   "channel": "NeetCode"
+  },
+  "110": {
+   "id": "QfJsau0ItOY",
+   "url": "https://www.youtube.com/watch?v=QfJsau0ItOY",
+   "title": "Balanced Binary Tree - Leetcode 110 - Python",
+   "channel": "NeetCode"
+  },
+  "100": {
+   "id": "vRbbcKXCxOw",
+   "url": "https://www.youtube.com/watch?v=vRbbcKXCxOw",
+   "title": "Same Tree - Leetcode 100 - Python",
+   "channel": "NeetCode"
+  },
+  "572": {
+   "id": "E36O5SWp-LE",
+   "url": "https://www.youtube.com/watch?v=E36O5SWp-LE",
+   "title": "Subtree of Another Tree - Leetcode 572 - Python",
+   "channel": "NeetCode"
+  },
+  "235": {
+   "id": "gs2LMfuOR9k",
+   "url": "https://www.youtube.com/watch?v=gs2LMfuOR9k",
+   "title": "Lowest Common Ancestor of a Binary Search Tree - Leetcode 235 - Python",
+   "channel": "NeetCode"
+  },
+  "102": {
+   "id": "6ZnyEApgFYg",
+   "url": "https://www.youtube.com/watch?v=6ZnyEApgFYg",
+   "title": "Binary Tree Level Order Traversal - BFS - Leetcode 102",
+   "channel": "NeetCode"
+  },
+  "199": {
+   "id": "d4zLyf32e3I",
+   "url": "https://www.youtube.com/watch?v=d4zLyf32e3I",
+   "title": "Binary Tree Right Side View - Breadth First Search - Leetcode 199",
+   "channel": "NeetCode"
+  },
+  "1448": {
+   "id": "7cp5imvDzl4",
+   "url": "https://www.youtube.com/watch?v=7cp5imvDzl4",
+   "title": "Microsoft's Most Asked Question 2021 - Count Good Nodes in a Binary Tree - Leetcode 1448 - Python",
+   "channel": "NeetCode"
+  },
+  "98": {
+   "id": "s6ATEkipzow",
+   "url": "https://www.youtube.com/watch?v=s6ATEkipzow",
+   "title": "Validate Binary Search Tree - Depth First Search - Leetcode 98",
+   "channel": "NeetCode"
+  },
+  "230": {
+   "id": "5LUXSvjmGCw",
+   "url": "https://www.youtube.com/watch?v=5LUXSvjmGCw",
+   "title": "Kth Smallest Element in a BST - Leetcode 230 - Python",
+   "channel": "NeetCode"
+  },
+  "105": {
+   "id": "ihj4IQGZ2zc",
+   "url": "https://www.youtube.com/watch?v=ihj4IQGZ2zc",
+   "title": "Construct Binary Tree from Inorder and Preorder Traversal - Leetcode 105 - Python",
+   "channel": "NeetCode"
+  },
+  "208": {
+   "id": "oobqoCJlHA0",
+   "url": "https://www.youtube.com/watch?v=oobqoCJlHA0",
+   "title": "Implement Trie (Prefix Tree) - Leetcode 208",
+   "channel": "NeetCode"
+  },
+  "211": {
+   "id": "BTf05gs_8iU",
+   "url": "https://www.youtube.com/watch?v=BTf05gs_8iU",
+   "title": "Design Add and Search Words Data Structure - Leetcode 211 - Python",
+   "channel": "NeetCode"
+  },
+  "703": {
+   "id": "hOjcdrqMoQ8",
+   "url": "https://www.youtube.com/watch?v=hOjcdrqMoQ8",
+   "title": "Kth Largest Element in a Stream - Leetcode 703 - Python",
+   "channel": "NeetCode"
+  },
+  "1046": {
+   "id": "B-QCq79-Vfw",
+   "url": "https://www.youtube.com/watch?v=B-QCq79-Vfw",
+   "title": "Last Stone Weight - Priority Queue - Leetcode 1046 - Python",
+   "channel": "NeetCode"
+  },
+  "973": {
+   "id": "rI2EBUEMfTk",
+   "url": "https://www.youtube.com/watch?v=rI2EBUEMfTk",
+   "title": "K Closest Points to Origin - Heap / Priority Queue - Leetcode 973 - Python",
+   "channel": "NeetCode"
+  },
+  "215": {
+   "id": "XEmy13g1Qxc",
+   "url": "https://www.youtube.com/watch?v=XEmy13g1Qxc",
+   "title": "Kth Largest Element in an Array - Quick Select - Leetcode 215 - Python",
+   "channel": "NeetCode"
+  },
+  "621": {
+   "id": "s8p8ukTyA2I",
+   "url": "https://www.youtube.com/watch?v=s8p8ukTyA2I",
+   "title": "Task Scheduler - Leetcode 621 - Python",
+   "channel": "NeetCode"
+  },
+  "355": {
+   "id": "pNichitDD2E",
+   "url": "https://www.youtube.com/watch?v=pNichitDD2E",
+   "title": "Design Twitter - Leetcode 355 - Python",
+   "channel": "NeetCode"
+  },
+  "78": {
+   "id": "REOH22Xwdkk",
+   "url": "https://www.youtube.com/watch?v=REOH22Xwdkk",
+   "title": "Subsets - Backtracking - Leetcode 78",
+   "channel": "NeetCode"
+  },
+  "39": {
+   "id": "GBKI9VSKdGg",
+   "url": "https://www.youtube.com/watch?v=GBKI9VSKdGg",
+   "title": "Combination Sum - Backtracking - Leetcode 39 - Python",
+   "channel": "NeetCode"
+  },
+  "46": {
+   "id": "FZe0UqISmUw",
+   "url": "https://www.youtube.com/watch?v=FZe0UqISmUw",
+   "title": "Permutations - Leetcode 46 - Python",
+   "channel": "NeetCode"
+  },
+  "90": {
+   "id": "Vn2v6ajA7U0",
+   "url": "https://www.youtube.com/watch?v=Vn2v6ajA7U0",
+   "title": "Subsets II - Backtracking - Leetcode 90 - Python",
+   "channel": "NeetCode"
+  },
+  "40": {
+   "id": "FOyRpNUSFeA",
+   "url": "https://www.youtube.com/watch?v=FOyRpNUSFeA",
+   "title": "Combination Sum II - Leetcode 40 - Python",
+   "channel": "NeetCode"
+  },
+  "79": {
+   "id": "pfiQ_PS1g8E",
+   "url": "https://www.youtube.com/watch?v=pfiQ_PS1g8E",
+   "title": "Word Search - Backtracking - Leetcode 79 - Python",
+   "channel": "NeetCode"
+  },
+  "131": {
+   "id": "3jvWodd7ht0",
+   "url": "https://www.youtube.com/watch?v=3jvWodd7ht0",
+   "title": "Palindrome Partitioning - Backtracking - Leetcode 131",
+   "channel": "NeetCode"
+  },
+  "17": {
+   "id": "0snEunUacZY",
+   "url": "https://www.youtube.com/watch?v=0snEunUacZY",
+   "title": "Letter Combinations of a Phone Number - Backtracking - Leetcode 17",
+   "channel": "NeetCode"
+  },
+  "200": {
+   "id": "pV2kpPD66nE",
+   "url": "https://www.youtube.com/watch?v=pV2kpPD66nE",
+   "title": "NUMBER OF ISLANDS - Leetcode 200 - Python",
+   "channel": "NeetCode"
+  },
+  "133": {
+   "id": "mQeF6bN8hMk",
+   "url": "https://www.youtube.com/watch?v=mQeF6bN8hMk",
+   "title": "Clone Graph - Depth First Search - Leetcode 133",
+   "channel": "NeetCode"
+  },
+  "695": {
+   "id": "iJGr1OtmH0c",
+   "url": "https://www.youtube.com/watch?v=iJGr1OtmH0c",
+   "title": "Max Area of Island - Leetcode 695 - Python",
+   "channel": "NeetCode"
+  },
+  "417": {
+   "id": "s-VkcjHqkGI",
+   "url": "https://www.youtube.com/watch?v=s-VkcjHqkGI",
+   "title": "Pacific Atlantic Water Flow - Leetcode 417 - Python",
+   "channel": "NeetCode"
+  },
+  "130": {
+   "id": "9z2BunfoZ5Y",
+   "url": "https://www.youtube.com/watch?v=9z2BunfoZ5Y",
+   "title": "Surrounded Regions - Graph - Leetcode 130 - Python",
+   "channel": "NeetCode"
+  },
+  "994": {
+   "id": "y704fEOx0s0",
+   "url": "https://www.youtube.com/watch?v=y704fEOx0s0",
+   "title": "Rotting Oranges - Leetcode 994 - Python",
+   "channel": "NeetCode"
+  },
+  "207": {
+   "id": "EgI5nU9etnU",
+   "url": "https://www.youtube.com/watch?v=EgI5nU9etnU",
+   "title": "Course Schedule - Graph Adjacency List - Leetcode 207",
+   "channel": "NeetCode"
+  },
+  "210": {
+   "id": "Akt3glAwyfY",
+   "url": "https://www.youtube.com/watch?v=Akt3glAwyfY",
+   "title": "Course Schedule II - Topological Sort - Leetcode 210",
+   "channel": "NeetCode"
+  },
+  "684": {
+   "id": "1lNK80tOTfc",
+   "url": "https://www.youtube.com/watch?v=1lNK80tOTfc",
+   "title": "Redundant Connection - Leetcode 684 - Python",
+   "channel": "NeetCode"
+  },
+  "323": {
+   "id": "8f1XPm4WOUc",
+   "url": "https://www.youtube.com/watch?v=8f1XPm4WOUc",
+   "title": "Number of Connected Components in an Undirected Graph - Union Find - Leetcode 323 - Python",
+   "channel": "NeetCode"
+  },
+  "261": {
+   "id": "bXsUuownnoQ",
+   "url": "https://www.youtube.com/watch?v=bXsUuownnoQ",
+   "title": "Graph Valid Tree - Leetcode 261 - Python",
+   "channel": "NeetCode"
+  },
+  "743": {
+   "id": "EaphyqKU4PQ",
+   "url": "https://www.youtube.com/watch?v=EaphyqKU4PQ",
+   "title": "Network Delay Time - Dijkstra's algorithm - Leetcode 743",
+   "channel": "NeetCode"
+  },
+  "787": {
+   "id": "5eIK3zUdYmE",
+   "url": "https://www.youtube.com/watch?v=5eIK3zUdYmE",
+   "title": "Bellman-Ford - Cheapest Flights within K Stops - Leetcode 787 - Python",
+   "channel": "NeetCode"
+  },
+  "70": {
+   "id": "Y0lT9Fck7qI",
+   "url": "https://www.youtube.com/watch?v=Y0lT9Fck7qI",
+   "title": "Climbing Stairs - Dynamic Programming - Leetcode 70 - Python",
+   "channel": "NeetCode"
+  },
+  "746": {
+   "id": "ktmzAZWkEZ0",
+   "url": "https://www.youtube.com/watch?v=ktmzAZWkEZ0",
+   "title": "Min Cost Climbing Stairs - Dynamic Programming - Leetcode 746 - Python",
+   "channel": "NeetCode"
+  },
+  "198": {
+   "id": "73r3KWiEvyk",
+   "url": "https://www.youtube.com/watch?v=73r3KWiEvyk",
+   "title": "House Robber -  Leetcode 198 - Python Dynamic Programming",
+   "channel": "NeetCode"
+  },
+  "213": {
+   "id": "rWAJCfYYOvM",
+   "url": "https://www.youtube.com/watch?v=rWAJCfYYOvM",
+   "title": "House Robber II - Dynamic Programming - Leetcode 213",
+   "channel": "NeetCode"
+  },
+  "5": {
+   "id": "XYQecbcd6_c",
+   "url": "https://www.youtube.com/watch?v=XYQecbcd6_c",
+   "title": "Longest Palindromic Substring - Python - Leetcode 5",
+   "channel": "NeetCode"
+  },
+  "647": {
+   "id": "4RACzI5-du8",
+   "url": "https://www.youtube.com/watch?v=4RACzI5-du8",
+   "title": "Palindromic Substrings - Leetcode 647 - Python",
+   "channel": "NeetCode"
+  },
+  "91": {
+   "id": "6aEyTjOwlJU",
+   "url": "https://www.youtube.com/watch?v=6aEyTjOwlJU",
+   "title": "Decode Ways - Dynamic Programming - Leetcode 91 - Python",
+   "channel": "NeetCode"
+  },
+  "322": {
+   "id": "H9bfqozjoqs",
+   "url": "https://www.youtube.com/watch?v=H9bfqozjoqs",
+   "title": "Coin Change - Dynamic Programming Bottom Up - Leetcode 322",
+   "channel": "NeetCode"
+  },
+  "152": {
+   "id": "lXVy6YWFcRM",
+   "url": "https://www.youtube.com/watch?v=lXVy6YWFcRM",
+   "title": "Maximum Product Subarray - Dynamic Programming - Leetcode 152",
+   "channel": "NeetCode"
+  },
+  "139": {
+   "id": "Sx9NNgInc3A",
+   "url": "https://www.youtube.com/watch?v=Sx9NNgInc3A",
+   "title": "Word Break - Dynamic Programming - Leetcode 139 - Python",
+   "channel": "NeetCode"
+  },
+  "300": {
+   "id": "cjWnW0hdF1Y",
+   "url": "https://www.youtube.com/watch?v=cjWnW0hdF1Y",
+   "title": "Longest Increasing Subsequence - Dynamic Programming - Leetcode 300",
+   "channel": "NeetCode"
+  },
+  "416": {
+   "id": "IsvocB5BJhw",
+   "url": "https://www.youtube.com/watch?v=IsvocB5BJhw",
+   "title": "Partition Equal Subset Sum - Dynamic Programming - Leetcode 416 - Python",
+   "channel": "NeetCode"
+  },
+  "62": {
+   "id": "IlEsdxuD4lY",
+   "url": "https://www.youtube.com/watch?v=IlEsdxuD4lY",
+   "title": "Unique Paths - Dynamic Programming - Leetcode 62",
+   "channel": "NeetCode"
+  },
+  "1143": {
+   "id": "Ua0GhsJSlWM",
+   "url": "https://www.youtube.com/watch?v=Ua0GhsJSlWM",
+   "title": "Longest Common Subsequence - Dynamic Programming - Leetcode 1143",
+   "channel": "NeetCode"
+  },
+  "309": {
+   "id": "I7j0F7AHpb8",
+   "url": "https://www.youtube.com/watch?v=I7j0F7AHpb8",
+   "title": "Best Time to Buy and Sell Stock with Cooldown - Leetcode 309 - Python",
+   "channel": "NeetCode"
+  },
+  "518": {
+   "id": "Mjy4hd2xgrs",
+   "url": "https://www.youtube.com/watch?v=Mjy4hd2xgrs",
+   "title": "Coin Change 2 - Dynamic Programming Unbounded Knapsack - Leetcode 518 - Python",
+   "channel": "NeetCode"
+  },
+  "494": {
+   "id": "dwMOrl85Xes",
+   "url": "https://www.youtube.com/watch?v=dwMOrl85Xes",
+   "title": "Target Sum - Leetcode 494 - Python",
+   "channel": "NeetCode"
+  },
+  "97": {
+   "id": "3Rw3p9LrgvE",
+   "url": "https://www.youtube.com/watch?v=3Rw3p9LrgvE",
+   "title": "Interleaving Strings - Dynamic Programming - Leetcode 97 - Python",
+   "channel": "NeetCode"
+  },
+  "329": {
+   "id": "wCc_nd-GiEc",
+   "url": "https://www.youtube.com/watch?v=wCc_nd-GiEc",
+   "title": "Longest Increasing Path in a Matrix - Leetcode 329",
+   "channel": "NeetCode"
+  },
+  "53": {
+   "id": "5WZl3MMT0Eg",
+   "url": "https://www.youtube.com/watch?v=5WZl3MMT0Eg",
+   "title": "Maximum Subarray - Amazon Coding Interview Question - Leetcode 53 - Python",
+   "channel": "NeetCode"
+  },
+  "55": {
+   "id": "Yan0cv2cLy8",
+   "url": "https://www.youtube.com/watch?v=Yan0cv2cLy8",
+   "title": "Jump Game - Greedy - Leetcode 55",
+   "channel": "NeetCode"
+  },
+  "45": {
+   "id": "dJ7sWiOoK7g",
+   "url": "https://www.youtube.com/watch?v=dJ7sWiOoK7g",
+   "title": "Jump Game II - Greedy - Leetcode 45 - Python",
+   "channel": "NeetCode"
+  },
+  "134": {
+   "id": "lJwbPZGo05A",
+   "url": "https://www.youtube.com/watch?v=lJwbPZGo05A",
+   "title": "Gas Station - Greedy - Leetcode 134 - Python",
+   "channel": "NeetCode"
+  },
+  "846": {
+   "id": "amnrMCVd2YI",
+   "url": "https://www.youtube.com/watch?v=amnrMCVd2YI",
+   "title": "Hand of Straights - Leetcode 846 - Python",
+   "channel": "NeetCode"
+  },
+  "435": {
+   "id": "nONCGxWoUfM",
+   "url": "https://www.youtube.com/watch?v=nONCGxWoUfM",
+   "title": "Non-Overlapping Intervals - Leetcode 435 - Python",
+   "channel": "NeetCode"
+  },
+  "57": {
+   "id": "A8NUOmlwOlM",
+   "url": "https://www.youtube.com/watch?v=A8NUOmlwOlM",
+   "title": "Insert Interval - Leetcode 57 - Python",
+   "channel": "NeetCode"
+  },
+  "56": {
+   "id": "44H3cEC2fFM",
+   "url": "https://www.youtube.com/watch?v=44H3cEC2fFM",
+   "title": "Merge Intervals - Sorting - Leetcode 56",
+   "channel": "NeetCode"
+  },
+  "252": {
+   "id": "PaJxqZVPhbg",
+   "url": "https://www.youtube.com/watch?v=PaJxqZVPhbg",
+   "title": "Meeting Rooms - Leetcode 252 - Python",
+   "channel": "NeetCode"
+  },
+  "253": {
+   "id": "FdzJmTCVyJU",
+   "url": "https://www.youtube.com/watch?v=FdzJmTCVyJU",
+   "title": "Meeting Rooms II - Leetcode 253 - Python",
+   "channel": "NeetCode"
+  },
+  "136": {
+   "id": "qMPX1AOa83k",
+   "url": "https://www.youtube.com/watch?v=qMPX1AOa83k",
+   "title": "Single Number - Leetcode 136 - Python",
+   "channel": "NeetCode"
+  },
+  "191": {
+   "id": "5Km3utixwZs",
+   "url": "https://www.youtube.com/watch?v=5Km3utixwZs",
+   "title": "Number of 1 Bits - Leetcode 191 - Python",
+   "channel": "NeetCode"
+  },
+  "338": {
+   "id": "RyBM56RIWrM",
+   "url": "https://www.youtube.com/watch?v=RyBM56RIWrM",
+   "title": "Counting Bits - Dynamic Programming - Leetcode 338 - Python",
+   "channel": "NeetCode"
+  },
+  "190": {
+   "id": "UcoN6UjAI64",
+   "url": "https://www.youtube.com/watch?v=UcoN6UjAI64",
+   "title": "Reverse Bits - Binary - Leetcode 190 - Python",
+   "channel": "NeetCode"
+  },
+  "268": {
+   "id": "WnPLSRLSANE",
+   "url": "https://www.youtube.com/watch?v=WnPLSRLSANE",
+   "title": "Missing Number - Blind 75 - Leetcode 268 - Python",
+   "channel": "NeetCode"
+  },
+  "371": {
+   "id": "gVUrDV4tZfY",
+   "url": "https://www.youtube.com/watch?v=gVUrDV4tZfY",
+   "title": "Sum of Two Integers - Leetcode 371 - Java",
+   "channel": "NeetCode"
+  },
+  "7": {
+   "id": "HAgLH58IgJQ",
+   "url": "https://www.youtube.com/watch?v=HAgLH58IgJQ",
+   "title": "Reverse Integer - Bit Manipulation - Leetcode 7 - Python",
+   "channel": "NeetCode"
+  },
+  "48": {
+   "id": "fMSJSS7eO1w",
+   "url": "https://www.youtube.com/watch?v=fMSJSS7eO1w",
+   "title": "Rotate Image - Matrix - Leetcode 48",
+   "channel": "NeetCode"
+  },
+  "54": {
+   "id": "BJnMZNwUk1M",
+   "url": "https://www.youtube.com/watch?v=BJnMZNwUk1M",
+   "title": "Spiral Matrix - Microsoft Interview Question - Leetcode 54",
+   "channel": "NeetCode"
+  },
+  "73": {
+   "id": "T41rL0L3Pnw",
+   "url": "https://www.youtube.com/watch?v=T41rL0L3Pnw",
+   "title": "Set Matrix Zeroes - In-place - Leetcode 73",
+   "channel": "NeetCode"
+  },
+  "202": {
+   "id": "ljz85bxOYJ0",
+   "url": "https://www.youtube.com/watch?v=ljz85bxOYJ0",
+   "title": "Happy Number - Leetcode 202 - Python",
+   "channel": "NeetCode"
+  },
+  "50": {
+   "id": "g9YQyYi4IQQ",
+   "url": "https://www.youtube.com/watch?v=g9YQyYi4IQQ",
+   "title": "Pow(x, n) - X to the power of N - Leetcode 50 - Python",
+   "channel": "NeetCode"
+  },
+  "42": {
+   "id": "ZI2z5pq0TqA",
+   "url": "https://www.youtube.com/watch?v=ZI2z5pq0TqA",
+   "title": "Trapping Rain Water - Google Interview Question - Leetcode 42",
+   "channel": "NeetCode"
+  },
+  "76": {
+   "id": "jSto0O4AJbM",
+   "url": "https://www.youtube.com/watch?v=jSto0O4AJbM",
+   "title": "Minimum Window Substring - Airbnb Interview Question - Leetcode 76",
+   "channel": "NeetCode"
+  },
+  "239": {
+   "id": "DfljaUwZsOk",
+   "url": "https://www.youtube.com/watch?v=DfljaUwZsOk",
+   "title": "Sliding Window Maximum - Monotonic Queue - Leetcode 239",
+   "channel": "NeetCode"
+  },
+  "84": {
+   "id": "zx5Sw9130L0",
+   "url": "https://www.youtube.com/watch?v=zx5Sw9130L0",
+   "title": "LARGEST RECTANGLE IN HISTOGRAM - Leetcode 84 - Python",
+   "channel": "NeetCode"
+  },
+  "4": {
+   "id": "q6IEA26hvXc",
+   "url": "https://www.youtube.com/watch?v=q6IEA26hvXc",
+   "title": "Median of Two Sorted Arrays - Binary Search - Leetcode 4",
+   "channel": "NeetCode"
+  },
+  "23": {
+   "id": "q5a5OiGbT6Q",
+   "url": "https://www.youtube.com/watch?v=q5a5OiGbT6Q",
+   "title": "Merge K Sorted Lists - Leetcode 23 - Python",
+   "channel": "NeetCode"
+  },
+  "25": {
+   "id": "1UOPsfP85V4",
+   "url": "https://www.youtube.com/watch?v=1UOPsfP85V4",
+   "title": "Reverse Nodes in K-Group - Linked List - Leetcode 25",
+   "channel": "NeetCode"
+  },
+  "124": {
+   "id": "Hr5cWUld4vU",
+   "url": "https://www.youtube.com/watch?v=Hr5cWUld4vU",
+   "title": "Binary Tree Maximum Path Sum - DFS - Leetcode 124 - Python",
+   "channel": "NeetCode"
+  },
+  "297": {
+   "id": "u4JAi2JJhI8",
+   "url": "https://www.youtube.com/watch?v=u4JAi2JJhI8",
+   "title": "Serialize and Deserialize Binary Tree - Preorder Traversal - Leetcode 297 - Python",
+   "channel": "NeetCode"
+  },
+  "212": {
+   "id": "asbcE9mZz_U",
+   "url": "https://www.youtube.com/watch?v=asbcE9mZz_U",
+   "title": "Word Search II - Backtracking Trie - Leetcode 212 - Python",
+   "channel": "NeetCode"
+  },
+  "295": {
+   "id": "itmhHWaHupI",
+   "url": "https://www.youtube.com/watch?v=itmhHWaHupI",
+   "title": "Find Median from Data Stream - Heap & Priority Queue - Leetcode 295",
+   "channel": "NeetCode"
+  },
+  "51": {
+   "id": "Ph95IHmRp5M",
+   "url": "https://www.youtube.com/watch?v=Ph95IHmRp5M",
+   "title": "N-Queens - Backtracking - Leetcode 51 - Python",
+   "channel": "NeetCode"
+  },
+  "127": {
+   "id": "h9iTnkgv05E",
+   "url": "https://www.youtube.com/watch?v=h9iTnkgv05E",
+   "title": "Word Ladder - Breadth First Search - Leetcode 127 - Python",
+   "channel": "NeetCode"
+  },
+  "778": {
+   "id": "amvrKlMLuGY",
+   "url": "https://www.youtube.com/watch?v=amvrKlMLuGY",
+   "title": "Swim in Rising Water - Dijkstra's Algorithm - Leetcode 778 - Python",
+   "channel": "NeetCode"
+  },
+  "332": {
+   "id": "ZyB_gQ8vqGA",
+   "url": "https://www.youtube.com/watch?v=ZyB_gQ8vqGA",
+   "title": "Reconstruct Itinerary - Leetcode 332 - Python",
+   "channel": "NeetCode"
+  },
+  "72": {
+   "id": "XYi2-LPrwm4",
+   "url": "https://www.youtube.com/watch?v=XYi2-LPrwm4",
+   "title": "Edit Distance - Dynamic Programming - Leetcode 72 - Python",
+   "channel": "NeetCode"
+  },
+  "312": {
+   "id": "VFskby7lUbw",
+   "url": "https://www.youtube.com/watch?v=VFskby7lUbw",
+   "title": "Burst Baloons - Dynamic Programming - Leetcode 312 - Python",
+   "channel": "NeetCode"
+  },
+  "10": {
+   "id": "HAA8mgxlov8",
+   "url": "https://www.youtube.com/watch?v=HAA8mgxlov8",
+   "title": "Regular Expression Matching - Dynamic Programming Top-Down Memoization - Leetcode 10",
+   "channel": "NeetCode"
+  },
+  "1851": {
+   "id": "5hQ5WWW5awQ",
+   "url": "https://www.youtube.com/watch?v=5hQ5WWW5awQ",
+   "title": "Minimum Interval to Include Each Query - Leetcode 1851 - Python",
+   "channel": "NeetCode"
+  }
+ }
+}

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import "./prep-theme.css";
-import { ROADMAP, videoNote, type Block, type Problem, type Video } from "@/lib/prepRoadmap";
+import { ROADMAP, videoNote, type Block, type Problem } from "@/lib/prepRoadmap";
 import {
   NO_FILTERS,
   REVISION_DAYS,
@@ -31,7 +31,6 @@ import { usePrep } from "@/lib/usePrep";
 
 const pct = (b: Bar) => (b.total ? Math.round((100 * b.done) / b.total) : 0);
 const h1 = (n: number) => `${Math.round(n * 10) / 10}h`;
-const ytSearch = (v: Video) => v.url ?? `https://www.youtube.com/results?search_query=${encodeURIComponent(`${v.channel} ${v.title}`)}`;
 const lc = (p: Problem) => `https://leetcode.com/problems/${p.slug}/`;
 const DIFF = { E: "Easy", M: "Medium", H: "Hard" } as const;
 
@@ -118,6 +117,14 @@ function ProblemRow({ p, it, onPatch }: { p: Problem; it: ItemState | undefined;
           {p.num}. {p.title}
         </a>
         <span className={p.difficulty === "H" ? "text-rec" : p.difficulty === "M" ? "text-amber" : "text-signal"}>{DIFF[p.difficulty]}</span>
+        {p.video?.url && (
+          <span className="text-xs">
+            <a href={p.video.url} target="_blank" rel="noreferrer">
+              Video: {p.video.title}
+            </a>{" "}
+            <span className="text-dim">({p.video.channel}) {videoNote(p.video)}</span>
+          </span>
+        )}
         {p.companies.map((c) => (
           <span key={c} className="bg-bezel-2 px-1 text-xs text-dim">
             {c}
@@ -189,10 +196,10 @@ function BlockView({ block, items, filters, onPatch }: { block: Block; items: Re
               {block.videos.map((v) => (
                 <li key={v.id} className="flex flex-wrap items-center gap-2">
                   <input type="checkbox" aria-label={`Watched ${v.title}`} checked={isDone(items[v.id])} onChange={(e) => onPatch(v.id, e.target.checked ? { done: Date.now(), status: "solved" } : { done: undefined, status: "todo" })} />
-                  <a href={ytSearch(v)} target="_blank" rel="noreferrer">
+                  <a href={v.url} target="_blank" rel="noreferrer">
                     {v.channel}: {v.title}
                   </a>
-                  <span className="text-xs text-dim">{videoNote(v, block.problems.length > 0)}</span>
+                  <span className="text-xs text-dim">{videoNote(v, block)}</span>
                 </li>
               ))}
             </ul>
