@@ -156,7 +156,8 @@ function Stopwatch({ blocks, onLog }: { blocks: Block[]; onLog: (block: string, 
   const stop = () => {
     // undefined = storage unreadable (or never saved): nothing to compare, so log.
     const run = saved.current ? loadRun() : undefined;
-    saveRun(null);
+    // Clear storage only when it holds this tab's run: a newer run from another tab must survive.
+    if (run === undefined || run?.from === from) saveRun(null);
     saved.current = false;
     setFrom(null);
     if (run !== undefined && run?.from !== from) {

@@ -165,6 +165,17 @@ describe("PrepPage", () => {
     expect(screen.getByRole("button", { name: "Start" })).toBeTruthy();
   });
 
+  it("leaves another tab's newer run saved when a stale tab stops", async () => {
+    localStorage.setItem(STOPWATCH_KEY, JSON.stringify({ block: "b", from: Date.now() - 60_000 }));
+    render(<PrepPage />);
+    await screen.findByRole("button", { name: "Stop and log" });
+    const newer = JSON.stringify({ block: "b", from: Date.now() - 5_000 });
+    localStorage.setItem(STOPWATCH_KEY, newer); // the other tab logged ours and started again; no event reached us
+    fireEvent.click(screen.getByRole("button", { name: "Stop and log" }));
+    expect(screen.getByText("Already logged in another tab.")).toBeTruthy();
+    expect(localStorage.getItem(STOPWATCH_KEY)).toBe(newer);
+  });
+
   it("follows another tab starting and stopping the run", async () => {
     render(<PrepPage />);
     await screen.findByRole("heading", { name: /interview prep/i });
