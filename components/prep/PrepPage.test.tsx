@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { PrepPage } from "./PrepPage";
+import { PrepPage, STOPWATCH_KEY, readStopwatch, runMinutes } from "./PrepPage";
 import { asFetchMock } from "@/lib/testUtils";
 
 let puts: { rev: number; data: { items: Record<string, { status?: string }> } }[] = [];
@@ -85,5 +85,106 @@ describe("PrepPage", () => {
     fireEvent.change(screen.getByLabelText("Search"), { target: { value: "last stone weight" } });
     await screen.findAllByRole("link", { name: /^Video: Last Stone Weight/ });
     expect(screen.queryByText(/No verified video for this topic yet/)).toBeNull();
+  });
+
+  it("reads a saved stopwatch and rounds minutes", () => {
+    expect(readStopwatch(JSON.stringify({ block: "b", from: 5 }))).toEqual({ block: "b", from: 5 });
+    expect(readStopwatch(null)).toBeNull();
+    expect(readStopwatch("{bad")).toBeNull();
+    expect(readStopwatch(JSON.stringify({ block: "b", from: "5" }))).toBeNull();
+    expect(runMinutes(10)).toBe(1);
+    expect(runMinutes(25 * 60 + 20)).toBe(25);
+  });
+
+  it("saves a running stopwatch, guards closing the tab, and clears it on Discard", async () => {
+    render(<PrepPage />);
+    await screen.findByRole("heading", { name: /interview prep/i });
+    const leave = () => {
+      const e = new Event("beforeunload", { cancelable: true });
+      window.dispatchEvent(e);
+      return e.defaultPrevented;
+    };
+    expect(leave()).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+    expect(readStopwatch(localStorage.getItem(STOPWATCH_KEY))).not.toBeNull();
+    expect(leave()).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Stop and log" }));
+    expect(localStorage.getItem(STOPWATCH_KEY)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Discard" }));
+    expect(leave()).toBe(false);
+    expect(screen.getByRole("button", { name: "Start" })).toBeTruthy();
+  });
+
+  it("restores a run from a closed tab and logs the trimmed minutes", async () => {
+    localStorage.setItem(STOPWATCH_KEY, JSON.stringify({ block: "some-block", from: Date.now() - 125 * 60_000 }));
+    render(<PrepPage />);
+    await screen.findByRole("heading", { name: /interview prep/i });
+    fireEvent.click(await screen.findByRole("button", { name: "Stop and log" }));
+    const box = screen.getByLabelText("Minutes") as HTMLInputElement;
+    expect(box.value).toBe("125");
+    fireEvent.change(box, { target: { value: "40" } });
+    fireEvent.click(screen.getByRole("button", { name: "Log" }));
+    await waitFor(() => expect(puts.length).toBe(1));
+    const log = (puts[0].data as unknown as { log: { block: string; minutes: number }[] }).log;
+    expect(log).toEqual([expect.objectContaining({ block: "some-block", minutes: 40 })]);
+  });
+
+  it("still runs and logs when site data is blocked (localStorage throws)", async () => {
+    const blocked = () => {
+      throw new DOMException("blocked", "SecurityError");
+    };
+    const get = Storage.prototype.getItem;
+    const spies = [
+      vi.spyOn(Storage.prototype, "getItem").mockImplementation(function (this: Storage, k: string) {
+        return k === STOPWATCH_KEY ? blocked() : get.call(this, k);
+      }),
+      vi.spyOn(Storage.prototype, "setItem").mockImplementation(blocked),
+      vi.spyOn(Storage.prototype, "removeItem").mockImplementation(blocked),
+    ];
+    try {
+      render(<PrepPage />);
+      await screen.findByRole("heading", { name: /interview prep/i });
+      fireEvent.click(screen.getByRole("button", { name: "Start" }));
+      fireEvent.click(screen.getByRole("button", { name: "Stop and log" }));
+      fireEvent.click(screen.getByRole("button", { name: "Log" }));
+      await waitFor(() => expect(puts.length).toBe(1));
+    } finally {
+      spies.forEach((s) => s.mockRestore());
+    }
+  });
+
+  it("refuses to log a run another tab already logged", async () => {
+    localStorage.setItem(STOPWATCH_KEY, JSON.stringify({ block: "b", from: Date.now() - 60_000 }));
+    render(<PrepPage />);
+    await screen.findByRole("heading", { name: /interview prep/i });
+    await screen.findByRole("button", { name: "Stop and log" });
+    localStorage.removeItem(STOPWATCH_KEY); // the other tab logged it; no storage event reached us
+    fireEvent.click(screen.getByRole("button", { name: "Stop and log" }));
+    expect(screen.getByText("Already logged in another tab.")).toBeTruthy();
+    expect(screen.queryByLabelText("Minutes")).toBeNull();
+    expect(screen.getByRole("button", { name: "Start" })).toBeTruthy();
+  });
+
+  it("leaves another tab's newer run saved when a stale tab stops", async () => {
+    localStorage.setItem(STOPWATCH_KEY, JSON.stringify({ block: "b", from: Date.now() - 60_000 }));
+    render(<PrepPage />);
+    await screen.findByRole("button", { name: "Stop and log" });
+    const newer = JSON.stringify({ block: "b", from: Date.now() - 5_000 });
+    localStorage.setItem(STOPWATCH_KEY, newer); // the other tab logged ours and started again; no event reached us
+    fireEvent.click(screen.getByRole("button", { name: "Stop and log" }));
+    expect(screen.getByText("Already logged in another tab.")).toBeTruthy();
+    expect(localStorage.getItem(STOPWATCH_KEY)).toBe(newer);
+  });
+
+  it("follows another tab starting and stopping the run", async () => {
+    render(<PrepPage />);
+    await screen.findByRole("heading", { name: /interview prep/i });
+    const value = JSON.stringify({ block: "b", from: Date.now() });
+    localStorage.setItem(STOPWATCH_KEY, value);
+    fireEvent(window, new StorageEvent("storage", { key: STOPWATCH_KEY, newValue: value }));
+    expect(screen.getByRole("button", { name: "Stop and log" })).toBeTruthy();
+    localStorage.removeItem(STOPWATCH_KEY);
+    fireEvent(window, new StorageEvent("storage", { key: STOPWATCH_KEY, newValue: null }));
+    expect(screen.getByRole("button", { name: "Start" })).toBeTruthy();
   });
 });

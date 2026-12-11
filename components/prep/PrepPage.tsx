@@ -61,10 +61,71 @@ function HoursInput({ value, onCommit }: { value: number; onCommit: (n: number) 
   return <input type="number" min={0.25} max={24} step={0.25} className="ml-1 w-16 bg-bezel-2 p-1" value={text ?? value} onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === "Enter" && commit()} />;
 }
 
+export const STOPWATCH_KEY = "prep.stopwatch";
+
+/** The running timer saved in localStorage, or null when absent or malformed. */
+export function readStopwatch(raw: string | null): { block: string; from: number } | null {
+  try {
+    const v = JSON.parse(raw ?? "null");
+    return v && typeof v.block === "string" && typeof v.from === "number" && Number.isFinite(v.from) ? { block: v.block, from: v.from } : null;
+  } catch {
+    return null;
+  }
+}
+
+type Run = { block: string; from: number };
+
+/** The saved run; undefined when site data is blocked (localStorage throws). */
+function loadRun(): Run | null | undefined {
+  try {
+    return readStopwatch(localStorage.getItem(STOPWATCH_KEY));
+  } catch {
+    return undefined;
+  }
+}
+
+/** Saves or clears the run; false when localStorage throws (blocked or full). */
+function saveRun(run: Run | null): boolean {
+  try {
+    if (run) localStorage.setItem(STOPWATCH_KEY, JSON.stringify(run));
+    else localStorage.removeItem(STOPWATCH_KEY);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Whole minutes to log for a run, at least 1. */
+export const runMinutes = (secs: number) => Math.max(1, Math.round(secs / 60));
+
 function Stopwatch({ blocks, onLog }: { blocks: Block[]; onLog: (block: string, minutes: number) => void }) {
   const [block, setBlock] = useState("");
   const [from, setFrom] = useState<number | null>(null);
   const [now, setNow] = useState(0);
+  const [pending, setPending] = useState<{ block: string; minutes: string } | null>(null);
+  const [note, setNote] = useState("");
+  // Whether this tab's run is in localStorage, so Stop can check another tab has not logged it.
+  const saved = useRef(false);
+  useEffect(() => {
+    const run = loadRun();
+    if (!run) return;
+    saved.current = true;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- restore a run from a closed tab
+    setBlock(run.block);
+    setFrom(run.from);
+  }, []);
+  useEffect(() => {
+    // Another tab started or stopped the run: follow it.
+    const sync = (e: StorageEvent) => {
+      if (e.key !== STOPWATCH_KEY && e.key !== null) return;
+      const run = readStopwatch(e.key === null ? null : e.newValue);
+      saved.current = run !== null;
+      setFrom(run ? run.from : null);
+      if (run) setBlock(run.block);
+    };
+    window.addEventListener("storage", sync);
+    return () => window.removeEventListener("storage", sync);
+  }, []);
   useEffect(() => {
     if (from === null) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- start the display at once
@@ -72,8 +133,62 @@ function Stopwatch({ blocks, onLog }: { blocks: Block[]; onLog: (block: string, 
     const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
   }, [from]);
+  const guard = from !== null || pending !== null;
+  useEffect(() => {
+    if (!guard) return;
+    const ask = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", ask);
+    return () => window.removeEventListener("beforeunload", ask);
+  }, [guard]);
   const secs = from === null ? 0 : Math.max(0, Math.floor((now - from) / 1000));
-  const target = blocks.some((b) => b.id === block) ? block : blocks[0]?.id || "";
+  // A restored run keeps its block even if today's plan no longer lists it.
+  const target = (from !== null && block) || blocks.some((b) => b.id === block) ? block : blocks[0]?.id || "";
+  const start = () => {
+    const f = Date.now();
+    saved.current = saveRun({ block: target, from: f });
+    setNote("");
+    setBlock(target);
+    setFrom(f);
+  };
+  const stop = () => {
+    // undefined = storage unreadable (or never saved): nothing to compare, so log.
+    const run = saved.current ? loadRun() : undefined;
+    // Clear storage only when it holds this tab's run: a newer run from another tab must survive.
+    if (run === undefined || run?.from === from) saveRun(null);
+    saved.current = false;
+    setFrom(null);
+    if (run !== undefined && run?.from !== from) {
+      setNote("Already logged in another tab.");
+      return;
+    }
+    setPending({ block: target, minutes: String(runMinutes(Math.floor((Date.now() - (from ?? Date.now())) / 1000))) });
+  };
+  const logMinutes = pending ? Math.round(Number(pending.minutes)) : 0;
+  if (pending)
+    return (
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <label>
+          Minutes
+          <input type="number" min={1} step={1} className="ml-1 w-20 bg-bezel-2 p-1" value={pending.minutes} onChange={(e) => setPending({ ...pending, minutes: e.target.value })} />
+        </label>
+        <button
+          className="bg-field px-3 py-1 text-ink"
+          disabled={!(logMinutes >= 1)}
+          onClick={() => {
+            onLog(pending.block, logMinutes);
+            setPending(null);
+          }}
+        >
+          Log
+        </button>
+        <button className="px-3 py-1 underline" onClick={() => setPending(null)}>
+          Discard
+        </button>
+      </div>
+    );
   return (
     <div className="flex flex-wrap items-center gap-2 text-sm">
       <select aria-label="Block to time" value={target} onChange={(e) => setBlock(e.target.value)} disabled={from !== null} className="bg-bezel-2 p-1">
@@ -85,20 +200,15 @@ function Stopwatch({ blocks, onLog }: { blocks: Block[]; onLog: (block: string, 
       </select>
       <span className="font-mono">{`${String(Math.floor(secs / 60)).padStart(2, "0")}:${String(secs % 60).padStart(2, "0")}`}</span>
       {from === null ? (
-        <button className="bg-field px-3 py-1 text-ink" disabled={!target} onClick={() => setFrom(Date.now())}>
+        <button className="bg-field px-3 py-1 text-ink" disabled={!target} onClick={start}>
           Start
         </button>
       ) : (
-        <button
-          className="bg-field px-3 py-1 text-ink"
-          onClick={() => {
-            onLog(target, Math.max(1, Math.round(secs / 60)));
-            setFrom(null);
-          }}
-        >
+        <button className="bg-field px-3 py-1 text-ink" onClick={stop}>
           Stop and log
         </button>
       )}
+      {note && <span className="text-dim">{note}</span>}
     </div>
   );
 }
