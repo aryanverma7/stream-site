@@ -22,6 +22,7 @@ import { FixListView } from "./FixListView";
 import { TodoView } from "./TodoView";
 import { StorageView } from "./StorageView";
 import { QuotaView } from "./QuotaView";
+import { LeaveView } from "./LeaveView";
 import { Ransom } from "../Hero";
 
 const DELETED = "That was deleted or never existed";
@@ -48,6 +49,8 @@ function RouteView({ route, me }: { route: Route; me: EditorMe }) {
       return <TodoView />;
     case "quota":
       return <QuotaView role={me.role} />;
+    case "leave":
+      return <LeaveView role={me.role} username={me.username} />;
     case "storage":
       return me.role === "admin" ? (
         <StorageView username={me.username} />
@@ -137,6 +140,7 @@ export function EditorShell({ transfers }: { transfers?: ReactNode }) {
     { label: "Fix list", to: { view: "fixes" } },
     { label: "To-do", to: { view: "todo" } },
     { label: "Quota", to: { view: "quota" } },
+    { label: "Leave", to: { view: "leave" } },
     ...(me?.role === "admin" ? [{ label: "Storage", to: { view: "storage" } as Route }] : []),
   ];
   const inProjects = ["projects", "project", "edit", "iteration"].includes(route.view);

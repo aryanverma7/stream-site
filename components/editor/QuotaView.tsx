@@ -466,7 +466,14 @@ export function QuotaView({ role }: { role: "admin" | "editor" }) {
               {quota.weeks.map((w) => (
                 <tbody key={w.week} className="border-t-2 border-seam">
                   <tr>
-                    <td className="px-2 py-2 font-bold">{weekLabel(w.week)}</td>
+                    <td className="px-2 py-2 font-bold">
+                      {weekLabel(w.week)}
+                      {!!w.leave_days && (
+                        <span className="block text-xs font-normal text-dim">
+                          {w.leave_days} leave day{w.leave_days === 1 ? "" : "s"}
+                        </span>
+                      )}
+                    </td>
                     <td className="px-2 py-2 osd text-lg">
                       {w.done.videos}/{w.target.videos}
                     </td>
