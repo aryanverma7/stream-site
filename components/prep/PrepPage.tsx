@@ -73,6 +73,28 @@ export function readStopwatch(raw: string | null): { block: string; from: number
   }
 }
 
+type Run = { block: string; from: number };
+
+/** The saved run; undefined when site data is blocked (localStorage throws). */
+function loadRun(): Run | null | undefined {
+  try {
+    return readStopwatch(localStorage.getItem(STOPWATCH_KEY));
+  } catch {
+    return undefined;
+  }
+}
+
+/** Saves or clears the run; false when localStorage throws (blocked or full). */
+function saveRun(run: Run | null): boolean {
+  try {
+    if (run) localStorage.setItem(STOPWATCH_KEY, JSON.stringify(run));
+    else localStorage.removeItem(STOPWATCH_KEY);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Whole minutes to log for a run, at least 1. */
 export const runMinutes = (secs: number) => Math.max(1, Math.round(secs / 60));
 
@@ -81,12 +103,28 @@ function Stopwatch({ blocks, onLog }: { blocks: Block[]; onLog: (block: string, 
   const [from, setFrom] = useState<number | null>(null);
   const [now, setNow] = useState(0);
   const [pending, setPending] = useState<{ block: string; minutes: string } | null>(null);
+  const [note, setNote] = useState("");
+  // Whether this tab's run is in localStorage, so Stop can check another tab has not logged it.
+  const saved = useRef(false);
   useEffect(() => {
-    const saved = readStopwatch(localStorage.getItem(STOPWATCH_KEY));
-    if (!saved) return;
+    const run = loadRun();
+    if (!run) return;
+    saved.current = true;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- restore a run from a closed tab
-    setBlock(saved.block);
-    setFrom(saved.from);
+    setBlock(run.block);
+    setFrom(run.from);
+  }, []);
+  useEffect(() => {
+    // Another tab started or stopped the run: follow it.
+    const sync = (e: StorageEvent) => {
+      if (e.key !== STOPWATCH_KEY && e.key !== null) return;
+      const run = readStopwatch(e.key === null ? null : e.newValue);
+      saved.current = run !== null;
+      setFrom(run ? run.from : null);
+      if (run) setBlock(run.block);
+    };
+    window.addEventListener("storage", sync);
+    return () => window.removeEventListener("storage", sync);
   }, []);
   useEffect(() => {
     if (from === null) return;
@@ -110,14 +148,22 @@ function Stopwatch({ blocks, onLog }: { blocks: Block[]; onLog: (block: string, 
   const target = (from !== null && block) || blocks.some((b) => b.id === block) ? block : blocks[0]?.id || "";
   const start = () => {
     const f = Date.now();
-    localStorage.setItem(STOPWATCH_KEY, JSON.stringify({ block: target, from: f }));
+    saved.current = saveRun({ block: target, from: f });
+    setNote("");
     setBlock(target);
     setFrom(f);
   };
   const stop = () => {
-    setPending({ block: target, minutes: String(runMinutes(Math.floor((Date.now() - (from ?? Date.now())) / 1000))) });
+    // undefined = storage unreadable (or never saved): nothing to compare, so log.
+    const run = saved.current ? loadRun() : undefined;
+    saveRun(null);
+    saved.current = false;
     setFrom(null);
-    localStorage.removeItem(STOPWATCH_KEY);
+    if (run !== undefined && run?.from !== from) {
+      setNote("Already logged in another tab.");
+      return;
+    }
+    setPending({ block: target, minutes: String(runMinutes(Math.floor((Date.now() - (from ?? Date.now())) / 1000))) });
   };
   const logMinutes = pending ? Math.round(Number(pending.minutes)) : 0;
   if (pending)
@@ -161,6 +207,7 @@ function Stopwatch({ blocks, onLog }: { blocks: Block[]; onLog: (block: string, 
           Stop and log
         </button>
       )}
+      {note && <span className="text-dim">{note}</span>}
     </div>
   );
 }

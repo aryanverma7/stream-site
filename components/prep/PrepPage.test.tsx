@@ -128,4 +128,52 @@ describe("PrepPage", () => {
     const log = (puts[0].data as unknown as { log: { block: string; minutes: number }[] }).log;
     expect(log).toEqual([expect.objectContaining({ block: "some-block", minutes: 40 })]);
   });
+
+  it("still runs and logs when site data is blocked (localStorage throws)", async () => {
+    const blocked = () => {
+      throw new DOMException("blocked", "SecurityError");
+    };
+    const get = Storage.prototype.getItem;
+    const spies = [
+      vi.spyOn(Storage.prototype, "getItem").mockImplementation(function (this: Storage, k: string) {
+        return k === STOPWATCH_KEY ? blocked() : get.call(this, k);
+      }),
+      vi.spyOn(Storage.prototype, "setItem").mockImplementation(blocked),
+      vi.spyOn(Storage.prototype, "removeItem").mockImplementation(blocked),
+    ];
+    try {
+      render(<PrepPage />);
+      await screen.findByRole("heading", { name: /interview prep/i });
+      fireEvent.click(screen.getByRole("button", { name: "Start" }));
+      fireEvent.click(screen.getByRole("button", { name: "Stop and log" }));
+      fireEvent.click(screen.getByRole("button", { name: "Log" }));
+      await waitFor(() => expect(puts.length).toBe(1));
+    } finally {
+      spies.forEach((s) => s.mockRestore());
+    }
+  });
+
+  it("refuses to log a run another tab already logged", async () => {
+    localStorage.setItem(STOPWATCH_KEY, JSON.stringify({ block: "b", from: Date.now() - 60_000 }));
+    render(<PrepPage />);
+    await screen.findByRole("heading", { name: /interview prep/i });
+    await screen.findByRole("button", { name: "Stop and log" });
+    localStorage.removeItem(STOPWATCH_KEY); // the other tab logged it; no storage event reached us
+    fireEvent.click(screen.getByRole("button", { name: "Stop and log" }));
+    expect(screen.getByText("Already logged in another tab.")).toBeTruthy();
+    expect(screen.queryByLabelText("Minutes")).toBeNull();
+    expect(screen.getByRole("button", { name: "Start" })).toBeTruthy();
+  });
+
+  it("follows another tab starting and stopping the run", async () => {
+    render(<PrepPage />);
+    await screen.findByRole("heading", { name: /interview prep/i });
+    const value = JSON.stringify({ block: "b", from: Date.now() });
+    localStorage.setItem(STOPWATCH_KEY, value);
+    fireEvent(window, new StorageEvent("storage", { key: STOPWATCH_KEY, newValue: value }));
+    expect(screen.getByRole("button", { name: "Stop and log" })).toBeTruthy();
+    localStorage.removeItem(STOPWATCH_KEY);
+    fireEvent(window, new StorageEvent("storage", { key: STOPWATCH_KEY, newValue: null }));
+    expect(screen.getByRole("button", { name: "Start" })).toBeTruthy();
+  });
 });
