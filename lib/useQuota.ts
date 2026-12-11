@@ -57,6 +57,8 @@ export interface QuotaWeek {
   segments?: QuotaSegment[];
   target_minutes?: number;
   done_minutes?: number;
+  /** Editor leave days that week (targets scaled by (7 - n)/7). */
+  leave_days?: number;
 }
 
 /** GET /quota, as editor_quota.summary returns it: weeks newest first, from the start week. */

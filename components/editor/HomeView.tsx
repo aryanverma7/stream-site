@@ -14,6 +14,7 @@ import { FastDownloadButton, FastDownloadProgress, StagedCopy } from "./FastDown
 import { sweepStaged } from "@/lib/fastDownload";
 import { QuotaCard } from "./QuotaView";
 import { NoticeBoard } from "./NoticeBoard";
+import { LeaveCard } from "./LeaveView";
 
 const btn = "menu-pop label border-2 border-phosphor bg-ink px-3 py-1.5 text-xs text-phosphor hover:bg-phosphor hover:text-ink disabled:opacity-40";
 const card = "slab slab-sm relative flex flex-wrap items-center gap-3 px-4 py-3";
@@ -62,6 +63,7 @@ export function HomeView({ role, username }: { role: "admin" | "editor"; usernam
       {home && <NoticeBoard notices={home.notices ?? []} role={role} onChanged={() => void refresh()} />}
       {!home && !error && <WidgetLoader label="Loading home" />}
       <QuotaCard />
+      <LeaveCard />
       {home && (
         <>
           <div className="space-y-2">
