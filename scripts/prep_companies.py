@@ -12,8 +12,10 @@ with problem ids). Only the 8 companies the roadmap shows are kept.
 """
 import csv
 import datetime
+import http.client
 import io
 import json
+import math
 import re
 import sys
 import urllib.request
@@ -39,16 +41,22 @@ def rows(company: str, window: str) -> list[dict]:
     """The window's usable rows: all-digit ID, numeric frequency, non-empty Difficulty/URL/Title."""
     url = f"{RAW}{FOLDERS[company]}/{window}.csv"
     req = urllib.request.Request(url, headers={"User-Agent": "prep-companies-script"})
-    try:  # OSError covers URLError/HTTPError, timeouts and resets
+    try:  # OSError covers URLError/HTTPError, timeouts and resets; HTTPException a cut-off body
         with urllib.request.urlopen(req, timeout=60) as r:
             text = r.read().decode("utf-8-sig")
-    except (OSError, UnicodeDecodeError) as e:
+    except (OSError, http.client.HTTPException, UnicodeDecodeError) as e:
         sys.exit(f"{company}: could not fetch {url}: {e}")
-    return [r for r in csv.DictReader(io.StringIO(text)) if usable(r)]
+    try:  # DictReader is lazy, so a malformed CSV (NUL byte, huge field) raises while iterating
+        return [r for r in csv.DictReader(io.StringIO(text)) if usable(r)]
+    except csv.Error as e:
+        sys.exit(f"{company}: could not parse {url}: {e}")
 
 
 def usable(r: dict) -> bool:
-    return ((r.get("ID") or "").strip().isdigit() and freq(r) is not None
+    s = r.get("ID")
+    f = freq(r)
+    return (isinstance(s, str) and s.strip().isascii() and s.strip().isdecimal()
+            and f is not None and math.isfinite(f)
             and all(isinstance(r.get(k), str) and r[k].strip() for k in ("Difficulty", "URL", "Title")))
 
 
