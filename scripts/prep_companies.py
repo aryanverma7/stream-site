@@ -16,6 +16,7 @@ import io
 import json
 import re
 import sys
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -28,16 +29,33 @@ FOLDERS = {
 SITE = Path(__file__).resolve().parent.parent
 
 
-def rows(folder: str, window: str) -> list[dict]:
-    req = urllib.request.Request(f"{RAW}{folder}/{window}.csv", headers={"User-Agent": "prep-companies-script"})
-    with urllib.request.urlopen(req, timeout=60) as r:
-        return list(csv.DictReader(io.StringIO(r.read().decode("utf-8-sig"))))
+def freq(r: dict) -> float | None:
+    try:  # a blank cell is 0; a missing column (None) or text does not parse
+        return float(r.get("Frequency %").strip().rstrip("%") or 0)
+    except (AttributeError, ValueError):
+        return None
+
+
+def rows(company: str, window: str) -> list[dict]:
+    """The window's rows with an all-digit ID and a numeric frequency; others are skipped."""
+    url = f"{RAW}{FOLDERS[company]}/{window}.csv"
+    req = urllib.request.Request(url, headers={"User-Agent": "prep-companies-script"})
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            text = r.read().decode("utf-8-sig")
+    except (urllib.error.HTTPError, urllib.error.URLError) as e:
+        sys.exit(f"{company}: could not fetch {url}: {e}")
+    return [r for r in csv.DictReader(io.StringIO(text))
+            if (r.get("ID") or "").strip().isdigit() and freq(r) is not None]
 
 
 def main() -> None:
     tags: dict[int, list[str]] = {}
-    for company, folder in FOLDERS.items():
-        for r in rows(folder, "all"):
+    for company in FOLDERS:
+        got = rows(company, "all")
+        if not got:
+            sys.exit(f"{company}: no usable rows in all.csv; lib/prepCompanies.json not written")
+        for r in got:
             tags.setdefault(int(r["ID"]), []).append(company)
     out = {
         "source": f"https://github.com/{REPO} (all.csv per company)",
@@ -49,7 +67,7 @@ def main() -> None:
 
     if "--candidates" in sys.argv:
         have = {int(n) for n in re.findall(r"\[(\d+), \"", (SITE / "lib/prepRoadmap.ts").read_text())}
-        for r in sorted(rows("google", "six-months"), key=lambda r: -float(r["Frequency %"].rstrip("%") or 0)):
+        for r in sorted(rows("Google", "six-months"), key=lambda r: -freq(r)):
             n = int(r["ID"])
             if n not in have and r["Difficulty"] in ("Medium", "Hard"):
                 slug = r["URL"].rstrip("/").rsplit("/", 1)[-1]
