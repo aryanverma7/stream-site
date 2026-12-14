@@ -3,6 +3,7 @@ import { ROADMAP, videoNote } from "./prepRoadmap";
 import { allBlocks, allProblems, blockFraction } from "./prepPlan";
 import VIDEOS from "./prepVideos.json";
 import HOURS from "./prepHours.json";
+import COMPANIES from "./prepCompanies.json";
 
 const WATCH = /^https:\/\/www\.youtube\.com\/watch\?v=[\w-]{11}$/;
 
@@ -21,10 +22,45 @@ describe("ROADMAP", () => {
     for (const p of allProblems(ROADMAP)) expect(p.slug).toMatch(/^[a-z0-9-]+$/);
   });
 
-  it("takes every block's hours from prepHours.json, 415.5 in all", () => {
+  it("takes every block's hours from prepHours.json, 518.5 in all", () => {
     const hours = Object.fromEntries(allBlocks(ROADMAP).map((b) => [b.id, b.hours]));
     expect(hours).toEqual(HOURS);
-    expect(Object.values(hours).reduce((a, b) => a + b, 0)).toBe(415.5);
+    expect(Object.values(hours).reduce((a, b) => a + b, 0)).toBe(518.5);
+  });
+
+  it("takes every company tag from prepCompanies.json, none by hand", () => {
+    const tags = COMPANIES.problems as Record<string, string[]>;
+    for (const p of allProblems(ROADMAP)) expect(p.companies, p.id).toEqual(tags[p.num] ?? []);
+    const eight = ["Google", "Amazon", "Microsoft", "Uber", "Atlassian", "Flipkart", "Walmart", "Adobe"];
+    for (const [n, cs] of Object.entries(tags)) {
+      for (const c of cs) expect(eight).toContain(c);
+      expect(new Set(cs).size, `lc-${n} repeats a company`).toBe(cs.length);
+    }
+    expect(COMPANIES.source).toMatch(/^https:\/\/github\.com\//);
+  });
+
+  it("lists every problem once", () => {
+    const ids = allProblems(ROADMAP).map((p) => p.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it("ends with a Google phase of Google-tagged Medium/Hard problems, ~75 h, then contests and mocks", () => {
+    const g = ROADMAP.at(-1)!;
+    expect(g.id).toBe("p5");
+    const blocks = g.weeks.flatMap((w) => w.blocks);
+    const problems = blocks.flatMap((b) => b.problems);
+    for (const p of problems) {
+      expect(p.companies, p.id).toContain("Google");
+      expect(p.difficulty, p.id).not.toBe("E");
+    }
+    const earlier = new Set(ROADMAP.slice(0, -1).flatMap((p) => p.weeks.flatMap((w) => w.blocks.flatMap((b) => b.problems.map((x) => x.num)))));
+    for (const p of problems) expect(earlier.has(p.num), p.id).toBe(false);
+    expect(blocks.filter((b) => b.problems.length).reduce((a, b) => a + b.hours, 0)).toBe(75);
+    for (const w of g.weeks.slice(-4)) {
+      const extra = w.blocks.filter((b) => !b.problems.length);
+      expect(extra.filter((b) => b.topic === "Contests").length, w.id).toBe(1);
+      expect(extra.filter((b) => b.topic === "Mocks").length, w.id).toBe(2);
+    }
   });
 
   it("no block with videos has a note, the heap block included", () => {
@@ -81,11 +117,12 @@ describe("ROADMAP", () => {
     const ids = new Set(allBlocks(ROADMAP).map((b) => b.id));
     for (const id of Object.keys(VIDEOS.blocks)) expect(ids.has(id), id).toBe(true);
   });
-  it("every problem has its solution video", () => {
-    for (const p of allProblems(ROADMAP)) {
+  it("every problem before the Google phase has its solution video, every video is a verified one", () => {
+    for (const p of allProblems(ROADMAP.slice(0, -1))) {
       expect(p.video?.url, p.id).toMatch(WATCH);
       expect(p.video!.channel, p.id).toBeTruthy();
     }
+    for (const p of allProblems(ROADMAP)) if (p.video) expect(p.video.url).toBe((VIDEOS.problems as Record<string, { url: string }>)[p.num].url);
   });
   it("blocks with nothing verified have no videos", () => {
     const ids = allBlocks(ROADMAP).filter((b) => !b.videos.length).map((b) => b.id);
