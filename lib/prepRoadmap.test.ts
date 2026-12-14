@@ -32,7 +32,10 @@ describe("ROADMAP", () => {
     const tags = COMPANIES.problems as Record<string, string[]>;
     for (const p of allProblems(ROADMAP)) expect(p.companies, p.id).toEqual(tags[p.num] ?? []);
     const eight = ["Google", "Amazon", "Microsoft", "Uber", "Atlassian", "Flipkart", "Walmart", "Adobe"];
-    for (const cs of Object.values(tags)) for (const c of cs) expect(eight).toContain(c);
+    for (const [n, cs] of Object.entries(tags)) {
+      for (const c of cs) expect(eight).toContain(c);
+      expect(new Set(cs).size, `lc-${n} repeats a company`).toBe(cs.length);
+    }
     expect(COMPANIES.source).toMatch(/^https:\/\/github\.com\//);
   });
 

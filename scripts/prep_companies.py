@@ -16,7 +16,6 @@ import io
 import json
 import re
 import sys
-import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -37,16 +36,28 @@ def freq(r: dict) -> float | None:
 
 
 def rows(company: str, window: str) -> list[dict]:
-    """The window's rows with an all-digit ID and a numeric frequency; others are skipped."""
+    """The window's usable rows: all-digit ID, numeric frequency, non-empty Difficulty/URL/Title."""
     url = f"{RAW}{FOLDERS[company]}/{window}.csv"
     req = urllib.request.Request(url, headers={"User-Agent": "prep-companies-script"})
-    try:
+    try:  # OSError covers URLError/HTTPError, timeouts and resets
         with urllib.request.urlopen(req, timeout=60) as r:
             text = r.read().decode("utf-8-sig")
-    except (urllib.error.HTTPError, urllib.error.URLError) as e:
+    except (OSError, UnicodeDecodeError) as e:
         sys.exit(f"{company}: could not fetch {url}: {e}")
-    return [r for r in csv.DictReader(io.StringIO(text))
-            if (r.get("ID") or "").strip().isdigit() and freq(r) is not None]
+    return [r for r in csv.DictReader(io.StringIO(text)) if usable(r)]
+
+
+def usable(r: dict) -> bool:
+    return ((r.get("ID") or "").strip().isdigit() and freq(r) is not None
+            and all(isinstance(r.get(k), str) and r[k].strip() for k in ("Difficulty", "URL", "Title")))
+
+
+def add_tags(tags: dict[int, list[str]], company: str, got: list[dict]) -> None:
+    """Tag each row's problem with company, once even if the CSV repeats an ID."""
+    for r in got:
+        lst = tags.setdefault(int(r["ID"]), [])
+        if company not in lst:
+            lst.append(company)
 
 
 def main() -> None:
@@ -55,8 +66,7 @@ def main() -> None:
         got = rows(company, "all")
         if not got:
             sys.exit(f"{company}: no usable rows in all.csv; lib/prepCompanies.json not written")
-        for r in got:
-            tags.setdefault(int(r["ID"]), []).append(company)
+        add_tags(tags, company, got)
     out = {
         "source": f"https://github.com/{REPO} (all.csv per company)",
         "fetched": datetime.date.today().isoformat(),
