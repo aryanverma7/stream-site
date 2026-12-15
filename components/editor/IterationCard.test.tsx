@@ -75,6 +75,14 @@ describe("IterationCard Cancel this upload", () => {
     expect(abandons()).toHaveLength(1);
   });
 
+  it("tells anyone who opens it that an upload stopped, and what to do", () => {
+    const stuck = render(<IterationCard iteration={it2({ status: "uploading" })} edit={edit} role="editor" onStatus={() => {}} locked={false} />);
+    expect(stuck.getByRole("alert").textContent).toMatch(/didn.t finish\. Drop .* again/);
+    stuck.unmount();
+    const gone = render(<IterationCard iteration={it2({ status: "abandoned" })} edit={edit} role="editor" onStatus={() => {}} locked={false} />);
+    expect(gone.getByRole("alert").textContent).toMatch(/Upload the video again/);
+  });
+
   it("is not offered on a ready version, nor for an upload this tab is sending", async () => {
     editorBackend({ "/iterations/2": { comments: [] } });
     const ready = render(<IterationCard iteration={it2()} edit={edit} role="admin" onStatus={() => {}} locked={false} />);

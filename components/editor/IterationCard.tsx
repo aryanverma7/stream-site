@@ -262,6 +262,17 @@ export function IterationCard({
           )}
         </div>
       </div>
+      {/* Seen by anyone who opens this output, on any computer: an upload that is not being sent is stuck. */}
+      {iteration.status === "uploading" && !sendingHere && (
+        <p role="alert" className="border-l-4 border-amber bg-bezel-2 px-3 py-2 text-sm text-amber">
+          This upload didn&apos;t finish. Drop {iteration.filename} again in the box above to continue it, or cancel it.
+        </p>
+      )}
+      {iteration.status === "abandoned" && (
+        <p role="alert" className="border-l-4 border-rec bg-bezel-2 px-3 py-2 text-sm text-rec">
+          This upload was cancelled before it finished. Upload the video again.
+        </p>
+      )}
       {ask.dialog}
     </article>
   );

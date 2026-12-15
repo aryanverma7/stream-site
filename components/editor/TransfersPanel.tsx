@@ -27,7 +27,8 @@ function stateText(t: Transfer, pct: number): string {
     case "done":
       return "Done";
     case "failed":
-      return t.message ?? "Upload failed";
+      // always say what to do next: the output is there, its video is not
+      return `Upload failed${t.message ? `: ${t.message.replace(/\.$/, "")}` : ""}. Drop ${t.name} again on the same video, clip or reel to retry.`;
   }
 }
 
