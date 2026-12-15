@@ -211,7 +211,7 @@ export function GuestNotesPanel({ iterationId, onSeek, onApproved }: { iteration
           </label>
           <ul className="space-y-1 pl-6">
             {g.notes.map((n) => (
-              <li key={n.id} className="flex items-start gap-2">
+              <li key={n.id} className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <input type="checkbox" aria-label={`Select ${g.name}'s note: ${n.body.slice(0, 40)}`} checked={picked.has(n.id)} onChange={(e) => toggle([n.id], e.target.checked)} />
                 <span className={`label ${KIND[n.kind][1]}`}>{KIND[n.kind][0]}</span>
                 {n.start_s !== null ? (
@@ -222,7 +222,7 @@ export function GuestNotesPanel({ iterationId, onSeek, onApproved }: { iteration
                 ) : (
                   <span className="font-mono">General</span>
                 )}
-                <span className="whitespace-pre-wrap break-words">{n.body}</span>
+                <span className="basis-full whitespace-pre-wrap break-words pl-6">{n.body}</span>
               </li>
             ))}
           </ul>

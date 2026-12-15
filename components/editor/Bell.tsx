@@ -57,7 +57,7 @@ export function Bell({ role }: { role: "admin" | "editor" }) {
       >
         Bell
         {bell.unseen > 0 && (
-          <span aria-hidden="true" className="burst burst-white absolute -right-3 -top-3 min-w-5 px-1 text-center text-[11px] text-ink">
+          <span aria-hidden="true" className="burst burst-white bell-count ml-1.5 inline-block min-w-5 bg-ink px-1 text-center text-[11px] text-phosphor">
             {bell.unseen}
           </span>
         )}

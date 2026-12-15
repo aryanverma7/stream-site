@@ -37,10 +37,13 @@ export function DownloadLink({
   );
 }
 
+/** One look for the small "also here" links (Open in Drive, Download from Drive): dim, a dim blue underline on hover, never wrapping. */
+export const TERTIARY = "whitespace-nowrap text-xs text-dim underline-offset-2 hover:text-phosphor hover:underline hover:decoration-field-deep disabled:opacity-40";
+
 export function OpenInDrive({ fileId }: { fileId: string }) {
   return (
-    <a href={driveViewUrl(fileId)} target="_blank" rel="noopener noreferrer" className="text-xs text-dim hover:text-phosphor">
-      Open in Drive ↗
+    <a href={driveViewUrl(fileId)} target="_blank" rel="noopener noreferrer" className={TERTIARY}>
+      Open in Drive{" "}↗
     </a>
   );
 }
