@@ -61,6 +61,22 @@ function HoursInput({ value, onCommit }: { value: number; onCommit: (n: number) 
   return <input type="number" min={0.25} max={24} step={0.25} className="ml-1 w-16 bg-bezel-2 p-1" value={text ?? value} onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === "Enter" && commit()} />;
 }
 
+/** Applications open on this day (the owner's plan). */
+export const APPLY_DAY = "2027-01-15";
+
+/** The header's calendar card for a YYYY-MM-DD day: weekday, day, month and the countdown to APPLY_DAY. */
+export function dateCard(day: string) {
+  const d = new Date(`${day}T00:00:00Z`);
+  const n = Math.round((Date.parse(`${APPLY_DAY}T00:00:00Z`) - d.getTime()) / 864e5);
+  const fmt = (o: Intl.DateTimeFormatOptions) => d.toLocaleDateString("en-GB", { ...o, timeZone: "UTC" });
+  return {
+    weekday: fmt({ weekday: "short" }),
+    date: d.getUTCDate(),
+    month: fmt({ month: "short" }),
+    countdown: n > 0 ? `${n} day${n === 1 ? "" : "s"} to 15 Jan` : n === 0 ? "Applying today" : "Applying now",
+  };
+}
+
 export const STOPWATCH_KEY = "prep.stopwatch";
 
 /** The running timer saved in localStorage, or null when absent or malformed. */
@@ -356,6 +372,7 @@ export function PrepPage() {
   const patch = (id: string, p: Partial<ItemState>) => dispatch({ t: "item", id, patch: p });
   const set = <K extends keyof Filters>(k: K, v: Filters[K]) => setFilters((f) => ({ ...f, [k]: v }));
   const nextPhase = next && ROADMAP.find((p) => p.weeks.some((w) => w.blocks.includes(next)));
+  const card = dateCard(today);
 
   function exportJson() {
     const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
@@ -407,18 +424,32 @@ export function PrepPage() {
           <h1 className="text-3xl font-bold uppercase">Interview prep</h1>
           <p className="text-dim">SDE-2 roadmap · {Math.round(prog.pct)}% done · {h1(prog.remaining)} left</p>
         </div>
-        {!canEdit && <p className="text-dim">View only</p>}
-        {canEdit && (
-          <p role="status" className={save === "error" ? "text-rec" : "text-dim"}>
-            {save === "saving" ? "Saving…" : save === "error" ? "Not saved. " : "Saved"}
-            {save === "error" && (
-              <button className="underline" onClick={() => void retry()}>
-                Retry
-              </button>
-            )}
-          </p>
-        )}
+        <div className="p4-side">
+          <div className="p4-date">
+            <span className="p4-date-month">{card.month}</span>
+            <span className="p4-date-day">{card.date}</span>
+            <span className="p4-date-weekday">{card.weekday}</span>
+            <span className="p4-date-count">{card.countdown}</span>
+          </div>
+          {!canEdit && <p className="text-dim">View only</p>}
+          {canEdit && (
+            <p role="status" className={save === "error" ? "text-rec" : "text-dim"}>
+              {save === "saving" ? "Saving…" : save === "error" ? "Not saved. " : "Saved"}
+              {save === "error" && (
+                <button className="underline" onClick={() => void retry()}>
+                  Retry
+                </button>
+              )}
+            </p>
+          )}
+        </div>
       </header>
+
+      <div className="p4-ticker" aria-hidden="true">
+        {[0, 1].map((k) => (
+          <span key={k}>{Array(4).fill(next ? `Next up ◆ ${next.title} ◆ ${nextPhase?.title ?? ""} ◆ ${h1(next.hours)}` : "Everything is done ◆ go do mocks").join(" ✦ ")} ✦ </span>
+        ))}
+      </div>
 
       <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <div className="border border-seam bg-bezel p-3">
