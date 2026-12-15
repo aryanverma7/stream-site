@@ -340,7 +340,7 @@ export function press(el: HTMLElement, down: boolean, { low = 0.86, wide = 0.45 
     q = { s, pop, wide, step };
     squashes.set(el, q);
   }
-  q.wide = wide; // per press: the same button can be pressed under another theme later
+  if (down) q.wide = wide; // per press (a release passes no options and keeps it): a button can be pressed under another theme later
   q.s.to = down ? low : 1;
   if (!down) q.pop.v += 3; // the release kick
   frames.add(q.step);
