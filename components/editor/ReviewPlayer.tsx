@@ -362,10 +362,11 @@ function Watch({ projectId, editId, iterationId, seekS, role, username, now = Da
 
   return (
     <section ref={area} className="space-y-3">
-      <header className="flex flex-wrap items-center gap-3">
+      <header className="space-y-2">
         <h2 tabIndex={-1} className="stencil tilt slam text-4xl">
           Version {it.version}
         </h2>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <CheckBadges checks={it.checks} />
         {partner && (
           <span className="label text-[11px] text-dim">
@@ -385,12 +386,15 @@ function Watch({ projectId, editId, iterationId, seekS, role, username, now = Da
             <OpenInDrive fileId={it.drive_file_id} />
           </>
         )}
+        </div>
       </header>
 
       {toast && <p role="status" className="toast-in border-2 border-amber px-3 py-1.5 text-amber">{toast}</p>}
 
       {/* the comments show while the version loads too, so fix notes can be read before playback */}
       <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        {/* left: the player and the streamer's tools under it; right: comments only, so they start beside the video */}
+        <div className="min-w-0 space-y-3">
         {!started && (
           <div className="slab relative space-y-3 self-start p-4">
             <PlaybackBar problem={problem} overlay={false} />
@@ -515,7 +519,15 @@ function Watch({ projectId, editId, iterationId, seekS, role, username, now = Da
             {sheet && <KeySheet onClose={() => setSheet(false)} />}
           </div>
         )}
-        <div className="space-y-3">
+          {role === "admin" && <GuestNotesPanel iterationId={iterationId} onSeek={started ? seekTo : undefined} onApproved={() => void cm.reload()} />}
+          {role === "admin" && it.status === "ready" && <SharePanel iterationId={iterationId} version={it.version} />}
+          <ExportMarkers
+            comments={cm.comments}
+            fps={typeof it.checks?.fps?.value === "number" ? it.checks.fps.value : null}
+            title={`${editName} v${it.version}`}
+          />
+        </div>
+        <div className="space-y-3 lg:sticky lg:top-3 lg:self-start">
           {composer && (
             <CommentComposer
               iterationId={iterationId}
@@ -529,13 +541,6 @@ function Watch({ projectId, editId, iterationId, seekS, role, username, now = Da
               onCancel={() => setComposer(null)}
             />
           )}
-          {role === "admin" && <GuestNotesPanel iterationId={iterationId} onSeek={started ? seekTo : undefined} onApproved={() => void cm.reload()} />}
-          {role === "admin" && it.status === "ready" && <SharePanel iterationId={iterationId} version={it.version} />}
-          <ExportMarkers
-            comments={cm.comments}
-            fps={typeof it.checks?.fps?.value === "number" ? it.checks.fps.value : null}
-            title={`${editName} v${it.version}`}
-          />
           <div role="tablist" aria-label="Beside the player" className="flex gap-1">
             {(["Comments", "Transcript"] as const).map((t) => (
               <button

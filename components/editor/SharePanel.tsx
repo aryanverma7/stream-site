@@ -60,13 +60,13 @@ export function LiveLinks({ iterationId, reloadKey = 0 }: { iterationId?: number
   };
   return (
     <div className="space-y-1">
-      <h4 className="osd text-lg text-phosphor">Live links</h4>
+      <h4 className="label text-sm text-dim">Live links</h4>
       {error && <p className="text-xs text-rec">{error}</p>}
       {!links && !error && <WidgetLoader label="Loading links" className="text-sm" />}
       {links && !shown.length && <p className="text-xs text-dim">None</p>}
       <ul className="space-y-1">
         {shown.map((l) => (
-          <li key={l.id} className="flex flex-wrap items-center gap-2 text-sm">
+          <li key={l.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-seam py-1.5 text-sm last:border-b-0">
             <a className="hover:underline" href={routeHash({ view: "iteration", projectId: l.project_id, editId: l.edit_id, iterationId: l.iteration_id })}>
               {l.edit} v{l.version}
             </a>
@@ -75,6 +75,7 @@ export function LiveLinks({ iterationId, reloadKey = 0 }: { iterationId?: number
             ) : (
               <>
                 <span className="text-xs text-dim">expires in {left(l.expires_at)}</span>
+                <span className="ml-auto" />
                 <BusyButton className={btn} onClick={() => revoke(l)}>
                   Revoke
                 </BusyButton>
@@ -211,7 +212,7 @@ export function GuestNotesPanel({ iterationId, onSeek, onApproved }: { iteration
           </label>
           <ul className="space-y-1 pl-6">
             {g.notes.map((n) => (
-              <li key={n.id} className="flex items-start gap-2">
+              <li key={n.id} className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <input type="checkbox" aria-label={`Select ${g.name}'s note: ${n.body.slice(0, 40)}`} checked={picked.has(n.id)} onChange={(e) => toggle([n.id], e.target.checked)} />
                 <span className={`label ${KIND[n.kind][1]}`}>{KIND[n.kind][0]}</span>
                 {n.start_s !== null ? (
@@ -222,7 +223,7 @@ export function GuestNotesPanel({ iterationId, onSeek, onApproved }: { iteration
                 ) : (
                   <span className="font-mono">General</span>
                 )}
-                <span className="whitespace-pre-wrap break-words">{n.body}</span>
+                <span className="basis-full whitespace-pre-wrap break-words pl-6">{n.body}</span>
               </li>
             ))}
           </ul>

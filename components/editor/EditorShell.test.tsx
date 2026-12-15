@@ -44,6 +44,21 @@ describe("EditorShell", () => {
     expect(getByRole("link", { name: "Admin" }).getAttribute("href")).toBe("/admin"); // the way back to the dashboard
   });
 
+  it("folds the phone tools behind More, which toggles them open and shut", async () => {
+    window.location.hash = "#/";
+    backend({ "/me": ADMIN });
+    const { findByRole, container } = render(<EditorShell />);
+    const more = await findByRole("button", { name: "More" });
+    const tools = container.querySelector("#editor-tools")!;
+    expect(more.getAttribute("aria-expanded")).toBe("false");
+    expect(tools.className).toMatch(/(^|\s)hidden(\s|$)/);
+    fireEvent.click(more);
+    expect(more.getAttribute("aria-expanded")).toBe("true");
+    expect(tools.className).not.toMatch(/(^|\s)hidden(\s|$)/);
+    fireEvent.click(more);
+    expect(tools.className).toMatch(/(^|\s)hidden(\s|$)/);
+  });
+
   it("hides Storage from the editor, and the brand kit when there is none", async () => {
     window.location.hash = "#/";
     backend({ "/me": EDITOR });

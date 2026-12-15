@@ -77,7 +77,7 @@ export function HomeView({ role, username }: { role: "admin" | "editor"; usernam
                     <ProjectLink p={p} />
                     {pending && <PendingDelete request={pending} onUndo={deletions.undo} me={me} />}
                     {p.vod_file_id && (
-                      <span className="ml-auto flex items-center gap-2">
+                      <span className="ml-auto flex w-full flex-wrap items-center justify-end gap-x-3 gap-y-2 sm:w-auto">
                         <OpenInDrive fileId={p.vod_file_id} />
                         {/* Not awaited: the link opens on this same click. */}
                         {p.vod_size == null ? (

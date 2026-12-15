@@ -6,6 +6,7 @@ import { parseHash, routeHash, useHashRoute, type Route } from "@/lib/useHashRou
 import { useEditorMe, type EditorMe } from "@/lib/useEditorMe";
 import { useCrumbNames } from "@/lib/useCrumbNames";
 import { Breadcrumb } from "./Breadcrumb";
+import { SecOsd } from "./SecOsd";
 import { ProjectsView } from "./ProjectsView";
 import { ProjectView } from "./ProjectView";
 import { EditView } from "./EditView";
@@ -24,6 +25,7 @@ import { StorageView } from "./StorageView";
 import { QuotaView } from "./QuotaView";
 import { LeaveView } from "./LeaveView";
 import { Ransom } from "../Hero";
+import "./sec-theme.css";
 
 const DELETED = "That was deleted or never existed";
 
@@ -81,6 +83,7 @@ export function EditorShell({ transfers }: { transfers?: ReactNode }) {
   // arrive there, gone as soon as you leave, so a later visit to that
   // parent does not repeat it.
   const [notice, setNotice] = useState<{ hash: string; text: string; arrived: boolean } | null>(null);
+  const [moreOpen, setMoreOpen] = useState(false);
 
   const onMissing = useCallback(
     (parent: Route) => {
@@ -112,9 +115,25 @@ export function EditorShell({ transfers }: { transfers?: ReactNode }) {
     keepOnlyProject("projectId" in now ? now.projectId : null).catch(() => {});
   }, [projectId]);
 
+  // The Security Feed theme on <html> too, for dialogs portalled into <body> and the page background.
+  useEffect(() => {
+    document.documentElement.classList.add("sec");
+    return () => document.documentElement.classList.remove("sec");
+  }, []);
+
   const viewRef = useRef<HTMLDivElement>(null);
+  const navRef = useRef<HTMLElement>(null);
   useEffect(() => {
     viewRef.current?.querySelector<HTMLElement>("h2")?.focus();
+    setMoreOpen(false);
+    // Phones scroll the tabs sideways: bring the active one into view (sideways only, never the page).
+    const nav = navRef.current;
+    const tab = nav?.querySelector<HTMLElement>('[aria-current="true"]');
+    if (nav && tab) {
+      const n = nav.getBoundingClientRect();
+      const t = tab.getBoundingClientRect();
+      if (t.left < n.left || t.right > n.right - 40) nav.scrollLeft += t.left - n.left - 12;
+    }
   }, [viewKey, me]);
 
   // An empty hash is a first visit: the editor's work starts on Home.
@@ -145,18 +164,40 @@ export function EditorShell({ transfers }: { transfers?: ReactNode }) {
   ];
   const inProjects = ["projects", "project", "edit", "iteration"].includes(route.view);
   return (
-    <div className="flex min-h-screen flex-col bg-ink text-phosphor">
-      <header className="wallpaper relative z-30 flex flex-wrap items-center justify-between gap-4 border-b-4 border-ink px-4 py-3 sm:px-6">
-        <div className="flex items-center gap-3">
+    <div className="sec sec-wall flex min-h-screen flex-col bg-ink text-phosphor">
+      <header className="wallpaper sec-edge relative z-30 flex flex-wrap items-center gap-x-4 gap-y-2 border-b-4 border-ink py-3">
+        <div className="order-1 flex shrink-0 items-center gap-3">
           <h1 className="text-3xl">
             <Ransom text="DualBladeX" />
           </h1>
-          <span className="tag hidden bg-ink text-sm text-phosphor sm:inline-block">Editor</span>
+          <span className="tag sec-cam hidden bg-ink text-sm text-phosphor sm:inline-block">Editor</span>
         </div>
-        <div className="flex flex-wrap items-center gap-4">
-          {me && <SearchBox />}
+        {me && (
+          <div className="order-4 w-full min-w-0 sm:order-2 sm:ml-auto sm:w-auto">
+            <SearchBox />
+          </div>
+        )}
+        {me && (
+          <div className="order-2 ml-auto flex items-center gap-2 sm:order-3 sm:ml-0">
+            <Bell role={me.role} />
+            {/* Phones: the rarer tools fold behind this, so the header stays two rows. */}
+            <button
+              type="button"
+              aria-expanded={moreOpen}
+              aria-controls="editor-tools"
+              aria-label="More"
+              onClick={() => setMoreOpen((o) => !o)}
+              className="menu-pop label border-2 border-ink px-3 py-1.5 text-xs text-ink hover:bg-ink hover:text-phosphor sm:hidden"
+            >
+              ⋯
+            </button>
+          </div>
+        )}
+        <div
+          id="editor-tools"
+          className={`${moreOpen || !me ? "flex" : "hidden"} order-5 w-full flex-wrap items-center gap-2 sm:order-4 sm:flex sm:w-auto sm:gap-4`}
+        >
           {me && <TranscriberSwitch />}
-          {me && <Bell role={me.role} />}
           {me?.role === "admin" && (
             // A document navigation: the backend gates /admin, and the two pages share no state.
             <a
@@ -178,7 +219,7 @@ export function EditorShell({ transfers }: { transfers?: ReactNode }) {
       </header>
 
       {me && (
-        <nav aria-label="Editor sections" className="flex gap-2 overflow-x-auto border-b-2 border-phosphor bg-ink px-3 py-3 sm:px-5">
+        <nav ref={navRef} aria-label="Editor sections" className="sec-edge sec-tabs flex gap-2 overflow-x-auto border-b-2 border-phosphor bg-ink py-3">
           {sections.map((s) => {
             const active = s.to.view === "projects" ? inProjects : s.to.view === route.view;
             return (
@@ -209,7 +250,7 @@ export function EditorShell({ transfers }: { transfers?: ReactNode }) {
 
       {me && <GoogleSignIn me={me} />}
 
-      <main className="min-w-0 flex-1 overflow-hidden px-3 py-5 sm:px-6 lg:px-8">
+      <main className="sec-edge min-w-0 flex-1 overflow-hidden py-5">
         <div className="mx-auto max-w-6xl space-y-4">
           {/* Always mounted, so the notice is announced when its text appears. */}
           <p role="status" className={notice?.arrived ? "toast-in border-2 border-amber bg-ink px-3 py-2 text-amber shadow-[4px_4px_0_var(--amber)]" : "sr-only"}>
@@ -227,6 +268,9 @@ export function EditorShell({ transfers }: { transfers?: ReactNode }) {
           )}
         </div>
       </main>
+      {/* the room's floor: a strip of damp carpet under a baseboard, decoration only */}
+      <div aria-hidden="true" className="sec-floor" />
+      <SecOsd />
       {transfers}
     </div>
   );

@@ -99,7 +99,7 @@ export function SearchBox() {
           else if (e.key === "Home" && listOpen) move(0);
           else if (e.key === "End" && listOpen) move(last);
         }}
-        className="w-40 -skew-x-6 border-2 border-ink bg-ink px-2 py-1.5 text-xs text-phosphor placeholder:text-dim sm:w-56"
+        className="w-full -skew-x-6 border-2 border-ink bg-ink px-2 py-1.5 text-xs text-phosphor placeholder:text-dim sm:w-56"
       />
       {listOpen && (
         <ul id={listId} role="listbox" aria-label="Search results" className="slab-flat absolute right-0 z-30 mt-2 max-h-80 w-80 max-w-[90vw] overflow-y-auto text-phosphor">

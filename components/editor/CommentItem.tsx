@@ -62,15 +62,18 @@ export function CommentItem({
         ) : (
           head
         )}
-        {c.author?.startsWith("guest:") ? (
-          <>
-            <span className="text-dim">{c.author.slice(6)}</span> <span className="label border border-amber px-1 text-[10px] text-amber">guest</span>
-          </>
-        ) : (
-          <span className="text-dim">{c.author}</span>
-        )}
-        {cm.isNew(c) && <span className="label text-amber">New</span>}
-        {c.updated_at > c.created_at && <span className="label text-dim">Edited</span>}
+        {/* name, guest tag and badges wrap as one piece, so New never lands alone on a line */}
+        <span className="inline-flex items-center gap-2 whitespace-nowrap">
+          {c.author?.startsWith("guest:") ? (
+            <>
+              <span className="text-dim">{c.author.slice(6)}</span> <span className="label border border-amber px-1 text-[10px] text-amber">guest</span>
+            </>
+          ) : (
+            <span className="text-dim">{c.author}</span>
+          )}
+          {cm.isNew(c) && <span className="label text-amber">New</span>}
+          {c.updated_at > c.created_at && <span className="label text-dim">Edited</span>}
+        </span>
       </div>
       {c.carried && (
         <a
@@ -134,13 +137,13 @@ export function CommentItem({
           uploads.clear();
         }}
       >
-        <div className="flex gap-1">
-          <input aria-label={`Reply to ${c.author}`} placeholder="Reply" className="min-w-0 flex-1 border-2 border-seam bg-ink px-1 focus:border-phosphor focus:outline-none" value={reply} onChange={(e) => setReply(e.target.value)} />
+        <div className="flex flex-wrap items-start gap-1">
+          <input aria-label={`Reply to ${c.author}`} placeholder="Reply" className="min-w-32 flex-1 border-2 border-seam bg-ink px-1 focus:border-phosphor focus:outline-none" value={reply} onChange={(e) => setReply(e.target.value)} />
+          <AttachmentPicker uploads={uploads} compact label={`reply to ${c.author}`} />
           <button type="submit" className={btn} disabled={uploads.blocking}>
             Reply
           </button>
         </div>
-        <AttachmentPicker uploads={uploads} compact label={`reply to ${c.author}`} />
       </form>
     </li>
   );

@@ -11,12 +11,18 @@ import {
   playbackProblem,
 } from "@/components/editor/PlaybackBar";
 import { Ransom } from "@/components/Hero";
+import "@/components/editor/sec-theme.css";
 
-/** The page frame: the editor's red halftone header with the ransom mark, on black. */
+/** The page frame: the editor's Security Feed header (blue field, the mark), on blue-black. */
 function Frame({ children }: { children: React.ReactNode }) {
+  // The theme on <html> too, like the editor, so the page background matches.
+  useEffect(() => {
+    document.documentElement.classList.add("sec");
+    return () => document.documentElement.classList.remove("sec");
+  }, []);
   return (
-    <div className="flex min-h-screen flex-col bg-ink text-phosphor">
-      <header className="wallpaper relative z-30 flex flex-wrap items-center gap-3 border-b-4 border-ink px-4 py-3 sm:px-6">
+    <div className="sec sec-wall flex min-h-screen flex-col bg-ink text-phosphor">
+      <header className="wallpaper sec-edge relative z-30 flex flex-wrap items-center gap-3 border-b-4 border-ink py-3">
         <h1 className="text-3xl">
           <Ransom text="DualBladeX" />
         </h1>

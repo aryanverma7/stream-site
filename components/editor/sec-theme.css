@@ -1,0 +1,433 @@
+/* Security Feed look for /editor (and the guest page /s) only: the site's blue theme from before
+   Persona 5 (commit bec1e7e, DESIGN.md there). Every surface is a monitor on a guard's wall:
+   VCR no-signal blue on blue-black, bezel/seam greys, phosphor text; rec red, signal green and
+   amber only for state. Big Shoulders Stencil for display, Archivo for UI, VT323 for what a camera
+   burns in (times, counters), Martian Mono for code. Square corners, no skews, no hard offsets.
+   Overriding the site's tokens here re-themes every utility the editor already uses; the rules
+   below undo the Persona shapes (slants, tilts, starbursts, ransom letters).
+   `sec` sits on the editor root and, while the editor is mounted, on <html> too (EditorShell),
+   so dialogs portalled into <body> and the page background get it as well. */
+
+.sec {
+  --ink: #0a0c12;
+  --bezel: #11141c;
+  --bezel-2: #181c27;
+  --seam: #2c3242;
+  --field: #6e95ff;
+  --field-hot: #8eacff;
+  /* darker than the old #4a6fd9 so it still passes AA as hover text on the paper popup */
+  --field-deep: #3a5bc4;
+  --blood: #4a6fd9;
+  --phosphor: #eaeefa;
+  --paper: #eaeefa;
+  --dim: #9aa3b8;
+  --rec: #ff3b30;
+  --signal: #8be36b;
+  --amber: #ffa630;
+  --font-stencil: "Big Shoulders Stencil Display", "Big Shoulders Display", "Arial Narrow", sans-serif;
+  --font-tag: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --font-osd: "VT323", "Courier New", monospace;
+  scrollbar-color: var(--field-deep) var(--ink);
+}
+html.sec body { background-image: none; background-color: var(--ink); }
+.sec ::selection { background: var(--field); color: var(--ink); }
+.sec input, .sec textarea, .sec select { caret-color: var(--field); accent-color: var(--field); }
+.sec :focus-visible { box-shadow: 0 0 0 5px var(--ink); }
+.sec a { text-decoration-color: currentColor; }
+
+/* The wall: faint horizontal scanlines and a vignette, painted behind everything (a background,
+   so it never covers text or takes a click). */
+.sec-wall {
+  background-color: var(--ink);
+  background-image:
+    repeating-linear-gradient(to bottom, rgb(110 149 255 / 0.025) 0 1px, transparent 1px 3px),
+    radial-gradient(120% 90% at 50% 30%, transparent 55%, rgb(0 0 0 / 0.5) 100%);
+  background-attachment: fixed;
+}
+
+/* ---------- type ---------- */
+/* Headings: non-stencil Big Shoulders (the stencil cuts break short words); stencil is the logo's only.
+   One heading style everywhere: no box, no tilt, no slam outline. */
+.sec .stencil, .sec .font-stencil { font-family: "Big Shoulders Display", "Arial Narrow", sans-serif; font-weight: 800; letter-spacing: 0.02em; line-height: 0.95; text-shadow: none; }
+/* Page headings take focus on route change (tabIndex -1); the site's global :focus-visible outline is
+   !important, so this must be too, or every heading wears a white box. */
+.sec [tabindex="-1"]:focus, .sec [tabindex="-1"]:focus-visible { outline: none !important; box-shadow: none !important; }
+/* Page headings: a short blue bar under the word. */
+.sec h2.stencil[tabindex="-1"]::after {
+  content: ""; display: block; width: 2.5rem; height: 4px; margin-top: 0.35rem; background: var(--field);
+}
+.sec .label { font-family: var(--font-sans); font-weight: 700; letter-spacing: 0.08em; }
+/* VT323 is unreadable small: small dates/counts are Martian Mono; VT323 only for big camera data. */
+.sec .osd, .sec .font-osd { font-family: var(--font-mono); font-size: 0.8125rem; line-height: 1.25rem; letter-spacing: 0; font-variant-numeric: tabular-nums; }
+.sec .osd.text-2xl, .sec .osd.text-3xl, .sec .osd.text-4xl, .sec .font-osd.text-2xl {
+  font-family: var(--font-osd); font-size: 1.75rem; line-height: 1; letter-spacing: 0.04em;
+}
+.sec .font-tag { font-family: var(--font-sans); font-weight: 700; }
+/* The ransom mark becomes one stencil word. */
+.sec .ransom { gap: 0; }
+.sec .ransom > span {
+  padding: 0;
+  font-family: var(--font-stencil);
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  background: none;
+  box-shadow: none;
+  text-shadow: none;
+  color: inherit;
+  transform: none;
+  animation: none;
+}
+
+/* ---------- the field: VCR no-signal blue with faint vertical stripes ---------- */
+.sec .wallpaper {
+  background-color: var(--field);
+  background-image:
+    repeating-linear-gradient(90deg, rgb(58 91 196 / 0.3) 0 2px, transparent 2px 28px),
+    repeating-linear-gradient(90deg, transparent 0 13px, rgb(58 91 196 / 0.15) 13px 15px, transparent 15px 28px);
+  background-size: auto;
+  color: var(--ink);
+}
+.sec button.wallpaper, .sec a.wallpaper { box-shadow: none; }
+.sec button.wallpaper:hover:not(:disabled), .sec a.wallpaper:hover { transform: none; background-color: var(--field-hot); }
+.sec button.wallpaper:active:not(:disabled) { transform: translateY(1px); }
+.sec .hazard { background: repeating-linear-gradient(-45deg, var(--field) 0 14px, var(--ink) 14px 28px); }
+
+/* ---------- panels: a monitor in its bezel, square, with a dark rim and faint scanlines ---------- */
+.sec .slab::before {
+  background-color: var(--bezel);
+  background-image: repeating-linear-gradient(to bottom, rgb(110 149 255 / 0.03) 0 1px, transparent 1px 3px);
+  border: 1px solid var(--seam);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.6), inset 0 0 28px rgb(0 0 0 / 0.45), 0 0 0 3px var(--bezel-2);
+  transform: none;
+}
+.sec .slab-sm::before { border-width: 1px; box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.6), 0 0 0 2px var(--bezel-2); }
+.sec .slab-alert::before { border-color: var(--rec); }
+.sec .slab-warn::before { border-color: var(--amber); }
+.sec .slab-ok::before { border-color: var(--signal); }
+.sec .slab-red::before {
+  background-color: var(--field);
+  background-image: repeating-linear-gradient(90deg, rgb(58 91 196 / 0.3) 0 2px, transparent 2px 28px);
+  box-shadow: 0 0 0 3px var(--bezel-2);
+}
+.sec .slab-flat {
+  border: 1px solid var(--seam) !important;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.6), 0 0 0 3px var(--bezel-2);
+}
+/* Hard Persona offsets on single elements become a thin blue rim. */
+.sec [class*="shadow-[3px_3px_0"], .sec [class*="shadow-[4px_4px_0"], .sec [class*="shadow-[6px_6px_0"],
+.sec [class*="shadow-[8px_8px_0"] { box-shadow: 0 0 0 1px var(--seam), 0 0 0 3px var(--bezel-2); }
+.sec .strip-cut { clip-path: none; }
+
+/* Speech bubbles: plain square monitor cards, no comic tail, no offset. */
+.sec .bubble::after { display: none; }
+.sec .bubble-on { border-color: var(--field); box-shadow: none; }
+.sec .bubble-on::after { background: var(--field); }
+.sec .bubble-paper { border: 1px solid var(--seam); box-shadow: 0 0 0 3px var(--bezel-2); }
+
+/* ---------- no slants, tilts or leans ---------- */
+.sec .tilt { transform: none; }
+.sec .tag { transform: none; box-shadow: none; font-family: var(--font-sans); font-weight: 700; letter-spacing: 0.08em; }
+.sec .-skew-x-6 { --tw-skew-x: skewX(0deg); }
+.sec .menu-pop:hover, .sec .menu-pop:focus-visible { transform: none; }
+.sec .menu-on, .sec .menu-on:hover, .sec .menu-on:focus-visible {
+  background: var(--field) !important;
+  box-shadow: none;
+  transform: none;
+}
+
+/* The camera tag in the header: a blinking REC dot. */
+.sec-cam::before {
+  content: "";
+  display: inline-block;
+  width: 0.55em;
+  height: 0.55em;
+  margin-right: 0.45em;
+  border-radius: 9999px;
+  background: var(--rec);
+  vertical-align: 0.05em;
+  /* steady pulse that never fades below readable, so the dot is always there */
+  animation: sec-rec 1.6s ease-in-out infinite;
+  box-shadow: 0 0 0 1px var(--ink);
+}
+@keyframes sec-rec { 50% { opacity: 0.6; } }
+
+/* ---------- one container edge for header, nav and content ---------- */
+.sec { --sec-pad: 0.75rem; }
+@media (min-width: 640px) { .sec { --sec-pad: 1.5rem; } }
+@media (min-width: 1024px) { .sec { --sec-pad: 2rem; } }
+.sec .sec-edge { padding-inline: max(var(--sec-pad), calc((100% - 72rem) / 2)); }
+
+/* ---------- one button system ---------- */
+/* secondary: 1px blue outline, light text */
+.sec .menu-pop.border-phosphor, .sec .menu-pop.border-2.border-phosphor {
+  border-width: 1px;
+  border-color: var(--field);
+  background-color: transparent;
+  color: var(--phosphor);
+}
+.sec .menu-pop.border-phosphor:hover:not(:disabled), .sec .menu-pop.border-phosphor:focus-visible {
+  background-color: var(--field);
+  color: var(--ink);
+}
+/* header buttons on the blue field: same 1px outline, dark */
+.sec .menu-pop.border-ink { border-width: 1px; }
+/* destructive secondary keeps red but the same weight */
+.sec .menu-pop.border-rec { border-width: 1px; }
+
+/* ---------- disclosures (Share, Export markers): dark panel, blue left edge, blue caret ---------- */
+.sec details > summary.strip-cut {
+  background: var(--bezel-2) !important;
+  color: var(--phosphor) !important;
+  border-left: 3px solid var(--field);
+  padding: 0.45rem 1.5rem 0.45rem 0.6rem;
+  font-size: 0.75rem;
+}
+.sec details > summary.strip-cut::marker { color: var(--field); }
+.sec details > summary.strip-cut:hover { background: var(--bezel) !important; }
+
+/* ---------- breadcrumb: one line, long names ellipsize, the version never orphans ---------- */
+.sec nav[aria-label="Breadcrumb"] ol { flex-wrap: nowrap; min-width: 0; }
+.sec nav[aria-label="Breadcrumb"] li { min-width: 0; }
+.sec nav[aria-label="Breadcrumb"] li:last-child { flex-shrink: 0; max-width: 45%; }
+.sec nav[aria-label="Breadcrumb"] li a, .sec nav[aria-label="Breadcrumb"] li > span:last-child {
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%;
+}
+
+/* ---------- section tabs: scroll sideways on phones with a fade on the right ---------- */
+.sec .sec-tabs { scrollbar-width: none; }
+@media (max-width: 767px) {
+  .sec .sec-tabs { mask-image: linear-gradient(to right, #000 85%, transparent); padding-right: 2.5rem; }
+}
+
+/* ---------- motion: a feed switching on, no slams ---------- */
+@keyframes sec-on {
+  0% { opacity: 0; clip-path: inset(49% 0 49% 0); filter: brightness(2); }
+  50% { opacity: 1; clip-path: inset(49% 0 49% 0); }
+  100% { clip-path: inset(0 0 0 0); filter: brightness(1); }
+}
+@keyframes sec-in { from { opacity: 0; transform: translateY(6px); } }
+.sec .slam { animation: sec-in 220ms ease-out backwards; }
+.sec .crt-on, .sec .dialog-in { animation: sec-on 420ms cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+/* Switching tabs or levels: the room shifts. A torn slice jumps sideways, the picture splits red and blue
+   for a frame, the lights surge, then it settles. */
+@keyframes sec-shift {
+  0% { opacity: 0; transform: translateX(-10px); clip-path: inset(0 0 62% 0); filter: brightness(1.8) drop-shadow(3px 0 0 rgb(255 59 48 / 0.6)) drop-shadow(-3px 0 0 rgb(110 149 255 / 0.7)); }
+  18% { opacity: 1; transform: translateX(12px); clip-path: inset(28% 0 30% 0); }
+  32% { transform: translateX(-5px); clip-path: inset(55% 0 0 0); filter: brightness(1.3) drop-shadow(2px 0 0 rgb(255 59 48 / 0.5)) drop-shadow(-2px 0 0 rgb(110 149 255 / 0.6)); }
+  46% { transform: translateX(3px); clip-path: inset(0 0 0 0); filter: brightness(1.15); }
+  60% { transform: translateX(0); filter: brightness(0.85); }
+  100% { transform: none; clip-path: inset(0 0 0 0); filter: none; }
+}
+.sec .zoom-in, .sec .zoom-out { animation: sec-shift 380ms linear backwards; }
+.sec .toast-in { animation: sec-in 200ms ease-out backwards; }
+.sec .wipe::after { display: none; }
+.sec .dialog-backdrop {
+  background-color: rgb(10 12 18 / 0.85) !important;
+  background-image: repeating-linear-gradient(to bottom, rgb(110 149 255 / 0.04) 0 1px, transparent 1px 3px);
+  background-size: auto;
+}
+.sec .burst::before {
+  width: calc(100% + 12px);
+  height: calc(100% + 8px);
+  clip-path: none;
+  background: rgb(110 149 255 / 0.2);
+  border: 1px solid var(--field);
+  animation: sec-flash 600ms ease-out both;
+}
+@keyframes sec-flash { from { opacity: 1; } to { opacity: 0; } }
+.sec .burst-white::before { background: rgb(234 238 250 / 0.2); border-color: var(--phosphor); }
+.sec .loader-star > span { display: none; }
+
+/* ---------- buttons never wrap to two lines; date fields fill their label ---------- */
+.sec .menu-pop { white-space: nowrap; }
+.sec label > input[type="date"] { display: block; width: 100%; }
+
+/* ---------- danger dialogs: red only on the action and a top accent, not the whole frame ---------- */
+.sec .dialog-in.slab-alert::before { border-color: var(--seam); border-top: 3px solid var(--rec); }
+
+
+/* ---------- Backrooms: the editor is a room in it ----------
+   Damask wallpaper on every wall (deep blue on the field, a ghost of it on the dark wall), a fluorescent
+   drop ceiling over the section tabs that hums and now and then flickers, camcorder grain and a slow
+   VHS tracking band over everything, and viewfinder corners on wide screens. All of it is background or
+   pointer-events: none, so it never covers a click; text contrast is unchanged. */
+.sec { --damask-field: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='80'%3E%3Cg fill='none' stroke='%233a5bc4' stroke-width='1.4' opacity='.22'%3E%3Cpath d='M28 6c9 10 9 23 0 33c-9-10-9-23 0-33z'/%3E%3Cpath d='M28 39c10 6 14 17 9 29M28 39c-10 6-14 17-9 29'/%3E%3Ccircle cx='28' cy='73' r='3'/%3E%3Cpath d='M0 52c9-6 9-19 0-26M56 52c-9-6-9-19 0-26'/%3E%3C/g%3E%3C/svg%3E"); --damask-wall: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='80'%3E%3Cg fill='none' stroke='%236e95ff' stroke-width='1.4' opacity='.06'%3E%3Cpath d='M28 6c9 10 9 23 0 33c-9-10-9-23 0-33z'/%3E%3Cpath d='M28 39c10 6 14 17 9 29M28 39c-10 6-14 17-9 29'/%3E%3Ccircle cx='28' cy='73' r='3'/%3E%3Cpath d='M0 52c9-6 9-19 0-26M56 52c-9-6-9-19 0-26'/%3E%3C/g%3E%3C/svg%3E"); }
+.sec-wall {
+  background-color: #0b1020;
+  background-image:
+    radial-gradient(120% 80% at 50% 0%, rgb(142 172 255 / 0.07), transparent 60%),
+    radial-gradient(130% 100% at 50% 40%, transparent 55%, rgb(0 0 0 / 0.55) 100%),
+    var(--damask-wall),
+    repeating-linear-gradient(90deg, rgb(110 149 255 / 0.035) 0 2px, transparent 2px 28px);
+  background-size: auto, auto, 56px 80px, auto;
+  background-attachment: fixed;
+}
+.sec .wallpaper {
+  background-image:
+    var(--damask-field),
+    repeating-linear-gradient(90deg, rgb(58 91 196 / 0.3) 0 2px, transparent 2px 28px);
+  background-size: 56px 80px, auto;
+}
+/* the ceiling: tile grid and light panels, the light spilling down the wall */
+.sec .sec-tabs {
+  position: relative;
+  background-color: #10162a;
+  background-image:
+    linear-gradient(to bottom, rgb(214 226 255 / 0.10), rgb(214 226 255 / 0.03));
+  border-bottom-color: rgb(196 212 255 / 0.85);
+  box-shadow: 0 2px 0 rgb(196 212 255 / 0.25), 0 10px 40px rgb(142 172 255 / 0.18);
+  animation: sec-hum 9s steps(1) infinite;
+}
+@keyframes sec-hum {
+  0%, 100% { box-shadow: 0 2px 0 rgb(196 212 255 / 0.25), 0 10px 40px rgb(142 172 255 / 0.18); }
+  61% { box-shadow: 0 2px 0 rgb(196 212 255 / 0.08), 0 10px 40px rgb(142 172 255 / 0.04); }
+  62% { box-shadow: 0 2px 0 rgb(196 212 255 / 0.25), 0 10px 40px rgb(142 172 255 / 0.18); }
+  64% { box-shadow: 0 2px 0 rgb(196 212 255 / 0.12), 0 10px 40px rgb(142 172 255 / 0.07); }
+  65% { box-shadow: 0 2px 0 rgb(196 212 255 / 0.25), 0 10px 40px rgb(142 172 255 / 0.18); }
+}
+/* panels are cut into the same wall: a ghost of the damask inside the bezel */
+.sec .slab::before {
+  background-image:
+    repeating-linear-gradient(to bottom, rgb(110 149 255 / 0.03) 0 1px, transparent 1px 3px),
+    var(--damask-wall);
+  background-size: auto, 56px 80px;
+}
+/* camcorder grain and the tracking band */
+html.sec body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  pointer-events: none;
+  background-image:
+    linear-gradient(to bottom, transparent 0, rgb(200 215 255 / 0.035) 45%, rgb(200 215 255 / 0.06) 50%, rgb(200 215 255 / 0.035) 55%, transparent 100%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='.5'/%3E%3C/svg%3E");
+  background-size: 100% 90px, 160px 160px;
+  background-repeat: no-repeat, repeat;
+  opacity: 0.55;
+  mix-blend-mode: overlay;
+  animation: sec-track 11s linear infinite;
+}
+@keyframes sec-track { from { background-position: 0 -90px, 0 0; } to { background-position: 0 110vh, 0 0; } }
+/* viewfinder corners, wide screens only (on a phone they would sit on the content) */
+@media (min-width: 1280px) {
+  html.sec body::before {
+    content: "";
+    position: fixed;
+    inset: 14px;
+    z-index: 70;
+    pointer-events: none;
+    --c: rgb(234 238 250 / 0.35);
+    background:
+      linear-gradient(var(--c), var(--c)) top left / 26px 2px, linear-gradient(var(--c), var(--c)) top left / 2px 26px,
+      linear-gradient(var(--c), var(--c)) top right / 26px 2px, linear-gradient(var(--c), var(--c)) top right / 2px 26px,
+      linear-gradient(var(--c), var(--c)) bottom left / 26px 2px, linear-gradient(var(--c), var(--c)) bottom left / 2px 26px,
+      linear-gradient(var(--c), var(--c)) bottom right / 26px 2px, linear-gradient(var(--c), var(--c)) bottom right / 2px 26px;
+    background-repeat: no-repeat;
+  }
+}
+
+
+/* the floor: baseboard and a strip of low-pile carpet, flecked and stained */
+.sec-floor {
+  height: 72px;
+  margin-top: 2rem;
+  border-top: 6px solid #1a2238;
+  box-shadow: inset 0 1px 0 rgb(196 212 255 / 0.15), inset 0 14px 22px rgb(0 0 0 / 0.55);
+  background-color: #1c2640;
+  background-image:
+    radial-gradient(60% 120% at 30% 80%, rgb(0 0 0 / 0.28), transparent 70%),
+    radial-gradient(40% 90% at 78% 60%, rgb(0 0 0 / 0.2), transparent 70%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='c'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.6' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .55 0 0 0 0 .62 0 0 0 0 .85 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23c)'/%3E%3C/svg%3E");
+  background-size: auto, auto, 120px 120px;
+}
+/* camcorder overlay, only where the side margins are wide enough to hold it clear of the content */
+.sec-osd { display: none; }
+@media (min-width: 1536px) {
+  .sec-osd {
+    display: block;
+    position: fixed;
+    inset: auto 30px 26px 30px;
+    z-index: 70;
+    pointer-events: none;
+    font-family: var(--font-osd);
+    font-size: 1.35rem;
+    line-height: 1;
+    letter-spacing: 0.06em;
+    color: rgb(234 238 250 / 0.7);
+    text-shadow: 1px 1px 0 rgb(0 0 0 / 0.8);
+  }
+  .sec-osd-play { position: absolute; left: 0; bottom: 0; }
+  .sec-osd-time { position: absolute; right: 0; bottom: 0; width: 7.5em; text-align: right; }
+}
+
+
+/* ---------- the page loader: the room will not hold still ----------
+   The wall, the lights stuttering, a tracking band rolling down, and LOADING burned in by the camera,
+   tearing sideways and splitting red and blue. */
+.sec .page-loader {
+  background-color: #0b1020;
+  background-image: radial-gradient(120% 80% at 50% 0%, rgb(142 172 255 / 0.08), transparent 60%), var(--damask-wall);
+  background-size: auto, 56px 80px;
+}
+.sec .page-loader::before {
+  top: 0; left: 0; width: 100%; height: 22%;
+  transform: none;
+  background: linear-gradient(to bottom, transparent, rgb(200 215 255 / 0.10) 45%, rgb(200 215 255 / 0.18) 50%, rgb(200 215 255 / 0.10) 55%, transparent);
+  animation: sec-roll 1.5s linear infinite;
+}
+.sec .page-loader::after {
+  inset: 0; top: 0; width: 100%; height: 100%;
+  transform: none;
+  background: rgb(214 226 255 / 0.07);
+  animation: sec-lights 2.2s steps(1) infinite;
+}
+@keyframes sec-roll { from { transform: translateY(-110%); } to { transform: translateY(560%); } }
+@keyframes sec-lights { 0%, 100% { opacity: 1; } 12% { opacity: 0.1; } 14% { opacity: 1; } 47% { opacity: 0.35; } 49% { opacity: 1; } 80% { opacity: 0; } 81% { opacity: 1; } }
+.sec .page-loader .ransom {
+  font-family: var(--font-osd);
+  font-size: clamp(2.5rem, 9vw, 5.5rem);
+  letter-spacing: 0.18em;
+  color: var(--phosphor);
+  animation: sec-tear 1.5s steps(1) infinite;
+}
+.sec .page-loader .ransom > .page-loader-letter, .sec .page-loader .ransom > .page-loader-letter > span {
+  font-family: var(--font-osd); font-weight: 400; padding: 0; background: none; box-shadow: none; text-shadow: inherit; color: inherit; transform: none; animation: none;
+}
+@keyframes sec-tear {
+  0%, 100% { transform: none; text-shadow: 2px 0 0 rgb(255 59 48 / 0.45), -2px 0 0 rgb(110 149 255 / 0.6); clip-path: none; }
+  8% { transform: translateX(14px); clip-path: inset(0 0 55% 0); text-shadow: 5px 0 0 rgb(255 59 48 / 0.7), -5px 0 0 rgb(110 149 255 / 0.8); }
+  11% { transform: translateX(-8px); clip-path: inset(45% 0 0 0); }
+  14% { transform: none; clip-path: none; }
+  52% { transform: translateX(-12px) skewX(-6deg); text-shadow: 4px 0 0 rgb(255 59 48 / 0.6), -4px 0 0 rgb(110 149 255 / 0.7); }
+  55% { transform: none; }
+  78% { opacity: 0.4; }
+  80% { opacity: 1; }
+}
+
+/* ---------- the widget loader: one fluorescent tube trying to come on ---------- */
+.sec .loader-star {
+  width: 1.7em; height: 0.32em;
+  border-radius: 2px;
+  clip-path: none;
+  filter: none;
+  background: rgb(214 226 255);
+  box-shadow: 0 0 6px rgb(142 172 255 / 0.9), 0 0 16px rgb(110 149 255 / 0.6);
+  animation: sec-tube 1.8s steps(1) infinite;
+}
+@keyframes sec-tube {
+  0% { opacity: 0.15; box-shadow: none; }
+  6% { opacity: 1; box-shadow: 0 0 6px rgb(142 172 255 / 0.9), 0 0 16px rgb(110 149 255 / 0.6); }
+  9% { opacity: 0.2; box-shadow: none; }
+  13% { opacity: 1; box-shadow: 0 0 6px rgb(142 172 255 / 0.9), 0 0 16px rgb(110 149 255 / 0.6); }
+  60% { opacity: 0.7; }
+  62% { opacity: 1; }
+  92% { opacity: 0.1; box-shadow: none; }
+}
+.sec .loader-word { text-shadow: none; animation: none; }
+.sec .loader-word::after { content: "_"; margin-left: 0.1em; animation: rec-blink 1s steps(1) infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .sec-cam::before, .sec .loader-star, .sec .sec-tabs, html.sec body::after, .sec .page-loader::before, .sec .page-loader::after, .sec .page-loader .ransom, .sec .loader-word::after, .sec .zoom-in, .sec .zoom-out { animation: none !important; }
+  .sec .burst::before { display: none; }
+}

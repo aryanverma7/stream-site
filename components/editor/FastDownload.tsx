@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { SWEEP_AFTER_MS, clearStaged, choosePath, stagedLeftover, stagedWrittenAt, startFastDownload, useFastDownload, type Target } from "@/lib/fastDownload";
-import { DownloadLink } from "./DriveLinks";
+import { DownloadLink, TERTIARY } from "./DriveLinks";
 
 const mb = (n: number) => (n / 1024 ** 2).toFixed(0);
 const gbOrMb = (n: number) => (n >= 1024 ** 3 ? `${(n / 1024 ** 3).toFixed(2)} GB` : `${mb(n)} MB`);
@@ -12,7 +12,7 @@ function left(s: number | null) {
   return t >= 3600 ? `${Math.floor(t / 3600)} h ${Math.floor((t % 3600) / 60)} min left` : t >= 60 ? `${Math.ceil(t / 60)} min left` : `${t} s left`;
 }
 
-const small = "text-xs text-dim hover:text-phosphor underline disabled:opacity-40";
+const small = TERTIARY;
 
 /** Clears, after a confirm while the browser may still be saving from the copy (written recently). */
 async function clearCopy(t: Target, now = Date.now()): Promise<boolean> {

@@ -62,7 +62,7 @@ function Meter({ label, done, target }: { label: string; done: number; target: n
           <span className="text-dim">/{target}</span>
         </span>
       </div>
-      <div className="h-3 border-2 border-phosphor bg-ink" role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={target} aria-valuenow={done}>
+      <div className="h-2 border border-seam bg-bezel-2" role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={target} aria-valuenow={done}>
         <div className={`h-full ${done >= target ? "bg-signal" : "bg-field"}`} style={{ width: `${pct}%` }} />
       </div>
     </div>
