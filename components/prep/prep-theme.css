@@ -69,7 +69,8 @@
   top: -1.5rem;
   bottom: 0;
   right: -3rem;
-  width: min(30%, 420px);
+  /* at least 17rem: 14rem inside the header, room for "Not saved. Retry" at every width */
+  width: max(min(30%, 420px), 17rem);
   clip-path: polygon(38px 0, 100% 0, 100% 100%, 0 100%);
   pointer-events: none;
 }
