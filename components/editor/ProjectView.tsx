@@ -28,6 +28,7 @@ export function ProjectView({ projectId, role, username }: { projectId: number; 
   const [sort, setSort] = useState<Sort>("newest");
   const [newName, setNewName] = useState("");
   const [newFile, setNewFile] = useState<File | null>(null);
+  const [autoName, setAutoName] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [busy, once] = useBusy();
@@ -114,8 +115,12 @@ export function ProjectView({ projectId, role, username }: { projectId: number; 
             file={newFile}
             onFile={(f) => {
               setNewFile(f);
-              // name it after the file when no name was typed
-              if (f && !newName.trim()) setNewName(f.name.replace(/\.[^.]+$/, ""));
+              // name it after the file when no name was typed, or when the name came from the previous pick
+              if (f && (!newName.trim() || newName === autoName)) {
+                const n = f.name.replace(/\.[^.]+$/, "");
+                setNewName(n);
+                setAutoName(n);
+              }
             }}
           />
           <button type="submit" aria-busy={busy} disabled={busy || !!projectDelete || !newName.trim()} className={`${btn} justify-self-start sm:mt-5`}>

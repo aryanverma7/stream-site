@@ -48,6 +48,10 @@ describe("ProjectView", () => {
     const { findByLabelText, getByRole } = render(<ProjectView projectId={12} role="editor" username="cutter" />);
     const file = new File(["x"], "Ace clutch.mp4", { type: "video/mp4" });
     fireEvent.change(await findByLabelText("Video file"), { target: { files: [file] } });
+    // a second pick renames it while the name is still the first file's
+    fireEvent.change(await findByLabelText("Video file"), { target: { files: [new File(["x"], "Wrong one.mp4")] } });
+    expect((await findByLabelText("New video or clip name") as HTMLInputElement).value).toBe("Wrong one");
+    fireEvent.change(await findByLabelText("Video file"), { target: { files: [file] } });
     expect((await findByLabelText("New video or clip name") as HTMLInputElement).value).toBe("Ace clutch");
     fireEvent.click(getByRole("button", { name: "Create and upload" }));
     await waitFor(() => expect(startUpload).toHaveBeenCalledWith({ editId: 9, projectId: 12 }, file));

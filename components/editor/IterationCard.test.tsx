@@ -77,7 +77,7 @@ describe("IterationCard Cancel this upload", () => {
 
   it("tells anyone who opens it that an upload stopped, and what to do", () => {
     const stuck = render(<IterationCard iteration={it2({ status: "uploading" })} edit={edit} role="editor" onStatus={() => {}} locked={false} />);
-    expect(stuck.getByRole("alert").textContent).toMatch(/didn.t finish\. Drop .* again/);
+    expect(stuck.getByRole("alert").textContent).toMatch(/hasn.t finished\. Unless it is still going on another computer, drop .* again/);
     stuck.unmount();
     const gone = render(<IterationCard iteration={it2({ status: "abandoned" })} edit={edit} role="editor" onStatus={() => {}} locked={false} />);
     expect(gone.getByRole("alert").textContent).toMatch(/Upload the video again/);
