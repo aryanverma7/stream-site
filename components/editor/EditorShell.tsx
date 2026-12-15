@@ -24,6 +24,7 @@ import { StorageView } from "./StorageView";
 import { QuotaView } from "./QuotaView";
 import { LeaveView } from "./LeaveView";
 import { Ransom } from "../Hero";
+import "./sec-theme.css";
 
 const DELETED = "That was deleted or never existed";
 
@@ -112,6 +113,12 @@ export function EditorShell({ transfers }: { transfers?: ReactNode }) {
     keepOnlyProject("projectId" in now ? now.projectId : null).catch(() => {});
   }, [projectId]);
 
+  // The Security Feed theme on <html> too, for dialogs portalled into <body> and the page background.
+  useEffect(() => {
+    document.documentElement.classList.add("sec");
+    return () => document.documentElement.classList.remove("sec");
+  }, []);
+
   const viewRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     viewRef.current?.querySelector<HTMLElement>("h2")?.focus();
@@ -145,13 +152,13 @@ export function EditorShell({ transfers }: { transfers?: ReactNode }) {
   ];
   const inProjects = ["projects", "project", "edit", "iteration"].includes(route.view);
   return (
-    <div className="flex min-h-screen flex-col bg-ink text-phosphor">
+    <div className="sec sec-wall flex min-h-screen flex-col bg-ink text-phosphor">
       <header className="wallpaper relative z-30 flex flex-wrap items-center justify-between gap-4 border-b-4 border-ink px-4 py-3 sm:px-6">
         <div className="flex items-center gap-3">
           <h1 className="text-3xl">
             <Ransom text="DualBladeX" />
           </h1>
-          <span className="tag hidden bg-ink text-sm text-phosphor sm:inline-block">Editor</span>
+          <span className="tag sec-cam hidden bg-ink text-sm text-phosphor sm:inline-block">Editor</span>
         </div>
         <div className="flex flex-wrap items-center gap-4">
           {me && <SearchBox />}

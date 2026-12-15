@@ -11,11 +11,12 @@ import {
   playbackProblem,
 } from "@/components/editor/PlaybackBar";
 import { Ransom } from "@/components/Hero";
+import "@/components/editor/sec-theme.css";
 
 /** The page frame: the editor's red halftone header with the ransom mark, on black. */
 function Frame({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex min-h-screen flex-col bg-ink text-phosphor">
+    <div className="sec sec-wall flex min-h-screen flex-col bg-ink text-phosphor">
       <header className="wallpaper relative z-30 flex flex-wrap items-center gap-3 border-b-4 border-ink px-4 py-3 sm:px-6">
         <h1 className="text-3xl">
           <Ransom text="DualBladeX" />

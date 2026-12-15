@@ -1,0 +1,170 @@
+/* Security Feed look for /editor (and the guest page /s) only: the site's blue theme from before
+   Persona 5 (commit bec1e7e, DESIGN.md there). Every surface is a monitor on a guard's wall:
+   VCR no-signal blue on blue-black, bezel/seam greys, phosphor text; rec red, signal green and
+   amber only for state. Big Shoulders Stencil for display, Archivo for UI, VT323 for what a camera
+   burns in (times, counters), Martian Mono for code. Square corners, no skews, no hard offsets.
+   Overriding the site's tokens here re-themes every utility the editor already uses; the rules
+   below undo the Persona shapes (slants, tilts, starbursts, ransom letters).
+   `sec` sits on the editor root and, while the editor is mounted, on <html> too (EditorShell),
+   so dialogs portalled into <body> and the page background get it as well. */
+
+.sec {
+  --ink: #0a0c12;
+  --bezel: #11141c;
+  --bezel-2: #181c27;
+  --seam: #2c3242;
+  --field: #6e95ff;
+  --field-hot: #8eacff;
+  /* darker than the old #4a6fd9 so it still passes AA as hover text on the paper popup */
+  --field-deep: #3a5bc4;
+  --blood: #4a6fd9;
+  --phosphor: #eaeefa;
+  --paper: #eaeefa;
+  --dim: #9aa3b8;
+  --rec: #ff3b30;
+  --signal: #8be36b;
+  --amber: #ffa630;
+  --font-stencil: "Big Shoulders Stencil Display", "Big Shoulders Display", "Arial Narrow", sans-serif;
+  --font-tag: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --font-osd: "VT323", "Courier New", monospace;
+  scrollbar-color: var(--field-deep) var(--ink);
+}
+html.sec body { background-image: none; background-color: var(--ink); }
+.sec ::selection { background: var(--field); color: var(--ink); }
+.sec input, .sec textarea, .sec select { caret-color: var(--field); accent-color: var(--field); }
+.sec :focus-visible { box-shadow: 0 0 0 5px var(--ink); }
+.sec a { text-decoration-color: currentColor; }
+
+/* The wall: faint horizontal scanlines and a vignette, painted behind everything (a background,
+   so it never covers text or takes a click). */
+.sec-wall {
+  background-color: var(--ink);
+  background-image:
+    repeating-linear-gradient(to bottom, rgb(110 149 255 / 0.025) 0 1px, transparent 1px 3px),
+    radial-gradient(120% 90% at 50% 30%, transparent 55%, rgb(0 0 0 / 0.5) 100%);
+  background-attachment: fixed;
+}
+
+/* ---------- type ---------- */
+.sec .stencil, .sec .font-stencil { font-family: var(--font-stencil); font-weight: 800; letter-spacing: 0.02em; line-height: 0.88; text-shadow: none; }
+.sec .label { font-family: var(--font-sans); font-weight: 700; letter-spacing: 0.08em; }
+.sec .osd, .sec .font-osd { font-family: var(--font-osd); letter-spacing: 0.06em; }
+.sec .font-tag { font-family: var(--font-sans); font-weight: 700; }
+/* The ransom mark becomes one stencil word. */
+.sec .ransom { gap: 0; }
+.sec .ransom > span {
+  padding: 0;
+  font-family: var(--font-stencil);
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  background: none;
+  box-shadow: none;
+  text-shadow: none;
+  color: inherit;
+  transform: none;
+  animation: none;
+}
+
+/* ---------- the field: VCR no-signal blue with faint vertical stripes ---------- */
+.sec .wallpaper {
+  background-color: var(--field);
+  background-image:
+    repeating-linear-gradient(90deg, rgb(58 91 196 / 0.3) 0 2px, transparent 2px 28px),
+    repeating-linear-gradient(90deg, transparent 0 13px, rgb(58 91 196 / 0.15) 13px 15px, transparent 15px 28px);
+  background-size: auto;
+  color: var(--ink);
+}
+.sec button.wallpaper, .sec a.wallpaper { box-shadow: none; }
+.sec button.wallpaper:hover:not(:disabled), .sec a.wallpaper:hover { transform: none; background-color: var(--field-hot); }
+.sec button.wallpaper:active:not(:disabled) { transform: translateY(1px); }
+.sec .hazard { background: repeating-linear-gradient(-45deg, var(--field) 0 14px, var(--ink) 14px 28px); }
+
+/* ---------- panels: a monitor in its bezel, square, with a dark rim and faint scanlines ---------- */
+.sec .slab::before {
+  background-color: var(--bezel);
+  background-image: repeating-linear-gradient(to bottom, rgb(110 149 255 / 0.03) 0 1px, transparent 1px 3px);
+  border: 1px solid var(--seam);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.6), inset 0 0 28px rgb(0 0 0 / 0.45), 0 0 0 3px var(--bezel-2);
+  transform: none;
+}
+.sec .slab-sm::before { border-width: 1px; box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.6), 0 0 0 2px var(--bezel-2); }
+.sec .slab-alert::before { border-color: var(--rec); }
+.sec .slab-warn::before { border-color: var(--amber); }
+.sec .slab-ok::before { border-color: var(--signal); }
+.sec .slab-red::before {
+  background-color: var(--field);
+  background-image: repeating-linear-gradient(90deg, rgb(58 91 196 / 0.3) 0 2px, transparent 2px 28px);
+  box-shadow: 0 0 0 3px var(--bezel-2);
+}
+.sec .slab-flat {
+  border: 1px solid var(--seam) !important;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.6), 0 0 0 3px var(--bezel-2);
+}
+/* Hard Persona offsets on single elements become a thin blue rim. */
+.sec [class*="shadow-[3px_3px_0"], .sec [class*="shadow-[4px_4px_0"], .sec [class*="shadow-[6px_6px_0"],
+.sec [class*="shadow-[8px_8px_0"] { box-shadow: 0 0 0 1px var(--seam), 0 0 0 3px var(--bezel-2); }
+.sec .strip-cut { clip-path: none; }
+
+/* Speech bubbles: square, no offset. */
+.sec .bubble-on { border-color: var(--field); box-shadow: none; }
+.sec .bubble-on::after { background: var(--field); }
+.sec .bubble-paper { border: 1px solid var(--seam); box-shadow: 0 0 0 3px var(--bezel-2); }
+
+/* ---------- no slants, tilts or leans ---------- */
+.sec .tilt { transform: none; }
+.sec .tag { transform: none; box-shadow: none; font-family: var(--font-sans); font-weight: 700; letter-spacing: 0.08em; }
+.sec .-skew-x-6 { --tw-skew-x: skewX(0deg); }
+.sec .menu-pop:hover, .sec .menu-pop:focus-visible { transform: none; }
+.sec .menu-on, .sec .menu-on:hover, .sec .menu-on:focus-visible {
+  background: var(--field) !important;
+  box-shadow: none;
+  transform: none;
+}
+
+/* The camera tag in the header: a blinking REC dot. */
+.sec-cam::before {
+  content: "";
+  display: inline-block;
+  width: 0.55em;
+  height: 0.55em;
+  margin-right: 0.45em;
+  border-radius: 9999px;
+  background: var(--rec);
+  vertical-align: 0.05em;
+  animation: rec-blink 1.2s steps(1) infinite;
+}
+
+/* ---------- motion: a feed switching on, no slams ---------- */
+@keyframes sec-on {
+  0% { opacity: 0; clip-path: inset(49% 0 49% 0); filter: brightness(2); }
+  50% { opacity: 1; clip-path: inset(49% 0 49% 0); }
+  100% { clip-path: inset(0 0 0 0); filter: brightness(1); }
+}
+@keyframes sec-in { from { opacity: 0; transform: translateY(6px); } }
+.sec .slam { animation: sec-in 220ms ease-out backwards; }
+.sec .crt-on, .sec .zoom-in, .sec .zoom-out, .sec .dialog-in { animation: sec-on 420ms cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+.sec .toast-in { animation: sec-in 200ms ease-out backwards; }
+.sec .wipe::after { display: none; }
+.sec .dialog-backdrop {
+  background-color: rgb(10 12 18 / 0.85) !important;
+  background-image: repeating-linear-gradient(to bottom, rgb(110 149 255 / 0.04) 0 1px, transparent 1px 3px);
+  background-size: auto;
+}
+.sec .burst::before {
+  width: calc(100% + 12px);
+  height: calc(100% + 8px);
+  clip-path: none;
+  background: rgb(110 149 255 / 0.2);
+  border: 1px solid var(--field);
+  animation: sec-flash 600ms ease-out both;
+}
+@keyframes sec-flash { from { opacity: 1; } to { opacity: 0; } }
+.sec .burst-white::before { background: rgb(234 238 250 / 0.2); border-color: var(--phosphor); }
+.sec .loader-star { border-radius: 9999px; clip-path: none; width: 0.8em; height: 0.8em; background: var(--rec); filter: none; animation: rec-blink 1.2s steps(1) infinite; }
+.sec .loader-star > span { display: none; }
+.sec .loader-word { text-shadow: none; animation: none; font-family: var(--font-osd); }
+
+@media (prefers-reduced-motion: reduce) {
+  .sec-cam::before, .sec .loader-star { animation: none !important; }
+  .sec .burst::before { display: none; }
+}
