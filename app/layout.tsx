@@ -17,12 +17,13 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           build machine doesn't reliably have. The same faces as the OBS
           widgets: Anton for display, Archivo Black for tags and controls,
           Bebas Neue for numbers and one of the ransom-note papers, Archivo
-          for reading, Martian Mono for logs and config.
+          for reading, Martian Mono for logs and config, Lilita One for
+          /prep's rounder Persona 4 headings.
         */}
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
         <link
-          href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo+Black&family=Archivo:wdth,wght@62..125,400..800&family=Bebas+Neue&family=Martian+Mono:wght@400;500&display=swap"
+          href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo+Black&family=Archivo:wdth,wght@62..125,400..800&family=Bebas+Neue&family=Lilita+One&family=Martian+Mono:wght@400;500&display=swap"
           rel="stylesheet"
         />
       </head>

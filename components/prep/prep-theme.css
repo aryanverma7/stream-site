@@ -1,30 +1,36 @@
-/* Persona 4 look for /prep only: a dark "TV off" field, yellow as the accent, retro TV and fog.
-   - The field: near-black with faint static, a soft glow and a slow yellow-grey fog at the bottom.
+/* Persona 4 look for /prep only: a dark "TV off" field, warm and round, yellow everywhere but never glaring.
+   - The field: near-black with faint static, a yellow/black static texture in the empty edges, and a fog bank at the bottom.
    - Yellow in three hues for hierarchy: lemon (highlights: title, numbers, hover, ticked),
-     amber (the accent: buttons, progress, section bars, phase titles), mustard (structure: edges, rims, small bars).
+     amber (the accent: buttons, progress, phase titles), mustard (structure: bands, edges, rims).
+     Low-brightness mustard bands sit behind section headers and phase rows so the page reads yellow at a glance.
+   - Shapes are rounded (10-14px), no skew (only the date card tilts 2deg), shadows soft or mustard-tinted, never hard black offsets.
+   - Headings are Lilita One: chunky, round, bold; not condensed, not italic.
    - The header and stat tiles are TV screens (rounded screen, vignette, scanlines, a dark bezel with a mustard rim).
-   - Bars (roadmap rows, Today rows): charcoal parallelograms skewed -12deg with a mustard left edge.
    - Motion is pop: overshoot on hover and ticks, a short static flicker when a phase opens or closes.
    Overriding the site's tokens here re-themes every utility the page already uses. */
 
 .p4 {
-  --paper: #f2eee0;
-  --dim: #aaa48b;
-  --rec: #ff6b6b;
+  --paper: #f6ecd4;
+  --dim: #b8ad8e;
+  --rec: #ff7b6b;
   --lemon: #fff07a;
   --amber: #ffc21a;
   --mustard: #c99a12;
+  --band: #2f260b;
   --signal: #9be86a;
   --acc: #ffc21a;
   --acc-fg: #0b0b08;
   --ink: #0b0b08;
   --field: #ffc21a;
-  --bg: #0d0d0a;
-  --card: #1e1d18;
-  --bezel-2: #16150f;
-  --seam: #4a4632;
+  --bg: #0e0d09;
+  --card: #221f16;
+  --bezel-2: #17150e;
+  --seam: #4d4630;
   --rim: #1a1912;
-  --skew: -12deg;
+  --r: 12px;
+  --display: "Lilita One", var(--font-tag);
+  --soft: 0 6px 18px rgb(0 0 0 / 0.45), 0 1px 0 rgb(255 240 180 / 0.04);
+  --glow: 0 8px 22px rgb(255 194 26 / 0.16), 0 0 0 1px rgb(255 194 26 / 0.35);
   --pop: cubic-bezier(0.34, 1.56, 0.64, 1);
   position: relative;
   min-height: 100vh;
@@ -32,30 +38,43 @@
   color: var(--paper);
   font-family: var(--font-sans);
   font-weight: 500;
-  /* a switched-off set: still static, very low contrast, and the last glow of the tube */
+  /* a switched-off set: still static, very low contrast, and the last warm glow of the tube */
   background:
-    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 .97  0 0 0 0 .85  0 0 0 .07 0'/></filter><rect width='180' height='180' filter='url(%23n)'/></svg>"),
-    radial-gradient(ellipse 70% 50% at 50% 25%, #1c1b15 0%, transparent 100%),
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 .95  0 0 0 0 .8  0 0 0 .07 0'/></filter><rect width='180' height='180' filter='url(%23n)'/></svg>"),
+    radial-gradient(ellipse 70% 50% at 50% 25%, #1f1c13 0%, transparent 100%),
     var(--bg);
   background-attachment: fixed;
 }
-/* fog: a very faint yellow-grey bank along the bottom of the viewport, drifting slowly */
+/* fog: a yellow-grey bank along the bottom of the viewport, thick at the floor, drifting slowly */
 .p4::before {
   content: "";
   position: fixed;
   left: -10%;
   bottom: 0;
   width: 120%;
-  height: 40vh;
+  height: 55vh;
   z-index: 0;
   pointer-events: none;
   background:
-    radial-gradient(ellipse 50% 70% at 25% 100%, rgb(222 208 150 / 0.1), transparent 70%),
-    radial-gradient(ellipse 45% 60% at 75% 100%, rgb(205 196 160 / 0.08), transparent 70%),
-    linear-gradient(to top, rgb(200 190 145 / 0.06), transparent);
+    radial-gradient(ellipse 45% 55% at 20% 100%, rgb(222 208 150 / 0.2), transparent 70%),
+    radial-gradient(ellipse 40% 45% at 62% 100%, rgb(205 196 160 / 0.16), transparent 70%),
+    radial-gradient(ellipse 35% 60% at 92% 100%, rgb(222 200 130 / 0.14), transparent 70%),
+    linear-gradient(to top, rgb(200 188 140 / 0.16), rgb(200 188 140 / 0.05) 45%, transparent);
+  filter: blur(6px);
   animation: p4-fog 60s ease-in-out infinite alternate;
 }
 @keyframes p4-fog { to { transform: translateX(7%); } }
+/* TV static in the empty edges: yellow-and-black grain, faded out toward the middle where the content sits */
+.p4::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='turbulence' baseFrequency='.75' numOctaves='1' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 .8  0 0 0 0 .1  0 0 0 2.2 -1'/></filter><rect width='220' height='220' filter='url(%23n)'/></svg>");
+  opacity: 0.07;
+  mask-image: radial-gradient(ellipse 60% 70% at 50% 45%, transparent 40%, #000 100%);
+}
 .p4 main { position: relative; z-index: 1; }
 .p4 ::selection { background: var(--lemon); color: var(--ink); }
 
@@ -66,13 +85,14 @@
   margin: 0.5rem 0.5rem 0;
   padding: 1.4rem 1.8rem 1.4rem;
   border-radius: 1.8rem / 1.4rem;
-  background: radial-gradient(ellipse 110% 130% at 45% 35%, #1f1e16 0%, #121109 65%, #060604 100%);
+  background: radial-gradient(ellipse 110% 130% at 45% 35%, #221f15 0%, #131109 65%, #070604 100%);
   box-shadow:
     inset 0 0 70px rgb(0 0 0 / 0.85),
     inset 0 0 0 2px #000,
     0 0 0 7px var(--rim),
     0 0 0 9px rgb(201 154 18 / 0.55),
-    10px 12px 0 9px #000;
+    0 16px 40px 8px rgb(0 0 0 / 0.55),
+    0 0 50px 10px rgb(201 154 18 / 0.1);
 }
 .p4 header > * { position: relative; z-index: 1; }
 .p4 header::before,
@@ -86,7 +106,7 @@
 /* scanlines and a soft glare from the top-left, like light on curved glass */
 .p4 header::before {
   background:
-    radial-gradient(ellipse 45% 35% at 18% 12%, rgb(255 240 122 / 0.06), transparent 70%),
+    radial-gradient(ellipse 45% 35% at 18% 12%, rgb(255 240 122 / 0.07), transparent 70%),
     repeating-linear-gradient(0deg, rgb(255 214 10 / 0.045) 0 1px, transparent 1px 3px);
 }
 .p4 header::after {
@@ -125,28 +145,37 @@
   font-size: 0.8rem;
 }
 
-/* date card: a little desk calendar, tilted, the day big in lemon, the weekday on an amber tag */
+/* date card: a little desk calendar, slightly tilted, the day big in lemon, the weekday on an amber tag, a weather icon */
 .p4 .p4-date {
   display: grid;
-  grid-template-areas: "day month" "day weekday" "count count";
-  grid-template-columns: auto auto;
+  grid-template-areas: "day month icon" "day weekday icon" "count count count";
+  grid-template-columns: auto auto auto;
   column-gap: 0.55rem;
   align-items: end;
-  padding: 0.5rem 0.75rem 0.45rem;
-  background: var(--ink);
+  padding: 0.55rem 0.8rem 0.5rem;
+  background: linear-gradient(160deg, #1c1910, var(--ink));
   border: 2px solid var(--mustard);
-  border-radius: 0.6rem;
-  box-shadow: 4px 4px 0 #000;
+  border-radius: var(--r);
+  box-shadow: var(--soft), 0 0 18px rgb(201 154 18 / 0.18);
   transform: rotate(-2deg);
   transition: transform 0.3s var(--pop);
 }
 .p4 .p4-date:hover { transform: rotate(1deg) scale(1.04); }
 .p4 .p4-date-day {
   grid-area: day;
-  font-family: var(--font-osd);
-  font-size: 2.7rem;
-  line-height: 0.85;
+  font-family: var(--display);
+  font-size: 2.6rem;
+  line-height: 0.9;
   color: var(--lemon);
+}
+.p4 .p4-date-weather {
+  grid-area: icon;
+  align-self: center;
+  width: 1.7rem;
+  height: 1.7rem;
+  margin-left: 0.2rem;
+  color: var(--lemon);
+  filter: drop-shadow(0 0 4px rgb(255 194 26 / 0.35));
 }
 .p4 .p4-date-month,
 .p4 .p4-date-weekday,
@@ -161,10 +190,10 @@
 .p4 .p4-date-weekday {
   grid-area: weekday;
   justify-self: start;
-  padding: 0 0.4em;
+  padding: 0 0.45em;
   background: var(--amber);
   color: var(--ink);
-  transform: skewX(var(--skew));
+  border-radius: 999px;
 }
 .p4 .p4-date-count {
   grid-area: count;
@@ -180,14 +209,16 @@
   .p4 .p4-side { flex-direction: row; align-items: center; align-self: auto; }
 }
 
-/* ticker: one slow line of the next block under the header */
+/* ticker: one slow line of the next block under the header, on a mustard band */
 .p4 .p4-ticker {
   display: flex;
   overflow: hidden;
   white-space: nowrap;
   margin: 1.6rem 0.5rem 1.2rem;
-  padding: 0.3rem 0;
-  border-block: 1px solid rgb(201 154 18 / 0.5);
+  padding: 0.35rem 0;
+  border-radius: 999px;
+  background: var(--band);
+  box-shadow: inset 0 0 0 1px rgb(201 154 18 / 0.45);
   font-family: var(--font-tag);
   text-transform: uppercase;
   letter-spacing: 0.12em;
@@ -198,33 +229,32 @@
 .p4 .p4-ticker > span { flex: none; padding-right: 0.6em; animation: p4-marquee 70s linear infinite; }
 @keyframes p4-marquee { to { transform: translateX(-100%); } }
 
-/* ---------- headings: condensed italic; the title lemon, phase titles amber, small ones paper ---------- */
+/* ---------- headings: chunky round display face; the title lemon, phase titles amber, the rest paper ---------- */
 .p4 h1, .p4 h2, .p4 h3, .p4 .p4-phase {
-  font-family: var(--font-stencil);
+  font-family: var(--display);
   font-weight: 400;
-  font-style: italic;
+  font-style: normal;
   text-transform: uppercase;
+  letter-spacing: 0.02em;
   color: var(--paper);
-  line-height: 1;
+  line-height: 1.05;
 }
 .p4 h1 { color: var(--lemon); }
 .p4 .p4-phase { color: var(--amber); }
 .p4 h1, .p4 h2, .p4 h3 { width: fit-content; }
-.p4 h1::after, .p4 h2::after, .p4 h3::after, .p4 .p4-phase::after {
+.p4 h1::after, .p4 h3::after {
   content: "";
   display: block;
-  width: calc(100% + 0.4em);
+  width: 1.6em;
   height: 4px;
-  margin-top: 0.15em;
+  margin-top: 0.2em;
+  border-radius: 999px;
   background: var(--amber);
-  transform: skewX(var(--skew));
-  transform-origin: left;
 }
 .p4 h1 {
   font-size: clamp(2.8rem, 7vw, 5rem);
-  letter-spacing: 0.01em;
-  /* a slight RGB fringe, like a picture tube slightly out of convergence */
-  text-shadow: -2px 0 rgb(255 70 70 / 0.4), 2px 0 rgb(70 210 255 / 0.3);
+  /* a slight RGB fringe, like a picture tube slightly out of convergence, plus a warm glow */
+  text-shadow: -2px 0 rgb(255 70 70 / 0.35), 2px 0 rgb(70 210 255 / 0.25), 0 0 24px rgb(255 194 26 / 0.25);
   animation: p4-glitch 6s infinite;
 }
 .p4 h1::after { width: 2.2em; height: 0.12em; }
@@ -233,22 +263,33 @@
   95% { transform: translate(-3px, 1px); clip-path: inset(0 0 45% 0); }
   97% { transform: translate(4px, -1px); clip-path: inset(55% 0 0 0); }
 }
-.p4 h2 { font-size: 1.7rem; margin-bottom: 0.8rem; }
-.p4 h2::after { width: 1.6em; }
-.p4 h3 { font-size: 1.15rem; letter-spacing: 0.03em; margin-bottom: 0.5rem; }
-.p4 h3::after { width: 1.6em; height: 3px; background: var(--mustard); }
+/* section headers sit on a dim mustard band */
+.p4 h2 {
+  font-size: 1.6rem;
+  margin-bottom: 0.8rem;
+  padding: 0.3rem 0.9rem 0.25rem;
+  border-radius: var(--r);
+  background: linear-gradient(90deg, var(--band), rgb(47 38 11 / 0.45));
+  box-shadow: inset 4px 0 0 var(--amber);
+  color: var(--lemon);
+}
+.p4 h3 { font-size: 1.15rem; margin-bottom: 0.5rem; }
+.p4 h3::after { height: 3px; background: var(--mustard); }
+/* phase rows: a full-width mustard band */
 .p4 .p4-phase {
   position: relative;
   margin-top: 1.5rem;
   margin-bottom: 1rem;
-  font-size: clamp(1.7rem, 4vw, 2.6rem);
-  transition: transform 0.3s var(--pop);
+  padding: 0.5rem 1rem 0.45rem;
+  border-radius: 14px;
+  background: linear-gradient(90deg, #3a2e0c, var(--band) 55%, rgb(47 38 11 / 0.35));
+  box-shadow: inset 0 0 0 1px rgb(201 154 18 / 0.35), var(--soft);
+  font-size: clamp(1.6rem, 3.6vw, 2.4rem);
+  transition: transform 0.3s var(--pop), box-shadow 0.2s;
 }
-.p4 .p4-phase::after { width: 100%; height: 3px; background: var(--mustard); opacity: 0.7; }
-.p4 .p4-phase:hover { transform: translateX(6px); }
+.p4 .p4-phase:hover { transform: translateX(6px); box-shadow: var(--glow); }
 .p4 .p4-phase > span {
   font-family: var(--font-tag);
-  font-style: normal;
   font-size: 0.8rem;
   letter-spacing: 0.06em;
   color: var(--dim);
@@ -257,7 +298,8 @@
 .p4 .p4-phase::before {
   content: "";
   position: absolute;
-  inset: -0.2rem -0.4rem;
+  inset: 0;
+  border-radius: inherit;
   pointer-events: none;
   opacity: 0;
   background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.95' numOctaves='1' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 .95  0 0 0 0 .6  0 0 0 .6 0'/></filter><rect width='140' height='140' filter='url(%23n)'/></svg>");
@@ -289,7 +331,7 @@
 .p4 section[aria-label] { border: 0; background: none; padding-inline: 0; }
 .p4 section[aria-label] + section[aria-label] { margin-top: 1.25rem; }
 
-/* ---------- bars: one shape, a -12deg charcoal parallelogram behind the content ---------- */
+/* ---------- cards: one shape, a rounded warm charcoal card with a mustard left edge ---------- */
 .p4 .grid > .border-seam.bg-bezel,
 .p4 section.border:not([aria-label]),
 .p4 [aria-label="Today"] li {
@@ -306,56 +348,52 @@
   position: absolute;
   inset: 0;
   z-index: -1;
+  border-radius: var(--r);
   background: var(--card);
-  transform: skewX(var(--skew));
-  box-shadow: inset 4px 0 0 var(--mustard), inset 0 0 0 1px rgb(242 238 224 / 0.06), 4px 4px 0 #000;
+  box-shadow: inset 5px 0 0 var(--mustard), inset 0 0 0 1px rgb(246 236 212 / 0.06), var(--soft);
   transition: box-shadow 0.2s;
 }
 
 /* roadmap rows */
-.p4 section.border:not([aria-label]) { margin-inline: 0.6rem; padding: 0.7rem 1rem; }
-.p4 section.border:not([aria-label]) h4 { font-weight: 700; font-style: italic; transition: color 0.15s; }
-/* an open row is tall: a skew would lean it far, so it gets a straight box with a cut corner */
+.p4 section.border:not([aria-label]) { margin-inline: 0.6rem; padding: 0.7rem 1rem 0.7rem 1.2rem; }
+.p4 section.border:not([aria-label]) h4 { font-weight: 700; transition: color 0.15s; }
 .p4 section.border:not([aria-label]):has(> .mt-2)::before {
-  transform: none;
-  box-shadow: inset 4px 0 0 var(--amber), inset 0 0 0 1px rgb(242 238 224 / 0.06);
-  clip-path: polygon(14px 0, 100% 0, calc(100% - 14px) 100%, 0 100%);
+  box-shadow: inset 5px 0 0 var(--amber), inset 0 0 0 1px rgb(246 236 212 / 0.06), var(--soft);
 }
-/* done: an amber frame and shadow, the title struck through; no yellow fill */
+/* done: an amber ring and a warm glow, the title struck through; no yellow fill */
 .p4 section.border:not([aria-label]):has(> div:first-child > input:checked)::before {
-  box-shadow: inset 0 0 0 2px var(--amber), 5px 5px 0 rgb(201 154 18 / 0.45);
+  box-shadow: inset 0 0 0 2px var(--amber), 0 6px 18px rgb(201 154 18 / 0.22);
 }
 .p4 section.border:not([aria-label]):has(> div:first-child > input:checked) h4 {
   color: var(--dim);
   text-decoration: line-through 2px var(--mustard);
 }
-/* hover (closed rows): bounces up, the edge widens to lemon, an amber shadow drops in, the title goes lemon */
-.p4 section.border:not([aria-label]):not(:has(> .mt-2)):hover { transform: translate(-2px, -3px); }
-.p4 section.border:not([aria-label]):not(:has(> .mt-2)):hover::before { box-shadow: inset 8px 0 0 var(--lemon), 6px 6px 0 rgb(255 194 26 / 0.4); }
+/* hover (closed rows): bounces up, the edge widens to lemon, a mustard glow comes up, the title goes lemon */
+.p4 section.border:not([aria-label]):not(:has(> .mt-2)):hover { transform: translateY(-3px); }
+.p4 section.border:not([aria-label]):not(:has(> .mt-2)):hover::before { box-shadow: inset 8px 0 0 var(--lemon), var(--glow); }
 .p4 section.border:not([aria-label]):not(:has(> .mt-2)):hover h4 { color: var(--lemon); }
 
-/* problem rows inside an open bar */
-.p4 li.border-t { border-color: var(--seam); padding-inline: 0.4rem; transition: background 0.12s, box-shadow 0.12s; }
-.p4 li.border-t:hover { background: rgb(255 194 26 / 0.07); box-shadow: inset 4px 0 0 var(--amber); }
+/* problem rows inside an open card */
+.p4 li.border-t { border-color: var(--seam); padding-inline: 0.5rem; border-radius: 8px; transition: background 0.12s, box-shadow 0.12s; }
+.p4 li.border-t:hover { background: rgb(255 194 26 / 0.08); box-shadow: inset 4px 0 0 var(--amber); }
 
 /* Today rows */
-.p4 [aria-label="Today"] li { margin: 0 0.5rem 0.45rem; padding: 0.35rem 0.9rem; }
+.p4 [aria-label="Today"] li { margin: 0 0.5rem 0.5rem; padding: 0.4rem 0.9rem 0.4rem 1.1rem; }
 .p4 [aria-label="Today"] ul { margin-bottom: 0.9rem; }
 
-/* stat tiles: small TV screens, not bars */
+/* stat tiles: small TV screens, not cards */
 .p4 .grid > .border-seam.bg-bezel { padding: 0.9rem 1.4rem; margin: 0.6rem 0.8rem; }
 .p4 .grid > .border-seam.bg-bezel::before {
-  transform: none;
   border-radius: 1.1rem / 0.9rem;
   background:
     repeating-linear-gradient(0deg, rgb(255 214 10 / 0.045) 0 1px, transparent 1px 3px),
-    radial-gradient(ellipse 110% 130% at 45% 35%, #22211a 0%, #14130d 65%, #080806 100%);
+    radial-gradient(ellipse 110% 130% at 45% 35%, #25221a 0%, #15130d 65%, #080806 100%);
   box-shadow:
     inset 0 0 34px rgb(0 0 0 / 0.85),
     inset 0 0 0 2px #000,
     0 0 0 5px var(--rim),
     0 0 0 6px rgb(201 154 18 / 0.5),
-    6px 7px 0 6px #000;
+    0 10px 24px 4px rgb(0 0 0 / 0.5);
 }
 .p4 .grid > .border-seam.bg-bezel::after {
   content: "";
@@ -374,13 +412,13 @@
     inset 0 0 0 2px #000,
     0 0 0 5px var(--rim),
     0 0 0 6px var(--amber),
-    6px 9px 0 6px #000;
+    0 12px 28px 4px rgb(255 194 26 / 0.14);
 }
 .p4 .grid > .border-seam.bg-bezel .text-xl.font-bold {
-  font-family: var(--font-osd);
+  font-family: var(--display);
   font-weight: 400;
-  font-size: 2.4rem;
-  line-height: 1.05;
+  font-size: 2.2rem;
+  line-height: 1.1;
   color: var(--lemon);
   animation: p4-pop 0.45s var(--pop) 0.2s backwards;
 }
@@ -391,14 +429,15 @@
 /* small labels */
 .p4 .text-xs.text-dim:not(p) { text-transform: uppercase; letter-spacing: 0.1em; font-family: var(--font-tag); }
 .p4 .text-rec, .p4 .text-amber, .p4 .text-signal { font-family: var(--font-tag); letter-spacing: 0.05em; }
-.p4 span.bg-bezel-2 { background: none; border: 1px solid var(--seam); transform: skewX(var(--skew)); }
+.p4 span.bg-bezel-2 { background: none; border: 1px solid var(--seam); border-radius: 999px; }
 
-/* progress: slanted dark track, a mustard-to-lemon fill with slow darker stripes */
-.p4 [role="progressbar"] { height: 0.6rem; background: rgb(242 238 224 / 0.1); transform: skewX(var(--skew)); }
+/* progress: a rounded dark track, a mustard-to-lemon fill with slow darker stripes */
+.p4 [role="progressbar"] { height: 0.65rem; border-radius: 999px; overflow: hidden; background: rgb(246 236 212 / 0.1); }
 .p4 [role="progressbar"] > .bg-field {
   height: 100%;
+  border-radius: 999px;
   background:
-    repeating-linear-gradient(135deg, rgb(0 0 0 / 0.22) 0 6px, transparent 6px 12px) 0 0 / 17px 17px,
+    repeating-linear-gradient(135deg, rgb(0 0 0 / 0.2) 0 6px, transparent 6px 12px) 0 0 / 17px 17px,
     linear-gradient(90deg, var(--mustard), var(--amber) 60%, var(--lemon));
   animation: p4-stripe 1.6s linear infinite;
 }
@@ -410,7 +449,7 @@
 .p4 button.underline { text-decoration-color: var(--amber); text-decoration-thickness: 2px; }
 .p4 button.underline:hover:not(:disabled) { text-decoration-thickness: 4px; }
 
-/* solid buttons: skewed amber slab, bounces up and inverts to dark with a lemon edge on hover */
+/* solid buttons: a rounded amber pill that bounces up and goes lemon with a warm glow on hover */
 .p4 button.bg-field,
 .p4 button.bg-bezel-2,
 .p4 button.bg-rec {
@@ -420,47 +459,50 @@
   text-transform: uppercase;
   letter-spacing: 0.05em;
   font-size: 0.8rem;
-  transform: skewX(var(--skew));
-  box-shadow: 3px 3px 0 #000;
+  border-radius: 10px;
+  box-shadow: 0 3px 10px rgb(0 0 0 / 0.45);
   transition: background 0.1s, color 0.1s, transform 0.28s var(--pop), box-shadow 0.15s;
 }
 .p4 button.bg-rec { background: #a3000c; color: #fffbe6; }
 .p4 button.bg-field:hover:not(:disabled),
-.p4 button.bg-bezel-2:hover:not(:disabled),
+.p4 button.bg-bezel-2:hover:not(:disabled) {
+  background: var(--lemon);
+  box-shadow: 0 6px 18px rgb(255 194 26 / 0.3);
+  transform: translateY(-3px);
+}
 .p4 button.bg-rec:hover:not(:disabled) {
-  background: var(--acc-fg);
-  color: var(--lemon);
-  box-shadow: inset 0 0 0 2px var(--lemon), 4px 4px 0 rgb(201 154 18 / 0.6);
-  transform: skewX(var(--skew)) translate(-2px, -3px);
+  background: #c0000f;
+  box-shadow: 0 6px 18px rgb(255 80 60 / 0.3);
+  transform: translateY(-3px);
 }
 
-/* fields: dark boxes on the field */
+/* fields: rounded dark boxes on the field */
 .p4 input:not([type="checkbox"]), .p4 select, .p4 textarea {
   background: var(--bezel-2);
   border: 2px solid var(--seam);
-  border-radius: 0;
+  border-radius: 8px;
   color: var(--paper);
   color-scheme: dark;
 }
-.p4 ::placeholder { color: #8f8a73; opacity: 1; }
+.p4 ::placeholder { color: #958e75; opacity: 1; }
 .p4 input:focus-visible, .p4 select:focus-visible, .p4 textarea:focus-visible, .p4 button:focus-visible, .p4 a:focus-visible {
   outline: 3px solid var(--lemon);
   outline-offset: 2px;
 }
 
-/* checkboxes: skewed amber-edged box, goes lemon and pops when ticked */
+/* checkboxes: a rounded amber-edged box, goes lemon and pops when ticked */
 .p4 input[type="checkbox"] {
   appearance: none;
   width: 1.3em; height: 1.3em;
   display: inline-grid; place-content: center;
   flex: none;
   border: 2px solid var(--amber);
+  border-radius: 6px;
   background: transparent;
-  transform: skewX(var(--skew));
   cursor: pointer;
   transition: transform 0.25s var(--pop);
 }
-.p4 input[type="checkbox"]:hover:not(:disabled) { transform: skewX(var(--skew)) scale(1.15); }
+.p4 input[type="checkbox"]:hover:not(:disabled) { transform: scale(1.15); }
 .p4 input[type="checkbox"]::after {
   content: "";
   width: 0.7em; height: 0.7em;
@@ -472,9 +514,9 @@
 .p4 input[type="checkbox"]:checked::after { animation: p4-tick 0.3s var(--pop) forwards; }
 @keyframes p4-tick { from { transform: scale(0) rotate(-30deg); } to { transform: scale(1); } }
 @keyframes p4-boing {
-  0% { transform: skewX(var(--skew)) scale(0.8); }
-  60% { transform: skewX(var(--skew)) scale(1.2); }
-  100% { transform: skewX(var(--skew)); }
+  0% { transform: scale(0.8); }
+  60% { transform: scale(1.2); }
+  100% { transform: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -487,6 +529,6 @@
   .p4 section.border:not([aria-label]):not(:has(> .mt-2)):hover, .p4 .p4-phase:hover,
   .p4 .grid > .border-seam.bg-bezel:hover { transform: none; }
   .p4 .p4-date:hover { transform: rotate(-2deg); }
-  .p4 input[type="checkbox"]:hover:not(:disabled) { transform: skewX(var(--skew)); }
-  .p4 button.bg-field:hover:not(:disabled), .p4 button.bg-bezel-2:hover:not(:disabled), .p4 button.bg-rec:hover:not(:disabled) { transform: skewX(var(--skew)); }
+  .p4 input[type="checkbox"]:hover:not(:disabled) { transform: none; }
+  .p4 button.bg-field:hover:not(:disabled), .p4 button.bg-bezel-2:hover:not(:disabled), .p4 button.bg-rec:hover:not(:disabled) { transform: none; }
 }

@@ -68,13 +68,35 @@ export const APPLY_DAY = "2027-01-15";
 export function dateCard(day: string) {
   const d = new Date(`${day}T00:00:00Z`);
   const n = Math.round((Date.parse(`${APPLY_DAY}T00:00:00Z`) - d.getTime()) / 864e5);
-  const fmt = (o: Intl.DateTimeFormatOptions) => d.toLocaleDateString("en-GB", { ...o, timeZone: "UTC" });
+  const fmt = (o: Intl.DateTimeFormatOptions, at = d) => at.toLocaleDateString("en-GB", { ...o, timeZone: "UTC" });
+  const apply = fmt({ day: "numeric", month: "short" }, new Date(`${APPLY_DAY}T00:00:00Z`));
   return {
     weekday: fmt({ weekday: "short" }),
     date: d.getUTCDate(),
     month: fmt({ month: "short" }),
-    countdown: n > 0 ? `${n} day${n === 1 ? "" : "s"} to 15 Jan` : n === 0 ? "Applying today" : "Applying now",
+    countdown: n > 0 ? `${n} day${n === 1 ? "" : "s"} to ${apply}` : n === 0 ? "Applying today" : "Applying now",
+    // decoration only, like the game's calendar: a fixed pick per day, no forecast
+    weather: WEATHER[Math.floor(d.getTime() / 864e5) % WEATHER.length],
   };
+}
+
+const WEATHER = ["sun", "cloud", "rain", "fog"] as const;
+
+/** Small line icon for the date card's weather (decorative). */
+function WeatherIcon({ kind }: { kind: (typeof WEATHER)[number] }) {
+  return (
+    <svg className="p4-date-weather" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+      {kind === "sun" && (
+        <>
+          <circle cx="12" cy="12" r="4.5" fill="currentColor" />
+          <path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8" />
+        </>
+      )}
+      {kind !== "sun" && kind !== "fog" && <path d="M7 16a4 4 0 1 1 .8-7.9A5 5 0 0 1 17.5 9 3.5 3.5 0 0 1 17 16Z" fill="currentColor" stroke="none" />}
+      {kind === "rain" && <path d="M8 19l-1 2.5M12 19l-1 2.5M16 19l-1 2.5" />}
+      {kind === "fog" && <path d="M4 8h13M6 12h14M3 16h12M8 20h10" />}
+    </svg>
+  );
 }
 
 export const STOPWATCH_KEY = "prep.stopwatch";
@@ -429,6 +451,7 @@ export function PrepPage() {
             <span className="p4-date-month">{card.month}</span>
             <span className="p4-date-day">{card.date}</span>
             <span className="p4-date-weekday">{card.weekday}</span>
+            <WeatherIcon kind={card.weather} />
             <span className="p4-date-count">{card.countdown}</span>
           </div>
           {!canEdit && <p className="text-dim">View only</p>}
