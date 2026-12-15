@@ -6,6 +6,9 @@ import { EditView } from "./EditView";
 import { HomeView } from "./HomeView";
 import { SourceLink } from "./TwitchClips";
 import { editorBackend } from "@/lib/testUtils";
+import { startUpload } from "@/lib/useTransfers";
+
+vi.mock("@/lib/useTransfers", async (orig) => ({ ...(await orig<typeof import("@/lib/useTransfers")>()), startUpload: vi.fn(async () => {}) }));
 
 const VOD_URL = "https://www.twitch.tv/videos/123";
 const clip = {
@@ -79,6 +82,19 @@ describe("clips from Twitch", () => {
     const post = fetchMock.mock.calls.find(([, i]) => i?.method === "POST")!;
     expect(JSON.parse(String(post[1]!.body))).toEqual({ name: "Ace", source_url: "nope" });
     expect(getByRole("button", { name: "Create" })).toBeEnabled();
+  });
+
+  it("uploads the clip file in the same step as the details", async () => {
+    base({ "POST /twitch-clips": { project: { ...clip, id: 8 }, edit: { ...output, id: 80, project_id: 8 } } });
+    const { findByRole, getByLabelText, getByRole } = render(<ProjectsView role="editor" username="cutter" />);
+    fireEvent.click(await findByRole("button", { name: "New clip from Twitch" }));
+    fireEvent.change(getByLabelText("Clip name"), { target: { value: "Ace" } });
+    fireEvent.change(getByLabelText("Source VOD link"), { target: { value: "https://www.twitch.tv/videos/1" } });
+    const file = new File(["x"], "ace.mp4", { type: "video/mp4" });
+    fireEvent.change(getByLabelText("Clip file"), { target: { files: [file] } });
+    fireEvent.click(getByRole("button", { name: "Create and upload" }));
+    await waitFor(() => expect(startUpload).toHaveBeenCalledWith({ editId: 80, projectId: 8 }, file));
+    expect(window.location.hash).toBe("#/p/8/t/80");
   });
 
   it("shows the source on the project page, changes it, and offers no VOD actions or second output", async () => {

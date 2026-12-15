@@ -71,3 +71,24 @@ export function UploadDrop({
     </div>
   );
 }
+
+/**
+ * A file picker for a create form, so the video goes up in the same step as the name and details
+ * (the form calls startUpload once the output exists). Shows the chosen file's name.
+ */
+export function VideoFileField({ file, onFile, label = "Video file", hint = "Optional: you can also add it later." }: {
+  file: File | null;
+  onFile: (f: File | null) => void;
+  label?: string;
+  hint?: string;
+}) {
+  return (
+    <div className="space-y-1 text-xs text-dim">
+      <label className="block space-y-1">
+        <span className="label">{label}</span>
+        <input type="file" accept="video/*" onChange={(e) => onFile(e.target.files?.[0] ?? null)} className="block w-full min-w-0 text-sm text-phosphor file:mr-3 file:cursor-pointer file:border file:border-field file:bg-transparent file:px-3 file:py-1.5 file:text-xs file:font-bold file:uppercase file:tracking-wider file:text-phosphor" />
+      </label>
+      <p>{file ? `${file.name} goes up as v1 once this is created.` : hint}</p>
+    </div>
+  );
+}

@@ -11,6 +11,8 @@ import { STATUS_LABELS, StatusLabel } from "./StatusLabel";
 import { PendingDelete } from "./PendingDelete";
 import { SourceLine } from "./TwitchClips";
 import { DeleteDialog } from "./DeleteDialog";
+import { VideoFileField } from "./UploadDrop";
+import { startUpload } from "@/lib/useTransfers";
 
 const btn = "menu-pop label border-2 border-phosphor bg-ink px-3 py-2 text-xs text-phosphor hover:bg-phosphor hover:text-ink disabled:opacity-40";
 const field = "border border-seam bg-ink px-2 py-1.5 text-sm text-phosphor";
@@ -25,6 +27,7 @@ export function ProjectView({ projectId, role, username }: { projectId: number; 
   const [filter, setFilter] = useState<EditStatus | "all">("all");
   const [sort, setSort] = useState<Sort>("newest");
   const [newName, setNewName] = useState("");
+  const [newFile, setNewFile] = useState<File | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [busy, once] = useBusy();
@@ -60,8 +63,15 @@ export function ProjectView({ projectId, role, username }: { projectId: number; 
     if (!name) return;
     setActionError(null);
     try {
-      await editorApi(`/projects/${projectId}/edits`, { method: "POST", body: { name } });
+      const made = await editorApi<{ id: number }>(`/projects/${projectId}/edits`, { method: "POST", body: { name } });
       setNewName("");
+      if (newFile) {
+        // v1 goes up in the same step; the upload runs in the transfers store, so follow it on the output's page
+        void startUpload({ editId: made.id, projectId }, newFile);
+        setNewFile(null);
+        window.location.hash = routeHash({ view: "edit", projectId, editId: made.id });
+        return;
+      }
       await refresh();
     } catch (e) {
       setActionError((e as Error).message);
@@ -86,22 +96,35 @@ export function ProjectView({ projectId, role, username }: { projectId: number; 
         </p>
       )}
 
-      <div className="slab slab-sm relative flex flex-wrap items-end gap-3 p-3">
-        {project.kind !== "tape" && project.kind !== "twitch" && (
-          <form
-            className="flex gap-2"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void once(addEdit);
+      {project.kind !== "tape" && project.kind !== "twitch" && (
+        <form
+          aria-label="New video or clip"
+          className="slab slab-sm relative grid items-start gap-3 p-4 sm:grid-cols-[minmax(0,16rem)_minmax(0,1fr)_auto]"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void once(addEdit);
+          }}
+        >
+          <h3 className="label text-sm text-dim sm:col-span-3">New video or clip</h3>
+          <label className="space-y-1 text-xs text-dim">
+            <span className="label block">Name</span>
+            <input aria-label="New video or clip name" placeholder="Named after the file if left empty" value={newName} onChange={(e) => setNewName(e.target.value)} className={`${field} w-full`} />
+          </label>
+          <VideoFileField
+            file={newFile}
+            onFile={(f) => {
+              setNewFile(f);
+              // name it after the file when no name was typed
+              if (f && !newName.trim()) setNewName(f.name.replace(/\.[^.]+$/, ""));
             }}
-          >
-            <input aria-label="New video or clip name" placeholder="Name" value={newName} onChange={(e) => setNewName(e.target.value)} className={field} />
-            <button type="submit" aria-busy={busy} disabled={busy || !!projectDelete || !newName.trim()} className={btn}>
-              New video or clip
-            </button>
-          </form>
-        )}
-        <select aria-label="Filter by status" value={filter} onChange={(e) => setFilter(e.target.value as EditStatus | "all")} className={`${field} ml-auto`}>
+          />
+          <button type="submit" aria-busy={busy} disabled={busy || !!projectDelete || !newName.trim()} className={`${btn} justify-self-start sm:mt-5`}>
+            {newFile ? "Create and upload" : "Create"}
+          </button>
+        </form>
+      )}
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <select aria-label="Filter by status" value={filter} onChange={(e) => setFilter(e.target.value as EditStatus | "all")} className={field}>
           <option value="all">All statuses</option>
           {(Object.keys(STATUS_LABELS) as EditStatus[]).map((s) => (
             <option key={s} value={s}>

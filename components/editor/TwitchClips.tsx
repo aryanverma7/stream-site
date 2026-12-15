@@ -12,6 +12,8 @@ import { useGames } from "@/lib/useQuota";
 import { StatusLabel } from "./StatusLabel";
 import { PendingDelete } from "./PendingDelete";
 import { useAsk } from "./AskDialog";
+import { VideoFileField } from "./UploadDrop";
+import { startUpload } from "@/lib/useTransfers";
 
 const btn = "menu-pop label border-2 border-phosphor bg-ink px-3 py-1.5 text-xs text-phosphor hover:bg-phosphor hover:text-ink disabled:opacity-40";
 const field = "w-full min-w-0 border border-seam bg-ink px-3 py-2 text-sm text-phosphor";
@@ -96,6 +98,7 @@ function NewTwitchClip() {
   const [url, setUrl] = useState("");
   const [game, setGame] = useState("");
   const [date, setDate] = useState("");
+  const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -107,6 +110,8 @@ function NewTwitchClip() {
         method: "POST",
         body: { name: name.trim(), source_url: url.trim(), ...(date && { stream_date: date }), ...(game.trim() && { game: game.trim() }) },
       });
+      // the clip goes up in the same step; the upload runs in the transfers store and survives the page change
+      if (file) void startUpload({ editId: made.edit.id, projectId: made.project.id }, file);
       window.location.hash = routeHash({ view: "edit", projectId: made.project.id, editId: made.edit.id });
     } catch (e) {
       setError((e as Error).message);
@@ -147,13 +152,16 @@ function NewTwitchClip() {
         </label>
         <p id="twitch-date-help">Optional: filled from the VOD when it can be.</p>
       </div>
+      <div className="sm:col-span-2">
+        <VideoFileField file={file} onFile={setFile} label="Clip file" hint="Optional: you can also upload it on the next page." />
+      </div>
       {error && (
         <p role="alert" className="text-rec sm:col-span-2">
           {error}
         </p>
       )}
       <button type="submit" aria-busy={busy} disabled={busy || !name.trim() || !url.trim()} className={`${btn} justify-self-start`}>
-        Create
+        {file ? "Create and upload" : "Create"}
       </button>
     </form>
   );
