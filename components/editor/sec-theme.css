@@ -46,9 +46,16 @@ html.sec body { background-image: none; background-color: var(--ink); }
 }
 
 /* ---------- type ---------- */
-.sec .stencil, .sec .font-stencil { font-family: var(--font-stencil); font-weight: 800; letter-spacing: 0.02em; line-height: 0.88; text-shadow: none; }
+/* Headings: non-stencil Big Shoulders (the stencil cuts break short words); stencil is the logo's only.
+   One heading style everywhere: no box, no tilt, no slam outline. */
+.sec .stencil, .sec .font-stencil { font-family: "Big Shoulders Display", "Arial Narrow", sans-serif; font-weight: 800; letter-spacing: 0.02em; line-height: 0.95; text-shadow: none; }
+.sec [tabindex="-1"]:focus, .sec [tabindex="-1"]:focus-visible { outline: none; box-shadow: none; }
 .sec .label { font-family: var(--font-sans); font-weight: 700; letter-spacing: 0.08em; }
-.sec .osd, .sec .font-osd { font-family: var(--font-osd); letter-spacing: 0.06em; }
+/* VT323 is unreadable small: small dates/counts are Martian Mono; VT323 only for big camera data. */
+.sec .osd, .sec .font-osd { font-family: var(--font-mono); font-size: 0.8125rem; line-height: 1.25rem; letter-spacing: 0; font-variant-numeric: tabular-nums; }
+.sec .osd.text-2xl, .sec .osd.text-3xl, .sec .osd.text-4xl, .sec .font-osd.text-2xl {
+  font-family: var(--font-osd); font-size: 1.75rem; line-height: 1; letter-spacing: 0.04em;
+}
 .sec .font-tag { font-family: var(--font-sans); font-weight: 700; }
 /* The ransom mark becomes one stencil word. */
 .sec .ransom { gap: 0; }
@@ -131,7 +138,58 @@ html.sec body { background-image: none; background-color: var(--ink); }
   border-radius: 9999px;
   background: var(--rec);
   vertical-align: 0.05em;
-  animation: rec-blink 1.2s steps(1) infinite;
+  /* steady pulse that never fades below readable, so the dot is always there */
+  animation: sec-rec 1.6s ease-in-out infinite;
+  box-shadow: 0 0 0 1px var(--ink);
+}
+@keyframes sec-rec { 50% { opacity: 0.6; } }
+
+/* ---------- one container edge for header, nav and content ---------- */
+.sec { --sec-pad: 0.75rem; }
+@media (min-width: 640px) { .sec { --sec-pad: 1.5rem; } }
+@media (min-width: 1024px) { .sec { --sec-pad: 2rem; } }
+.sec .sec-edge { padding-inline: max(var(--sec-pad), calc((100% - 72rem) / 2)); }
+
+/* ---------- one button system ---------- */
+/* secondary: 1px blue outline, light text */
+.sec .menu-pop.border-phosphor, .sec .menu-pop.border-2.border-phosphor {
+  border-width: 1px;
+  border-color: var(--field);
+  background-color: transparent;
+  color: var(--phosphor);
+}
+.sec .menu-pop.border-phosphor:hover:not(:disabled), .sec .menu-pop.border-phosphor:focus-visible {
+  background-color: var(--field);
+  color: var(--ink);
+}
+/* header buttons on the blue field: same 1px outline, dark */
+.sec .menu-pop.border-ink { border-width: 1px; }
+/* destructive secondary keeps red but the same weight */
+.sec .menu-pop.border-rec { border-width: 1px; }
+
+/* ---------- disclosures (Share, Export markers): dark panel, blue left edge, blue caret ---------- */
+.sec details > summary.strip-cut {
+  background: var(--bezel-2) !important;
+  color: var(--phosphor) !important;
+  border-left: 3px solid var(--field);
+  padding: 0.45rem 1.5rem 0.45rem 0.6rem;
+  font-size: 0.75rem;
+}
+.sec details > summary.strip-cut::marker { color: var(--field); }
+.sec details > summary.strip-cut:hover { background: var(--bezel) !important; }
+
+/* ---------- breadcrumb: one line, long names ellipsize, the version never orphans ---------- */
+.sec nav[aria-label="Breadcrumb"] ol { flex-wrap: nowrap; min-width: 0; }
+.sec nav[aria-label="Breadcrumb"] li { min-width: 0; }
+.sec nav[aria-label="Breadcrumb"] li:last-child { flex-shrink: 0; max-width: 45%; }
+.sec nav[aria-label="Breadcrumb"] li a, .sec nav[aria-label="Breadcrumb"] li > span:last-child {
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%;
+}
+
+/* ---------- section tabs: scroll sideways on phones with a fade on the right ---------- */
+.sec .sec-tabs { scrollbar-width: none; }
+@media (max-width: 767px) {
+  .sec .sec-tabs { mask-image: linear-gradient(to right, #000 85%, transparent); padding-right: 2.5rem; }
 }
 
 /* ---------- motion: a feed switching on, no slams ---------- */

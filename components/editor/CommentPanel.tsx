@@ -60,8 +60,8 @@ export function CommentPanel({
 
   return (
     <aside aria-label="Comments" className="space-y-2">
-      <div className="flex items-center justify-between">
-        <h3 className="osd text-xl">
+      <div className="space-y-2">
+        <h3 className="label text-xs text-dim">
           {done} of {cm.comments.length} resolved
         </h3>
         <div role="tablist" className="flex gap-1">
@@ -135,7 +135,7 @@ export function CommentPanel({
             onSeek={onSeek}
           />
         ))}
-        {shown.length === 0 && cm.unsent.length === 0 && <li className="text-dim">Nothing here.</li>}
+        {shown.length === 0 && cm.unsent.length === 0 && <li className="text-sm text-dim">Nothing here.</li>}
       </ul>
     </aside>
   );

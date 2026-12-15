@@ -153,15 +153,19 @@ export function EditorShell({ transfers }: { transfers?: ReactNode }) {
   const inProjects = ["projects", "project", "edit", "iteration"].includes(route.view);
   return (
     <div className="sec sec-wall flex min-h-screen flex-col bg-ink text-phosphor">
-      <header className="wallpaper relative z-30 flex flex-wrap items-center justify-between gap-4 border-b-4 border-ink px-4 py-3 sm:px-6">
-        <div className="flex items-center gap-3">
+      <header className="wallpaper sec-edge relative z-30 flex flex-wrap items-center gap-x-4 gap-y-2 border-b-4 border-ink py-3">
+        <div className="flex shrink-0 items-center gap-3">
           <h1 className="text-3xl">
             <Ransom text="DualBladeX" />
           </h1>
           <span className="tag sec-cam hidden bg-ink text-sm text-phosphor sm:inline-block">Editor</span>
         </div>
-        <div className="flex flex-wrap items-center gap-4">
-          {me && <SearchBox />}
+        {me && (
+          <div className="ml-auto min-w-0">
+            <SearchBox />
+          </div>
+        )}
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:gap-4">
           {me && <TranscriberSwitch />}
           {me && <Bell role={me.role} />}
           {me?.role === "admin" && (
@@ -185,7 +189,7 @@ export function EditorShell({ transfers }: { transfers?: ReactNode }) {
       </header>
 
       {me && (
-        <nav aria-label="Editor sections" className="flex gap-2 overflow-x-auto border-b-2 border-phosphor bg-ink px-3 py-3 sm:px-5">
+        <nav aria-label="Editor sections" className="sec-edge sec-tabs flex gap-2 overflow-x-auto border-b-2 border-phosphor bg-ink py-3">
           {sections.map((s) => {
             const active = s.to.view === "projects" ? inProjects : s.to.view === route.view;
             return (
@@ -216,7 +220,7 @@ export function EditorShell({ transfers }: { transfers?: ReactNode }) {
 
       {me && <GoogleSignIn me={me} />}
 
-      <main className="min-w-0 flex-1 overflow-hidden px-3 py-5 sm:px-6 lg:px-8">
+      <main className="sec-edge min-w-0 flex-1 overflow-hidden py-5">
         <div className="mx-auto max-w-6xl space-y-4">
           {/* Always mounted, so the notice is announced when its text appears. */}
           <p role="status" className={notice?.arrived ? "toast-in border-2 border-amber bg-ink px-3 py-2 text-amber shadow-[4px_4px_0_var(--amber)]" : "sr-only"}>

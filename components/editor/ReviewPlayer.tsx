@@ -362,10 +362,11 @@ function Watch({ projectId, editId, iterationId, seekS, role, username, now = Da
 
   return (
     <section ref={area} className="space-y-3">
-      <header className="flex flex-wrap items-center gap-3">
+      <header className="space-y-2">
         <h2 tabIndex={-1} className="stencil tilt slam text-4xl">
           Version {it.version}
         </h2>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <CheckBadges checks={it.checks} />
         {partner && (
           <span className="label text-[11px] text-dim">
@@ -385,6 +386,7 @@ function Watch({ projectId, editId, iterationId, seekS, role, username, now = Da
             <OpenInDrive fileId={it.drive_file_id} />
           </>
         )}
+        </div>
       </header>
 
       {toast && <p role="status" className="toast-in border-2 border-amber px-3 py-1.5 text-amber">{toast}</p>}
