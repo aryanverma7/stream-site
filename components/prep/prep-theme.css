@@ -1,66 +1,47 @@
-/* Persona 4 look for /prep only: one system on a yellow field.
-   - Light context (the field): black condensed italic type, slanted black underline bars.
-   - Dark context (stat tiles, roadmap rows, Today rows): solid black bars skewed -12deg,
-     white text, a yellow invert on hover and when done, hard black offset shadows.
-   - TV touch (scanlines, static) only in the header band and the stat tiles.
-   Overriding the site's tokens per context re-themes every utility the page already uses. */
+/* Persona 4 look for /prep only: a dark "TV off" field, yellow as the accent.
+   - The field: near-black with faint static and a soft glow, nothing busy, for long study sessions.
+   - Bars (stat tiles, roadmap rows, Today rows): lighter charcoal parallelograms skewed -12deg,
+     a yellow left edge, hard offset shadows; yellow shadow on hover and when done.
+   - Yellow only for headings, progress, the done state, buttons, the header stripe and focus rings.
+   Overriding the site's tokens here re-themes every utility the page already uses. */
 
-/* light context: the page (a finished or hovered row switches back to it, below) */
 .p4 {
-  --paper: #0b0b06;
-  --dim: #4d4200;
-  --rec: #a3000c;
-  --amber: #6e4500;
-  --signal: #1d5a00;
-  --acc: #0b0b06;
-  --acc-fg: #ffd60a;
-  color: var(--paper);
-}
-/* dark context: black bars */
-.p4 .grid > .border-seam.bg-bezel,
-.p4 section.border:not([aria-label]),
-.p4 [aria-label="Today"] li {
-  --paper: #fffbe6;
-  --dim: #d9cf94;
+  --paper: #f2eee0;
+  --dim: #aaa48b;
   --rec: #ff6b6b;
   --amber: #ffc21a;
   --signal: #9be86a;
   --acc: #ffd60a;
-  --acc-fg: #0b0b06;
-  color: var(--paper);
-}
-
-.p4 {
-  --ink: #0b0b06;
+  --acc-fg: #0b0b08;
+  --ink: #0b0b08;
   --field: #ffd60a;
-  --field-hot: #ffe65c;
-  --field-deep: #c9a400;
-  --bezel-2: #11100a;
-  --seam: #4a4520;
+  --bg: #0d0d0a;
+  --card: #1e1d18;
+  --bezel-2: #16150f;
+  --seam: #4a4632;
   --skew: -12deg;
   position: relative;
   min-height: 100vh;
   overflow-x: clip;
+  color: var(--paper);
   font-family: var(--font-sans);
   font-weight: 500;
-  /* calm field: flat yellow, a soft light in the middle, bold black bands only at the edges */
+  /* a switched-off set: still static, very low contrast, and the last glow of the tube */
   background:
-    linear-gradient(90deg,
-      var(--ink) 0 10px, transparent 10px 16px, var(--ink) 16px 20px,
-      transparent 20px calc(100% - 20px),
-      var(--ink) calc(100% - 20px) calc(100% - 16px), transparent calc(100% - 16px) calc(100% - 10px), var(--ink) calc(100% - 10px)),
-    radial-gradient(ellipse at 50% 30%, #ffe14d 0%, transparent 70%),
-    var(--field);
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 .97  0 0 0 0 .85  0 0 0 .07 0'/></filter><rect width='180' height='180' filter='url(%23n)'/></svg>"),
+    radial-gradient(ellipse 70% 50% at 50% 25%, #1c1b15 0%, transparent 100%),
+    var(--bg);
   background-attachment: fixed;
 }
-@media (max-width: 639px) {
-  .p4 { background: linear-gradient(90deg, var(--ink) 0 5px, transparent 5px calc(100% - 5px), var(--ink) calc(100% - 5px)), var(--field); }
-}
 .p4 main { position: relative; z-index: 1; }
-.p4 ::selection { background: var(--ink); color: var(--field); }
+.p4 ::selection { background: var(--field); color: var(--ink); }
 
-/* ---------- header: big black title on yellow, a black TV band at the right ---------- */
-.p4 header { position: relative; padding-block: 0.5rem 1rem; }
+/* ---------- header: yellow title, a charcoal TV band at the right, a yellow stripe under it ---------- */
+.p4 header {
+  position: relative;
+  padding-block: 0.5rem 1rem;
+  background: linear-gradient(var(--field), var(--field)) left bottom / 100% 3px no-repeat;
+}
 .p4 header > * { position: relative; z-index: 1; }
 .p4 header::before,
 .p4 header::after {
@@ -76,12 +57,12 @@
 }
 .p4 header::before {
   background:
-    repeating-linear-gradient(0deg, rgb(255 214 10 / 0.07) 0 1px, transparent 1px 3px),
-    var(--ink);
+    repeating-linear-gradient(0deg, rgb(255 214 10 / 0.05) 0 1px, transparent 1px 3px),
+    var(--card);
 }
 .p4 header::after {
   background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 .9  0 0 0 0 .4  0 0 0 .5 0'/></filter><rect width='160' height='160' filter='url(%23n)'/></svg>");
-  opacity: 0.18;
+  opacity: 0.1;
   animation: p4-static 0.6s steps(4) infinite;
 }
 @keyframes p4-static {
@@ -92,7 +73,6 @@
 }
 /* save status sits on the band */
 .p4 header > p {
-  --rec: #ff6b6b;
   color: var(--field);
   font-family: var(--font-tag);
   text-transform: uppercase;
@@ -102,10 +82,11 @@
 }
 .p4 header > p.text-rec { color: var(--rec); }
 @media (max-width: 639px) {
-  /* phone: the band becomes a strip across the top, the status goes back on yellow */
-  .p4 header::before, .p4 header::after { left: -1rem; right: -1rem; width: auto; bottom: auto; height: 0.9rem; clip-path: none; }
+  /* phone: the band becomes a thin yellow strip across the top */
+  .p4 header::before, .p4 header::after { left: -1rem; right: -1rem; width: auto; bottom: auto; height: 0.5rem; clip-path: none; }
+  .p4 header::before { background: var(--field); }
+  .p4 header::after { display: none; }
   .p4 header { padding-top: 0.75rem; }
-  .p4 header > p { --rec: #a3000c; color: var(--paper); }
 }
 .p4 header div > p {
   margin-top: 0.6rem;
@@ -116,7 +97,7 @@
   font-size: 0.8rem;
 }
 
-/* ---------- headings: condensed italic black on yellow, slanted underline bar ---------- */
+/* ---------- headings: condensed italic; big ones yellow, small ones paper with a yellow bar ---------- */
 .p4 h1, .p4 h2, .p4 h3, .p4 .p4-phase {
   font-family: var(--font-stencil);
   font-weight: 400;
@@ -125,14 +106,15 @@
   color: var(--paper);
   line-height: 1;
 }
+.p4 h1, .p4 .p4-phase { color: var(--field); }
 .p4 h1, .p4 h2, .p4 h3 { width: fit-content; }
 .p4 h1::after, .p4 h2::after, .p4 h3::after, .p4 .p4-phase::after {
   content: "";
   display: block;
   width: calc(100% + 0.4em);
-  height: 5px;
+  height: 4px;
   margin-top: 0.15em;
-  background: var(--ink);
+  background: var(--field);
   transform: skewX(var(--skew));
   transform-origin: left;
 }
@@ -141,22 +123,24 @@
   letter-spacing: 0.01em;
   animation: p4-glitch 6s infinite;
 }
-.p4 h1::after { height: 0.16em; }
+/* the title's bar is short so the big yellow word stays the only large yellow */
+.p4 h1::after { width: 2.2em; height: 0.12em; }
 @keyframes p4-glitch {
   0%, 94%, 100% { transform: none; clip-path: none; }
   95% { transform: translate(-3px, 1px); clip-path: inset(0 0 45% 0); }
   97% { transform: translate(4px, -1px); clip-path: inset(55% 0 0 0); }
 }
 .p4 h2 { font-size: 1.7rem; margin-bottom: 0.8rem; }
+.p4 h2::after { width: 1.6em; }
 .p4 h3 { font-size: 1.15rem; letter-spacing: 0.03em; margin-bottom: 0.5rem; }
-.p4 h3::after { height: 3px; }
+.p4 h3::after { width: 1.6em; height: 3px; }
 .p4 .p4-phase {
   margin-top: 1.5rem;
   margin-bottom: 1rem;
   font-size: clamp(1.7rem, 4vw, 2.6rem);
   transition: transform 0.12s;
 }
-.p4 .p4-phase::after { width: 100%; height: 6px; }
+.p4 .p4-phase::after { width: 100%; height: 3px; opacity: 0.6; }
 .p4 .p4-phase:hover { transform: translateX(4px); }
 .p4 .p4-phase > span {
   font-family: var(--font-tag);
@@ -171,7 +155,7 @@
 .p4 section[aria-label] { border: 0; background: none; padding-inline: 0; }
 .p4 section[aria-label] + section[aria-label] { margin-top: 1.25rem; }
 
-/* ---------- black bars: one shape, a -12deg parallelogram behind the content ---------- */
+/* ---------- bars: one shape, a -12deg charcoal parallelogram behind the content ---------- */
 .p4 .grid > .border-seam.bg-bezel,
 .p4 section.border:not([aria-label]),
 .p4 [aria-label="Today"] li {
@@ -188,10 +172,10 @@
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: var(--ink);
+  background: var(--card);
   transform: skewX(var(--skew));
-  box-shadow: 4px 4px 0 rgb(0 0 0 / 0.35);
-  transition: background 0.12s, box-shadow 0.12s;
+  box-shadow: inset 4px 0 0 var(--field), inset 0 0 0 1px rgb(242 238 224 / 0.06), 4px 4px 0 #000;
+  transition: box-shadow 0.12s;
 }
 
 /* roadmap rows */
@@ -200,43 +184,37 @@
 /* an open row is tall: a skew would lean it far, so it gets a straight box with a cut corner */
 .p4 section.border:not([aria-label]):has(> .mt-2)::before {
   transform: none;
-  box-shadow: none;
+  box-shadow: inset 4px 0 0 var(--field), inset 0 0 0 1px rgb(242 238 224 / 0.06);
   clip-path: polygon(14px 0, 100% 0, calc(100% - 14px) 100%, 0 100%);
 }
-/* done: invert to yellow with a black edge and shadow */
-.p4 section.border:not([aria-label]):has(> div:first-child > input:checked) {
-  --paper: #0b0b06;
-  --dim: #4d4200;
-  --acc: #0b0b06;
-  --acc-fg: #ffd60a;
-  color: var(--paper);
-}
+/* done: a yellow frame and yellow shadow, the title struck through; no yellow fill */
 .p4 section.border:not([aria-label]):has(> div:first-child > input:checked)::before {
-  background: var(--field);
-  border: 3px solid var(--ink);
-  box-shadow: 6px 6px 0 var(--ink);
+  box-shadow: inset 0 0 0 2px var(--field), 5px 5px 0 rgb(255 214 10 / 0.35);
 }
-/* hover (closed rows): lifts, a yellow edge slides in, the title goes yellow */
+.p4 section.border:not([aria-label]):has(> div:first-child > input:checked) h4 {
+  color: var(--dim);
+  text-decoration: line-through 2px var(--field);
+}
+/* hover (closed rows): lifts, the edge widens, a yellow shadow drops in, the title goes yellow */
 .p4 section.border:not([aria-label]):not(:has(> .mt-2)):hover { transform: translate(-2px, -2px); }
-.p4 section.border:not([aria-label]):not(:has(> .mt-2)):hover::before { box-shadow: inset 8px 0 0 var(--field), 6px 6px 0 var(--ink); }
+.p4 section.border:not([aria-label]):not(:has(> .mt-2)):hover::before { box-shadow: inset 8px 0 0 var(--field), 6px 6px 0 rgb(255 214 10 / 0.45); }
 .p4 section.border:not([aria-label]):not(:has(> .mt-2)):hover h4 { color: var(--acc); }
-.p4 section.border:not([aria-label]):has(> div:first-child > input:checked) h4 { text-decoration: line-through 3px; }
 
 /* problem rows inside an open bar */
 .p4 li.border-t { border-color: var(--seam); padding-inline: 0.4rem; transition: background 0.12s, box-shadow 0.12s; }
-.p4 li.border-t:hover { background: rgb(255 214 10 / 0.1); box-shadow: inset 5px 0 0 var(--acc); }
+.p4 li.border-t:hover { background: rgb(255 214 10 / 0.07); box-shadow: inset 4px 0 0 var(--acc); }
 
 /* Today rows */
 .p4 [aria-label="Today"] li { margin: 0 0.5rem 0.45rem; padding: 0.35rem 0.9rem; }
 .p4 [aria-label="Today"] ul { margin-bottom: 0.9rem; }
 
-/* stat tiles: black bars with the CRT scanlines and a little static */
+/* stat tiles: charcoal bars with faint CRT scanlines and a little static */
 .p4 .grid > .border-seam.bg-bezel { padding: 0.9rem 1.4rem; margin-inline: 0.8rem; }
 .p4 .grid > .border-seam.bg-bezel::before {
   background:
-    repeating-linear-gradient(0deg, rgb(255 214 10 / 0.08) 0 1px, transparent 1px 3px),
-    var(--ink);
-  box-shadow: 6px 6px 0 rgb(0 0 0 / 0.35);
+    repeating-linear-gradient(0deg, rgb(255 214 10 / 0.04) 0 1px, transparent 1px 3px),
+    var(--card);
+  box-shadow: inset 4px 0 0 var(--field), inset 0 0 0 1px rgb(242 238 224 / 0.06), 6px 6px 0 #000;
 }
 .p4 .grid > .border-seam.bg-bezel::after {
   content: "";
@@ -245,7 +223,7 @@
   z-index: -1;
   transform: skewX(var(--skew));
   background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='1' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 .9  0 0 0 0 .4  0 0 0 .4 0'/></filter><rect width='120' height='120' filter='url(%23n)'/></svg>");
-  opacity: 0.12;
+  opacity: 0.06;
   pointer-events: none;
 }
 .p4 .grid > .border-seam.bg-bezel .text-xl.font-bold {
@@ -263,24 +241,24 @@
 /* small labels */
 .p4 .text-xs.text-dim:not(p) { text-transform: uppercase; letter-spacing: 0.1em; font-family: var(--font-tag); }
 .p4 .text-rec, .p4 .text-amber, .p4 .text-signal { font-family: var(--font-tag); letter-spacing: 0.05em; }
-.p4 span.bg-bezel-2 { background: none; border: 1px solid var(--dim); transform: skewX(var(--skew)); }
+.p4 span.bg-bezel-2 { background: none; border: 1px solid var(--seam); transform: skewX(var(--skew)); }
 
-/* progress: slanted track, black fill with moving yellow stripes */
-.p4 [role="progressbar"] { height: 0.6rem; background: rgb(0 0 0 / 0.16); transform: skewX(var(--skew)); }
+/* progress: slanted dark track, yellow fill with slow darker stripes */
+.p4 [role="progressbar"] { height: 0.6rem; background: rgb(242 238 224 / 0.1); transform: skewX(var(--skew)); }
 .p4 [role="progressbar"] > .bg-field {
   height: 100%;
-  background: repeating-linear-gradient(135deg, rgb(255 214 10 / 0.35) 0 6px, transparent 6px 12px) 0 0 / 17px 17px, var(--ink);
-  animation: p4-stripe 0.9s linear infinite;
+  background: repeating-linear-gradient(135deg, rgb(0 0 0 / 0.22) 0 6px, transparent 6px 12px) 0 0 / 17px 17px, var(--field);
+  animation: p4-stripe 1.6s linear infinite;
 }
 @keyframes p4-stripe { to { background-position: 17px 0, 0 0; } }
 
 /* ---------- controls ---------- */
 .p4 a { text-decoration-color: currentColor; }
 .p4 a:hover { text-decoration-thickness: 3px; }
-.p4 button.underline { text-decoration-color: currentColor; text-decoration-thickness: 2px; }
+.p4 button.underline { text-decoration-color: var(--field); text-decoration-thickness: 2px; }
 .p4 button.underline:hover:not(:disabled) { text-decoration-thickness: 4px; }
 
-/* solid buttons: skewed slab in the context's accent, inverts on hover */
+/* solid buttons: skewed yellow slab, inverts to dark with a yellow edge on hover */
 .p4 button.bg-field,
 .p4 button.bg-bezel-2,
 .p4 button.bg-rec {
@@ -291,7 +269,7 @@
   letter-spacing: 0.05em;
   font-size: 0.8rem;
   transform: skewX(var(--skew));
-  box-shadow: 3px 3px 0 rgb(0 0 0 / 0.35);
+  box-shadow: 3px 3px 0 #000;
   transition: background 0.1s, color 0.1s, transform 0.1s, box-shadow 0.1s;
 }
 .p4 button.bg-rec { background: #a3000c; color: #fffbe6; }
@@ -300,25 +278,25 @@
 .p4 button.bg-rec:hover:not(:disabled) {
   background: var(--acc-fg);
   color: var(--acc);
-  box-shadow: inset 0 0 0 2px var(--acc), 4px 4px 0 var(--ink);
+  box-shadow: inset 0 0 0 2px var(--acc), 4px 4px 0 rgb(255 214 10 / 0.45);
   transform: skewX(var(--skew)) translate(-2px, -2px);
 }
 
-/* fields: black boxes */
+/* fields: dark boxes on the field */
 .p4 input:not([type="checkbox"]), .p4 select, .p4 textarea {
   background: var(--bezel-2);
-  border: 2px solid var(--ink);
+  border: 2px solid var(--seam);
   border-radius: 0;
-  color: #fffbe6;
+  color: var(--paper);
   color-scheme: dark;
 }
-.p4 ::placeholder { color: #b9b08a; opacity: 1; }
+.p4 ::placeholder { color: #8f8a73; opacity: 1; }
 .p4 input:focus-visible, .p4 select:focus-visible, .p4 textarea:focus-visible, .p4 button:focus-visible, .p4 a:focus-visible {
   outline: 3px solid var(--acc);
   outline-offset: 2px;
 }
 
-/* checkboxes: skewed box in the context's accent, pops when ticked */
+/* checkboxes: skewed yellow-edged box, pops when ticked */
 .p4 input[type="checkbox"] {
   appearance: none;
   width: 1.3em; height: 1.3em;
