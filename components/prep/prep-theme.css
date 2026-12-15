@@ -341,8 +341,9 @@
 
 @media (prefers-reduced-motion: reduce) {
   .p4 header::after, .p4 h1, .p4 [role="progressbar"] > .bg-field,
-  .p4 .grid > .border-seam.bg-bezel .text-xl, .p4 input[type="checkbox"]:checked::after { animation: none; }
+  .p4 .grid > .border-seam.bg-bezel .text-xl.font-bold, .p4 input[type="checkbox"]:checked::after { animation: none; }
   .p4 input[type="checkbox"]:checked::after { transform: scale(1); }
-  .p4 section.border:not([aria-label]):hover, .p4 .p4-phase:hover { transform: none; }
+  /* same selectors as the hover rules, so these win on specificity */
+  .p4 section.border:not([aria-label]):not(:has(> .mt-2)):hover, .p4 .p4-phase:hover { transform: none; }
   .p4 button.bg-field:hover:not(:disabled), .p4 button.bg-bezel-2:hover:not(:disabled), .p4 button.bg-rec:hover:not(:disabled) { transform: skewX(var(--skew)); }
 }
