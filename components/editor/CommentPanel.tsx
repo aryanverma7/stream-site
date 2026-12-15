@@ -113,7 +113,7 @@ export function CommentPanel({
           </ul>
         </section>
       )}
-      <ul ref={list} onWheel={touch} onTouchMove={touch} onPointerDown={touch} className="max-h-[60vh] space-y-5 overflow-auto pb-4 pl-0.5 pr-2 pt-1">
+      <ul ref={list} onWheel={touch} onTouchMove={touch} onPointerDown={touch} className="max-h-[60vh] space-y-3 overflow-auto pb-4 pl-0.5 pr-2 pt-1">
         {cm.unsent
           .filter((e) => e.kind === "comment")
           .map((e) => (

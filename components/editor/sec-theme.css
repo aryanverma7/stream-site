@@ -118,7 +118,8 @@ html.sec body { background-image: none; background-color: var(--ink); }
 .sec [class*="shadow-[8px_8px_0"] { box-shadow: 0 0 0 1px var(--seam), 0 0 0 3px var(--bezel-2); }
 .sec .strip-cut { clip-path: none; }
 
-/* Speech bubbles: square, no offset. */
+/* Speech bubbles: plain square monitor cards, no comic tail, no offset. */
+.sec .bubble::after { display: none; }
 .sec .bubble-on { border-color: var(--field); box-shadow: none; }
 .sec .bubble-on::after { background: var(--field); }
 .sec .bubble-paper { border: 1px solid var(--seam); box-shadow: 0 0 0 3px var(--bezel-2); }
