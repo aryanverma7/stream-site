@@ -577,13 +577,13 @@ export function PrepPage() {
 
       {ROADMAP.map((phase) => (
         <section key={phase.id} className="mb-6">
-          <button data-nav className="mb-2 w-full text-left text-xl font-bold uppercase" aria-expanded={!collapsed[phase.id]} onClick={() => setCollapsed((c) => ({ ...c, [phase.id]: !c[phase.id] }))}>
+          <button data-nav className="p4-phase mb-2 w-full text-left text-xl font-bold uppercase" aria-expanded={!collapsed[phase.id]} onClick={() => setCollapsed((c) => ({ ...c, [phase.id]: !c[phase.id] }))}>
             {collapsed[phase.id] ? "▸" : "▾"} {phase.title} <span className="text-sm font-normal text-dim">{dates[phase.id]}</span>
           </button>
           {!collapsed[phase.id] &&
             phase.weeks.map((w) => (
               <div key={w.id} className="mb-3">
-                <h3 className="mb-1 text-sm uppercase text-dim">{w.title}</h3>
+                <h3 className="p4-week mb-1 text-sm uppercase text-dim">{w.title}</h3>
                 {w.blocks.map((b) => (
                   <div key={b.id} id={`b-${b.id}`}>
                     <BlockView block={b} items={data.items} filters={filters} onPatch={patch} />
