@@ -53,9 +53,12 @@ export function Bell({ role }: { role: "admin" | "editor" }) {
         aria-controls="bell-panel"
         aria-label={`Notifications (${bell.unseen} unseen)`}
         onClick={toggle}
-        className="menu-pop label relative border-2 border-ink px-3 py-1.5 text-xs text-ink hover:bg-ink hover:text-phosphor"
+        className="menu-pop label relative inline-flex items-center border-2 border-ink px-3 py-1.5 text-xs text-ink hover:bg-ink hover:text-phosphor"
       >
-        Bell
+        <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+          <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+        </svg>
         {bell.unseen > 0 && (
           <span aria-hidden="true" className="burst burst-white relative ml-1.5 inline-block min-w-5 bg-ink px-1 text-center text-[11px] text-phosphor">
             {bell.unseen}
