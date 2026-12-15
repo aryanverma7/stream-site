@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { PrepPage, STOPWATCH_KEY, readStopwatch, runMinutes } from "./PrepPage";
+import { PrepPage, STOPWATCH_KEY, dateCard, readStopwatch, runMinutes } from "./PrepPage";
 import { asFetchMock } from "@/lib/testUtils";
 
 let puts: { rev: number; data: { items: Record<string, { status?: string }> } }[] = [];
@@ -186,5 +186,17 @@ describe("PrepPage", () => {
     localStorage.removeItem(STOPWATCH_KEY);
     fireEvent(window, new StorageEvent("storage", { key: STOPWATCH_KEY, newValue: null }));
     expect(screen.getByRole("button", { name: "Start" })).toBeTruthy();
+  });
+});
+
+describe("dateCard", () => {
+  it("shows the day and counts down to 15 Jan", () => {
+    expect(dateCard("2026-12-15")).toEqual({ weekday: "Tue", date: 15, month: "Dec", countdown: "31 days to 15 Jan", weather: expect.any(String) });
+    // weather is a fixed pick per day and cycles through all four
+    expect(dateCard("2026-12-15").weather).toBe(dateCard("2026-12-15").weather);
+    expect(new Set(["2026-12-15", "2026-12-16", "2026-12-17", "2026-12-18"].map((d) => dateCard(d).weather)).size).toBe(4);
+    expect(dateCard("2027-01-14").countdown).toBe("1 day to 15 Jan");
+    expect(dateCard("2027-01-15").countdown).toBe("Applying today");
+    expect(dateCard("2027-02-01").countdown).toBe("Applying now");
   });
 });

@@ -61,6 +61,44 @@ function HoursInput({ value, onCommit }: { value: number; onCommit: (n: number) 
   return <input type="number" min={0.25} max={24} step={0.25} className="ml-1 w-16 bg-bezel-2 p-1" value={text ?? value} onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === "Enter" && commit()} />;
 }
 
+/** Applications open on this day (the owner's plan). */
+export const APPLY_DAY = "2027-01-15";
+
+/** The header's calendar card for a YYYY-MM-DD day: weekday, day, month and the countdown to APPLY_DAY. */
+export function dateCard(day: string) {
+  const d = new Date(`${day}T00:00:00Z`);
+  const n = Math.round((Date.parse(`${APPLY_DAY}T00:00:00Z`) - d.getTime()) / 864e5);
+  const fmt = (o: Intl.DateTimeFormatOptions, at = d) => at.toLocaleDateString("en-GB", { ...o, timeZone: "UTC" });
+  const apply = fmt({ day: "numeric", month: "short" }, new Date(`${APPLY_DAY}T00:00:00Z`));
+  return {
+    weekday: fmt({ weekday: "short" }),
+    date: d.getUTCDate(),
+    month: fmt({ month: "short" }),
+    countdown: n > 0 ? `${n} day${n === 1 ? "" : "s"} to ${apply}` : n === 0 ? "Applying today" : "Applying now",
+    // decoration only, like the game's calendar: a fixed pick per day, no forecast
+    weather: WEATHER[Math.floor(d.getTime() / 864e5) % WEATHER.length],
+  };
+}
+
+const WEATHER = ["sun", "cloud", "rain", "fog"] as const;
+
+/** Small line icon for the date card's weather (decorative). */
+function WeatherIcon({ kind }: { kind: (typeof WEATHER)[number] }) {
+  return (
+    <svg className="p4-date-weather" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+      {kind === "sun" && (
+        <>
+          <circle cx="12" cy="12" r="4.5" fill="currentColor" />
+          <path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8" />
+        </>
+      )}
+      {kind !== "sun" && kind !== "fog" && <path d="M7 16a4 4 0 1 1 .8-7.9A5 5 0 0 1 17.5 9 3.5 3.5 0 0 1 17 16Z" fill="currentColor" stroke="none" />}
+      {kind === "rain" && <path d="M8 19l-1 2.5M12 19l-1 2.5M16 19l-1 2.5" />}
+      {kind === "fog" && <path d="M4 8h13M6 12h14M3 16h12M8 20h10" />}
+    </svg>
+  );
+}
+
 export const STOPWATCH_KEY = "prep.stopwatch";
 
 /** The running timer saved in localStorage, or null when absent or malformed. */
@@ -356,6 +394,7 @@ export function PrepPage() {
   const patch = (id: string, p: Partial<ItemState>) => dispatch({ t: "item", id, patch: p });
   const set = <K extends keyof Filters>(k: K, v: Filters[K]) => setFilters((f) => ({ ...f, [k]: v }));
   const nextPhase = next && ROADMAP.find((p) => p.weeks.some((w) => w.blocks.includes(next)));
+  const card = dateCard(today);
 
   function exportJson() {
     const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
@@ -407,18 +446,33 @@ export function PrepPage() {
           <h1 className="text-3xl font-bold uppercase">Interview prep</h1>
           <p className="text-dim">SDE-2 roadmap · {Math.round(prog.pct)}% done · {h1(prog.remaining)} left</p>
         </div>
-        {!canEdit && <p className="text-dim">View only</p>}
-        {canEdit && (
-          <p role="status" className={save === "error" ? "text-rec" : "text-dim"}>
-            {save === "saving" ? "Saving…" : save === "error" ? "Not saved. " : "Saved"}
-            {save === "error" && (
-              <button className="underline" onClick={() => void retry()}>
-                Retry
-              </button>
-            )}
-          </p>
-        )}
+        <div className="p4-side">
+          <div className="p4-date">
+            <span className="p4-date-month">{card.month}</span>
+            <span className="p4-date-day">{card.date}</span>
+            <span className="p4-date-weekday">{card.weekday}</span>
+            <WeatherIcon kind={card.weather} />
+            <span className="p4-date-count">{card.countdown}</span>
+          </div>
+          {!canEdit && <p className="text-dim">View only</p>}
+          {canEdit && (
+            <p role="status" className={save === "error" ? "text-rec" : "text-dim"}>
+              {save === "saving" ? "Saving…" : save === "error" ? "Not saved. " : "Saved"}
+              {save === "error" && (
+                <button className="underline" onClick={() => void retry()}>
+                  Retry
+                </button>
+              )}
+            </p>
+          )}
+        </div>
       </header>
+
+      <div className="p4-ticker" aria-hidden="true">
+        {[0, 1].map((k) => (
+          <span key={k}>{Array(4).fill(next ? `Next up ◆ ${next.title} ◆ ${nextPhase?.title ?? ""} ◆ ${h1(next.hours)}` : "Everything is done ◆ go do mocks").join(" ✦ ")} ✦ </span>
+        ))}
+      </div>
 
       <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <div className="border border-seam bg-bezel p-3">
@@ -577,13 +631,13 @@ export function PrepPage() {
 
       {ROADMAP.map((phase) => (
         <section key={phase.id} className="mb-6">
-          <button data-nav className="mb-2 w-full text-left text-xl font-bold uppercase" aria-expanded={!collapsed[phase.id]} onClick={() => setCollapsed((c) => ({ ...c, [phase.id]: !c[phase.id] }))}>
+          <button data-nav className="p4-phase mb-2 w-full text-left text-xl font-bold uppercase" aria-expanded={!collapsed[phase.id]} onClick={() => setCollapsed((c) => ({ ...c, [phase.id]: !c[phase.id] }))}>
             {collapsed[phase.id] ? "▸" : "▾"} {phase.title} <span className="text-sm font-normal text-dim">{dates[phase.id]}</span>
           </button>
           {!collapsed[phase.id] &&
             phase.weeks.map((w) => (
               <div key={w.id} className="mb-3">
-                <h3 className="mb-1 text-sm uppercase text-dim">{w.title}</h3>
+                <h3 className="p4-week mb-1 text-sm uppercase text-dim">{w.title}</h3>
                 {w.blocks.map((b) => (
                   <div key={b.id} id={`b-${b.id}`}>
                     <BlockView block={b} items={data.items} filters={filters} onPatch={patch} />
