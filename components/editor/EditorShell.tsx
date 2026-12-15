@@ -6,6 +6,7 @@ import { parseHash, routeHash, useHashRoute, type Route } from "@/lib/useHashRou
 import { useEditorMe, type EditorMe } from "@/lib/useEditorMe";
 import { useCrumbNames } from "@/lib/useCrumbNames";
 import { Breadcrumb } from "./Breadcrumb";
+import { SecOsd } from "./SecOsd";
 import { ProjectsView } from "./ProjectsView";
 import { ProjectView } from "./ProjectView";
 import { EditView } from "./EditView";
@@ -267,6 +268,9 @@ export function EditorShell({ transfers }: { transfers?: ReactNode }) {
           )}
         </div>
       </main>
+      {/* the room's floor: a strip of damp carpet under a baseboard, decoration only */}
+      <div aria-hidden="true" className="sec-floor" />
+      <SecOsd />
       {transfers}
     </div>
   );
