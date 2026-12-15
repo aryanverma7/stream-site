@@ -49,7 +49,13 @@ html.sec body { background-image: none; background-color: var(--ink); }
 /* Headings: non-stencil Big Shoulders (the stencil cuts break short words); stencil is the logo's only.
    One heading style everywhere: no box, no tilt, no slam outline. */
 .sec .stencil, .sec .font-stencil { font-family: "Big Shoulders Display", "Arial Narrow", sans-serif; font-weight: 800; letter-spacing: 0.02em; line-height: 0.95; text-shadow: none; }
-.sec [tabindex="-1"]:focus, .sec [tabindex="-1"]:focus-visible { outline: none; box-shadow: none; }
+/* Page headings take focus on route change (tabIndex -1); the site's global :focus-visible outline is
+   !important, so this must be too, or every heading wears a white box. */
+.sec [tabindex="-1"]:focus, .sec [tabindex="-1"]:focus-visible { outline: none !important; box-shadow: none !important; }
+/* Page headings: a short blue bar under the word. */
+.sec h2.stencil[tabindex="-1"]::after {
+  content: ""; display: block; width: 2.5rem; height: 4px; margin-top: 0.35rem; background: var(--field);
+}
 .sec .label { font-family: var(--font-sans); font-weight: 700; letter-spacing: 0.08em; }
 /* VT323 is unreadable small: small dates/counts are Martian Mono; VT323 only for big camera data. */
 .sec .osd, .sec .font-osd { font-family: var(--font-mono); font-size: 0.8125rem; line-height: 1.25rem; letter-spacing: 0; font-variant-numeric: tabular-nums; }
@@ -221,6 +227,13 @@ html.sec body { background-image: none; background-color: var(--ink); }
 .sec .loader-star { border-radius: 9999px; clip-path: none; width: 0.8em; height: 0.8em; background: var(--rec); filter: none; animation: rec-blink 1.2s steps(1) infinite; }
 .sec .loader-star > span { display: none; }
 .sec .loader-word { text-shadow: none; animation: none; font-family: var(--font-osd); }
+
+/* ---------- buttons never wrap to two lines; date fields fill their label ---------- */
+.sec .menu-pop { white-space: nowrap; }
+.sec label > input[type="date"] { display: block; width: 100%; }
+
+/* ---------- danger dialogs: red only on the action and a top accent, not the whole frame ---------- */
+.sec .dialog-in.slab-alert::before { border-color: var(--seam); border-top: 3px solid var(--rec); }
 
 @media (prefers-reduced-motion: reduce) {
   .sec-cam::before, .sec .loader-star { animation: none !important; }
