@@ -127,7 +127,9 @@ describe("TransfersPanel", () => {
     store.list = [t({ state: "failed", version: null, message: "Drive is too full: needs 21.0 GB, 4.0 GB free" })];
     const { getByRole } = render(<TransfersPanel />);
     const panel = getByRole("complementary", { name: "Transfers" });
-    expect(within(panel).getByText("Drive is too full: needs 21.0 GB, 4.0 GB free")).toBeTruthy();
+    expect(
+      within(panel).getByText("Upload failed: Drive is too full: needs 21.0 GB, 4.0 GB free. Drop jett.mp4 again on the same video, clip or reel to retry."),
+    ).toBeTruthy();
     fireEvent.click(within(panel).getByRole("button", { name: "Dismiss jett.mp4" }));
     expect(dismissTransfer).toHaveBeenCalledWith("k");
   });
