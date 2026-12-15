@@ -45,6 +45,16 @@ describe("install", () => {
     await vi.waitFor(() => expect(unset).toHaveBeenCalledWith("scale"), { timeout: 3000 });
   });
 
+  it("reads the theme colours on each press, so a page re-themed after install gets its own", () => {
+    motion(false);
+    off = install();
+    document.body.innerHTML = "<button>Go</button>";
+    const read = vi.spyOn(window, "getComputedStyle");
+    document.querySelector("button")!.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    expect(read).toHaveBeenCalledWith(document.documentElement);
+    dispatchEvent(new PointerEvent("pointerup"));
+  });
+
   it("never squashes the scrub slider, so the seek point stays under the cursor", async () => {
     motion(false);
     off = install();

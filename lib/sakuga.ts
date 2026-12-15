@@ -232,6 +232,61 @@ export function slash(x: number, y: number, { len = 110, ang = -0.5, life = 0.42
   });
 }
 
+/* ---------- Backrooms variants, used while the page wears .sec (the editor) ---------- */
+const room = () => document.documentElement.classList.contains("sec");
+
+/** A fluorescent surge round a control: a glowing frame that stutters on, then fades. */
+export function surge(r: DOMRect, life = 0.45) {
+  const flick = [1, 0.15, 1, 0.45, 1];
+  add(life, (k) => {
+    const c = g!;
+    const o = (k < 0.5 ? flick[Math.min(flick.length - 1, Math.floor(k * 10))] : 1) * (1 - inn(clamp((k - 0.3) / 0.7)));
+    const pad = 2 + out(k) * 6;
+    c.save();
+    c.globalAlpha = o;
+    c.strokeStyle = P.fill;
+    c.lineWidth = 1.5;
+    c.shadowColor = P.accent;
+    c.shadowBlur = 14;
+    c.strokeRect(r.left - pad, r.top - pad, r.width + pad * 2, r.height + pad * 2);
+    c.restore();
+  });
+}
+
+/** The room shifting: thin torn slices across a control jump sideways, split red and blue. */
+export function tear(r: DOMRect, { n = 4, life = 0.28 } = {}) {
+  const bars = Array.from({ length: n }, () => ({ y: r.top + Math.random() * r.height, h: rnd(1.5, 4), dx: rnd(14), w: r.width * rnd(0.5, 1.2) }));
+  add(life, (k) => {
+    const c = g!, o = 1 - k;
+    c.save();
+    for (const b of bars) {
+      const x = r.left + b.dx * (1 - k) + (r.width - b.w) / 2;
+      c.globalAlpha = 0.55 * o;
+      c.fillStyle = "#ff3b30";
+      c.fillRect(x + 2, b.y, b.w, b.h);
+      c.fillStyle = P.accent;
+      c.fillRect(x - 2, b.y, b.w, b.h);
+      c.globalAlpha = 0.8 * o;
+      c.fillStyle = P.fill;
+      c.fillRect(x, b.y, b.w, Math.max(1, b.h * 0.5));
+    }
+    c.restore();
+  });
+}
+
+/** A pinch of static where a plain button was clicked. */
+export function speckle(x: number, y: number, { n = 10, s = 14, life = 0.3 } = {}) {
+  const dots = Array.from({ length: n }, () => ({ x: x + rnd(s), y: y + rnd(s), z: rnd(1.5, 3) }));
+  add(life, (k) => {
+    const c = g!;
+    c.save();
+    c.fillStyle = P.fill;
+    c.globalAlpha = (1 - k) * 0.8;
+    for (const d of dots) if (Math.random() > 0.4) c.fillRect(d.x, d.y, d.z, d.z);
+    c.restore();
+  });
+}
+
 /** Comic SFX: a word lands a size too big and wobbles while it stays. Anton caps, ink edge, red offset. */
 export function sfx(word: string, x: number, y: number, { size = 34, rot = -0.14, life = 0.9 } = {}) {
   const s = new Spring(0.2, 520, 17);
@@ -303,7 +358,10 @@ function onDown(e: PointerEvent) {
   if (slider) return dragSmoke(slider, e);
   const el = (e.target as Element).closest?.(PRESSABLE) as HTMLElement | null;
   if (!el || (el as HTMLButtonElement).disabled) return;
-  press(el, true);
+  // Read the colours per press: a page can re-theme after install (the editor puts .sec on <html>).
+  readPalette();
+  if (room()) press(el, true, { low: 0.97, wide: 0.08 }); // the Backrooms barely give: no cartoon squash
+  else press(el, true);
   const up = () => {
     press(el, false);
     removeEventListener("pointerup", up);
@@ -317,7 +375,7 @@ function dragSmoke(el: HTMLElement, e0: PointerEvent) {
   let lx = e0.clientX, lt = performance.now(), quiet = 0;
   const move = (e: PointerEvent) => {
     const now = performance.now(), v = Math.abs(e.clientX - lx) / Math.max(1, now - lt);
-    if (v > 0.6 && now - quiet > 90) {
+    if (v > 0.6 && now - quiet > 90 && !room()) {
       puff(e.clientX - Math.sign(e.clientX - lx) * 10, e.clientY, { size: 7, n: 3, life: 0.5, vy: -10 });
       quiet = now;
     }
@@ -326,7 +384,7 @@ function dragSmoke(el: HTMLElement, e0: PointerEvent) {
   };
   // a touch scrub that turns into a pan ends in pointercancel, not pointerup: no slash, but stop listening
   const end = (e: PointerEvent) => {
-    if (e.type === "pointerup") slash(e.clientX, centre(el).y, { len: 46, thick: 8, life: 0.34 });
+    if (e.type === "pointerup" && !room()) slash(e.clientX, centre(el).y, { len: 46, thick: 8, life: 0.34 });
     removeEventListener("pointermove", move);
     removeEventListener("pointerup", end);
     removeEventListener("pointercancel", end);
@@ -338,6 +396,18 @@ function dragSmoke(el: HTMLElement, e0: PointerEvent) {
 
 function onClick(e: MouseEvent) {
   const t = e.target as Element;
+  if (room()) {
+    const hit = t.closest?.('[role="tab"], .menu-pop, button.wallpaper, a.wallpaper') as HTMLButtonElement | null;
+    if (hit && !hit.disabled) {
+      const c = centre(hit);
+      if (hit.matches(".wallpaper")) surge(c.r);
+      tear(c.r, { n: hit.matches(".wallpaper") ? 5 : 3 });
+      return;
+    }
+    const plain = t.closest?.("button") as HTMLButtonElement | null;
+    if (plain && !plain.disabled && e.detail > 0) speckle(e.clientX, e.clientY);
+    return;
+  }
   const tab = t.closest?.('[role="tab"], .menu-pop');
   if (tab) {
     const c = centre(tab);
@@ -364,6 +434,10 @@ function onChange(e: Event) {
   const box = e.target as HTMLInputElement;
   if (box.type !== "checkbox") return;
   const c = centre(box);
+  if (room()) {
+    if (box.checked) surge(c.r, 0.35);
+    return;
+  }
   if (box.checked) {
     burst(c.x, c.y, { r: 20, spikes: 9, life: 0.3 });
     sfx("CHECK!", c.x + 30, c.y - 14, { size: 18, life: 0.7 });
@@ -379,6 +453,10 @@ function onAdded(list: MutationRecord[]) {
       if (!toast) continue;
       const r = toast.getBoundingClientRect();
       if (!r.width) continue;
+      if (room()) {
+        tear(r, { n: 4 });
+        continue;
+      }
       burst(r.left, r.top + r.height / 2, { r: 22, spikes: 9, life: 0.3 });
       sfx("!", r.left - 2, r.top - 4, { size: 26, life: 0.6 });
     }
