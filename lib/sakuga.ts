@@ -315,7 +315,7 @@ export function sfx(word: string, x: number, y: number, { size = 34, rot = -0.14
 
 // ------------------------------------------------------------ controls
 /** Squash flat while held, overshoot on release. Uses `scale`/`rotate`, so a CSS transform (skew, menu lean) still applies. */
-const squashes = new WeakMap<HTMLElement, { s: Spring; pop: Spring; step: (dt: number) => boolean }>();
+const squashes = new WeakMap<HTMLElement, { s: Spring; pop: Spring; wide: number; step: (dt: number) => boolean }>();
 export function press(el: HTMLElement, down: boolean, { low = 0.86, wide = 0.45 } = {}) {
   if (calm) {
     // reduced motion may have turned on mid-hold: a release still lets go of the squash
@@ -330,16 +330,17 @@ export function press(el: HTMLElement, down: boolean, { low = 0.86, wide = 0.45 
   let q = squashes.get(el);
   if (!q) {
     const s = new Spring(1, 520, 15), pop = new Spring(1, 300, 12);
-    const step = (dt: number) => {
+    const step = (dt: number): boolean => {
       const y = s.step(dt), p = pop.step(dt);
       const still = Math.abs(y - 1) < 0.001 && Math.abs(s.v) < 0.01 && Math.abs(p - 1) < 0.001 && Math.abs(pop.v) < 0.01;
       if (still) el.style.removeProperty("scale");
-      else el.style.setProperty("scale", `${((1 + (1 - y) * wide) * p).toFixed(4)} ${(y * p).toFixed(4)}`);
+      else el.style.setProperty("scale", `${((1 + (1 - y) * q!.wide) * p).toFixed(4)} ${(y * p).toFixed(4)}`);
       return !still;
     };
-    q = { s, pop, step };
+    q = { s, pop, wide, step };
     squashes.set(el, q);
   }
+  q.wide = wide; // per press: the same button can be pressed under another theme later
   q.s.to = down ? low : 1;
   if (!down) q.pop.v += 3; // the release kick
   frames.add(q.step);
@@ -433,6 +434,7 @@ function onClick(e: MouseEvent) {
 function onChange(e: Event) {
   const box = e.target as HTMLInputElement;
   if (box.type !== "checkbox") return;
+  readPalette(); // a keyboard toggle never went through onDown
   const c = centre(box);
   if (room()) {
     if (box.checked) surge(c.r, 0.35);
@@ -453,6 +455,7 @@ function onAdded(list: MutationRecord[]) {
       if (!toast) continue;
       const r = toast.getBoundingClientRect();
       if (!r.width) continue;
+      readPalette();
       if (room()) {
         tear(r, { n: 4 });
         continue;

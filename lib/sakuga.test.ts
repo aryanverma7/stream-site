@@ -23,6 +23,8 @@ describe("install", () => {
   afterEach(() => {
     off?.();
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    document.documentElement.classList.remove("sec");
     document.body.innerHTML = "";
   });
 
@@ -52,6 +54,21 @@ describe("install", () => {
     const read = vi.spyOn(window, "getComputedStyle");
     document.querySelector("button")!.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
     expect(read).toHaveBeenCalledWith(document.documentElement);
+    dispatchEvent(new PointerEvent("pointerup"));
+  });
+
+  it("barely presses in under the editor's Backrooms theme, no cartoon squash", async () => {
+    motion(false);
+    off = install();
+    document.documentElement.classList.add("sec");
+    document.body.innerHTML = "<button>Go</button>";
+    const b = document.querySelector("button")!;
+    const set = vi.spyOn(b.style, "setProperty");
+    b.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    await new Promise((r) => setTimeout(r, 120));
+    const [sx, sy] = String(set.mock.calls.at(-1)![1]).split(" ").map(Number);
+    expect(sy).toBeGreaterThan(0.95);
+    expect(sx).toBeLessThan(1.01);
     dispatchEvent(new PointerEvent("pointerup"));
   });
 
