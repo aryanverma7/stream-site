@@ -835,7 +835,7 @@ export function LoadingScreen({ progress, sources, reconnecting }: { progress: s
                 const state = what === x ? "is-now" : seen.has(x) ? "is-done" : "";
                 return (
                   <li key={x} className={state}>
-                    {x}
+                    {x}: {state === "is-now" ? "working" : state === "is-done" ? "done" : "waiting"}
                   </li>
                 );
               })}

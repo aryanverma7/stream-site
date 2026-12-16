@@ -702,10 +702,11 @@ a.p3r-badge { text-decoration: underline; text-underline-offset: 2px; }
 .p3r-src-bar { height: 6px; background: var(--line); overflow: hidden; }
 .p3r-src-bar i { display: block; height: 100%; background: var(--blue); transition: width 300ms var(--ease); }
 .p3r-src-num { text-align: right; color: var(--fg2); font-size: 0.875rem; font-variant-numeric: tabular-nums; }
-.p3r-later { list-style: none; margin: 1rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.5rem; }
-.p3r-later li { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.25rem 0.7rem; border: 2px solid var(--line); font-size: 0.875rem; color: var(--fg2); }
-.p3r-later li::before { content: ""; width: 0.55rem; height: 0.55rem; border: 2px solid currentColor; }
-.p3r-later li.is-now { border-color: var(--ink); color: var(--ink); }
+/* Status, not controls: plain text with a round dot, no box. */
+.p3r-later { list-style: none; margin: 1rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.4rem 1.25rem; }
+.p3r-later li { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.875rem; color: var(--fg2); }
+.p3r-later li::before { content: ""; width: 0.6rem; height: 0.6rem; border-radius: 50%; border: 2px solid currentColor; }
+.p3r-later li.is-now { color: var(--ink); font-weight: 600; }
 .p3r-later li.is-now::before { background: var(--red); border-color: var(--red); animation: p3r-pulse 1.2s steps(2) infinite; }
 .p3r-later li.is-done::before { background: var(--blue); border-color: var(--blue); }
 @keyframes p3r-pulse { 50% { opacity: 0.35; } }
