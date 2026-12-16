@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import { errorLabel, FlatsPage, LoadingScreen } from "./FlatsPage";
+import { errorLabel, FlatsPage, LoadingScreen, moonPath, moonPhase } from "./FlatsPage";
 import { FlatCard } from "./FlatCard";
 import type { Listing } from "@/lib/useFlatSearch";
 import { asFetchMock } from "@/lib/testUtils";
@@ -261,5 +261,20 @@ describe("LoadingScreen", () => {
     const bad = screen.getByRole("complementary", { name: "Sites not searched" });
     expect(bad.textContent).toMatch(/NoBroker.*blocked by the site/);
     expect(bad.textContent).toMatch(/SquareYards.*Hourly page limit reached/);
+  });
+});
+
+describe("moon phase", () => {
+  it("names known phases", () => {
+    // 2024-04-08 total solar eclipse (new moon), 2024-04-23 23:49 UTC full moon, 2026-12-16 between the 9 Dec new moon and the 24 Dec full moon.
+    expect(moonPhase(new Date(Date.UTC(2024, 3, 8, 18))).name).toBe("New moon");
+    expect(moonPhase(new Date(Date.UTC(2024, 3, 23, 23, 49))).name).toBe("Full moon");
+    expect(moonPhase(new Date(Date.UTC(2026, 11, 16, 12))).name).toBe("First quarter");
+  });
+
+  it("draws nothing at new moon, a whole disc at full, the right half at first quarter", () => {
+    expect(moonPath(0)).toBe("M10 0A10 10 0 0 1 10 20A10 10 0 0 0 10 0Z");
+    expect(moonPath(0.5)).toBe("M10 0A10 10 0 0 0 10 20A10 10 0 0 0 10 0Z");
+    expect(moonPath(0.25)).toBe("M10 0A10 10 0 0 1 10 20A0 10 0 0 1 10 0Z");
   });
 });
