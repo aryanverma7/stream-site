@@ -152,6 +152,13 @@ for (const [vw, vh, tag] of [[1440, 900, "desk"], [390, 844, "phone"]]) {
     }
     await p.screenshot({ path: path.join(SHOTS, `${name}.png`), fullPage: true });
     console.log("shot", name);
+    if (view === "results") {
+      // The sky is position:fixed; a full-page shot stretches only the first viewport. A real scroll keeps it.
+      await p.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+      await p.waitForTimeout(400);
+      await p.screenshot({ path: path.join(SHOTS, `${name}-bottom.png`) });
+      console.log("shot", `${name}-bottom`);
+    }
     await ctx.close();
   }
 }

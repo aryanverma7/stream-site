@@ -67,39 +67,57 @@
     linear-gradient(118deg, transparent 44%, rgba(210, 248, 255, 0.09) 47%, transparent 50%),
     linear-gradient(118deg, transparent 60%, rgba(210, 248, 255, 0.1) 67%, transparent 75%);
 }
+/* Moon position is shared with its reflection on the water (--moon-x: centre from the right edge). */
+.p3r-sky { --moon-w: 22vmin; --moon-x: calc(12vw + 11vmin); }
 .p3r-moon {
   position: absolute;
   top: 9vh;
-  right: 12vw;
-  width: 22vmin;
+  right: calc(var(--moon-x) - var(--moon-w) / 2);
+  width: var(--moon-w);
   aspect-ratio: 1;
   border-radius: 50%;
-  background: radial-gradient(circle at 42% 40%, #fbfeff 0%, #def5ff 55%, #b9e8ff 72%, rgba(185, 232, 255, 0.6) 100%);
-  box-shadow: 0 0 6vmin 2vmin rgba(225, 248, 255, 0.35), 0 0 22vmin 10vmin rgba(160, 236, 255, 0.22);
-  opacity: 0.45;
+  /* Faint maria over a disc lit from the upper left. */
+  background:
+    radial-gradient(ellipse 26% 20% at 36% 56%, rgba(130, 170, 210, 0.16), transparent),
+    radial-gradient(ellipse 16% 13% at 62% 32%, rgba(130, 170, 210, 0.13), transparent),
+    radial-gradient(ellipse 20% 15% at 60% 66%, rgba(130, 170, 210, 0.1), transparent),
+    radial-gradient(circle at 36% 34%, #fbfeff 0%, #e6f7ff 42%, #bfe3f8 78%, #93c7ea 100%);
+  box-shadow:
+    0 0 3vmin 0.5vmin rgba(240, 252, 255, 0.6),
+    0 0 12vmin 5vmin rgba(170, 236, 255, 0.32),
+    0 0 36vmin 16vmin rgba(120, 210, 255, 0.16);
+  opacity: 0.78;
 }
-/* The water: a horizon line low down, darker below, and the moon's reflection broken into short strokes. */
+/* The water: no hard horizon line; it darkens gradually, with the moon's reflection as a soft column of broken strokes. */
 .p3r-sea {
   position: absolute;
   left: 0;
   right: 0;
   bottom: 0;
-  height: 22vh;
-  border-top: 1px solid rgba(210, 248, 255, 0.35);
-  background: linear-gradient(180deg, rgba(150, 230, 255, 0.16) 0, rgba(6, 22, 70, 0.45) 35%, rgba(3, 12, 38, 0.75) 100%);
+  height: 30vh;
+  background: linear-gradient(180deg, transparent 0, rgba(150, 230, 255, 0.06) 18%, rgba(6, 22, 70, 0.35) 50%, rgba(3, 12, 38, 0.65) 100%);
 }
 .p3r-sea::before {
   content: "";
   position: absolute;
-  top: 0;
+  top: 18%;
   bottom: 0;
-  right: calc(12vw + 4vmin);
-  width: 14vmin;
-  background: repeating-linear-gradient(180deg, rgba(235, 250, 255, 0.55) 0 2px, transparent 2px 9px);
+  right: calc(var(--moon-x) - 9vmin);
+  width: 18vmin;
+  background:
+    repeating-linear-gradient(180deg, rgba(235, 250, 255, 0.7) 0 2px, transparent 2px 8px),
+    linear-gradient(90deg, transparent, rgba(220, 248, 255, 0.4), transparent);
   mask-image: radial-gradient(ellipse 50% 100% at 50% 0, #000 0, transparent 100%);
-  opacity: 0.5;
+  filter: blur(0.6px);
+  opacity: 0.6;
 }
-.p3r-water { position: absolute; inset: 0; opacity: 0.2; }
+/* Faint light on water: strongest at the top and the edges, almost gone behind the content column. */
+.p3r-water {
+  position: absolute;
+  inset: 0;
+  opacity: 0.08;
+  mask-image: radial-gradient(ellipse 60% 55% at 50% 60%, rgba(0, 0, 0, 0.15) 0, rgba(0, 0, 0, 0.5) 60%, #000 100%);
+}
 .p3r-drift {
   position: absolute;
   left: 0;
@@ -113,8 +131,8 @@
     radial-gradient(circle at 63% 86%, transparent 0 6px, rgba(225, 250, 255, 0.95) 6px 7px, transparent 8px),
     radial-gradient(circle at 78% 14%, rgba(225, 250, 255, 0.95) 0 2px, transparent 3px),
     radial-gradient(circle at 91% 57%, transparent 0 3px, rgba(225, 250, 255, 0.95) 3px 4px, transparent 5px),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='384' height='384'%3E%3Cfilter id='c' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='turbulence' baseFrequency='.012 .02' numOctaves='2' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .85 0 0 0 0 .97 0 0 0 0 1 -7 0 0 0 1'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23c)'/%3E%3C/svg%3E");
-  background-size: 768px 768px, 768px 768px, 768px 768px, 768px 768px, 768px 768px, 768px 768px, 384px 384px;
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='384' height='384'%3E%3Cfilter id='c' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='turbulence' baseFrequency='.012 .02' numOctaves='2' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .85 0 0 0 0 .97 0 0 0 0 1 -7 0 0 0 1'/%3E%3CfeGaussianBlur stdDeviation='1.4'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23c)'/%3E%3C/svg%3E");
+  background-size: 768px 768px, 768px 768px, 768px 768px, 768px 768px, 768px 768px, 768px 768px, 768px 768px;
   animation: p3r-drift 90s linear infinite;
   will-change: transform;
 }
@@ -749,5 +767,8 @@ a.p3r-badge { text-decoration: underline; text-underline-offset: 2px; }
   .p3r-body { padding: 0.75rem 0.85rem 0.85rem; }
   .p3r-tag { font-size: 1.6rem; }
   .p3r-date { order: 2; margin-left: 0; }
+  /* Low over the water, clear of the date strip at the top. */
+  .p3r-sky { --moon-w: 30vmin; --moon-x: calc(8vw + 15vmin); }
+  .p3r-moon { top: auto; bottom: calc(30vh * 0.82); }
   .p3r-viewname { font-size: 2rem; }
 }
