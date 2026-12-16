@@ -471,6 +471,10 @@
 }
 .p3r-tools > select, .p3r-tools > input { flex: 1 1 12rem; }
 .p3r-tools > .p3r-chip { flex: none; }
+/* Phone: sort and filter each a full-width row, Show hidden under them, so no word is cut. */
+@media (max-width: 640px) {
+  .p3r .p3r-tools > select, .p3r .p3r-tools > input { flex: 1 1 100%; width: 100%; min-width: 0; max-width: none; }
+}
 .p3r-cards { display: grid; gap: 1.25rem; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); }
 /* A card: flat paper with one sharp angled cut (top right). Hover or focus: it steps up and the price goes onto the red slash. */
 .p3r-frame {
