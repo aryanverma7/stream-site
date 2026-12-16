@@ -169,15 +169,13 @@ function Finder({ me }: { me: FlatMe }) {
   return (
     <>
       <div className="p3r-top">
-        {me.role === "admin" ? (
-          <a href="/admin" className="p3r-back">
-            ‹ Control room
-          </a>
-        ) : (
-          <span />
-        )}
         <DateStrip />
         <div className="p3r-who">
+          {me.role === "admin" && (
+            <a href="/admin" className="p3r-back">
+              Control room
+            </a>
+          )}
           <span>{me.username}</span>
           <form method="post" action="/auth/logout">
             <button type="submit" className="p3r-small">
@@ -216,7 +214,7 @@ function Finder({ me }: { me: FlatMe }) {
         )}
         {view === "results" && (
           <>
-            <ViewBar heading={heading} name="Results" back="‹ Search" onBack={() => go("search")} />
+            <ViewBar heading={heading} name="Results" back="‹ Change search" onBack={() => go("search")} />
             <Results
               job={s.job}
               error={s.error}
@@ -241,6 +239,7 @@ function Finder({ me }: { me: FlatMe }) {
               marks={marks}
               extra={extra}
               onOpen={(l) => open(l, "results")}
+              onSearch={() => go("search")}
             />
           </>
         )}
@@ -255,7 +254,7 @@ function Finder({ me }: { me: FlatMe }) {
             <h2 ref={heading} tabIndex={-1} className="p3r-viewname">
               Lists
             </h2>
-            <Lists marks={marks} tab={tab} setTab={setTab} extra={extra} onOpen={(l) => open(l, "lists")} />
+            <Lists marks={marks} tab={tab} setTab={setTab} extra={extra} onOpen={(l) => open(l, "lists")} onFind={() => go("search")} />
           </>
         )}
         {view === "household" && (
@@ -280,21 +279,27 @@ function Finder({ me }: { me: FlatMe }) {
 }
 
 /** The household's lists, one tab each with its count; a mark changes them at once. */
-function Lists({ marks, tab, setTab, extra, onOpen }: { marks: FlatMarks; tab: ListKind; setTab: (k: ListKind) => void; extra: (l: Listing, clearDislike?: boolean) => ReactNode; onOpen: (l: Listing) => void }) {
+const LIST_EMPTY: Record<string, string> = {
+  liked: "Like a flat in the results and it lands here.",
+  disliked: "Flats someone marked Not for us land here, hidden from the results.",
+  called: "Mark called on a flat once you have phoned it.",
+};
+
+function Lists({ marks, tab, setTab, extra, onOpen, onFind }: { marks: FlatMarks; tab: ListKind; setTab: (k: ListKind) => void; extra: (l: Listing, clearDislike?: boolean) => ReactNode; onOpen: (l: Listing) => void; onFind: () => void }) {
   const { lists, readAt, error, retry } = useFlatLists(marks.version);
   const of = (k: ListKind) => (lists[k] ?? []).map((l) => ({ ...marks.view(l, readAt), hidden: false })).filter((l) => inList(l, k));
   const items = LIST_KINDS.map(([k, label]) => [k, `${label} (${lists[k] ? of(k).length : "…"})`] as [ListKind, string]);
   const shown = of(tab);
   return (
     <section aria-label="Lists">
-      <Menu small label="Lists" items={items} value={tab} onPick={setTab} />
+      <div className="p3r-tabs">
+        <Menu small label="Lists" items={items} value={tab} onPick={setTab} />
+      </div>
       {error && <ReadError what="your lists" error={error} onRetry={retry} />}
       {!lists[tab] && !error ? (
         <WidgetLoader label="Reading your lists…" className="p3r-wl" />
       ) : lists[tab] && shown.length === 0 ? (
-        <p className="p3r-note" style={{ marginTop: "1rem" }}>
-          Nothing here yet.
-        </p>
+        <Empty text="Nothing here yet." line={LIST_EMPTY[tab] ?? "Mark flats in the results and they land here."} action="Find flats" onAction={onFind} />
       ) : (
         <div className="p3r-cards" style={{ marginTop: "1rem" }}>
           {shown.map((l, i) => (
@@ -303,6 +308,21 @@ function Lists({ marks, tab, setTab, extra, onOpen }: { marks: FlatMarks; tab: L
         </div>
       )}
     </section>
+  );
+}
+
+/** An empty or stopped state: what happened, what to do next, and the button for it. */
+function Empty({ text, line, action, onAction }: { text: ReactNode; line?: ReactNode; action?: string; onAction?: () => void }) {
+  return (
+    <div className="p3r-empty p3r-in">
+      <p className="p3r-empty-h">{text}</p>
+      {line && <p className="p3r-note">{line}</p>}
+      {action && onAction && (
+        <button type="button" className="p3r-small is-main" onClick={onAction}>
+          {action}
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -404,7 +424,7 @@ function DateStrip() {
   return (
     <p className="p3r-date">
       <time dateTime={`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`}>
-        <b>{now.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</b> {now.toLocaleDateString("en-GB", { weekday: "short" })}
+        <b>{now.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</b> <span>{now.toLocaleDateString("en-GB", { weekday: "short" })}</span>
       </time>
       <svg className="p3r-date-moon" viewBox="-1 -1 22 22" aria-hidden="true">
         <circle cx="10" cy="10" r="10" />
@@ -529,8 +549,14 @@ function SearchPanel({ options, query: q, setQuery, error, sessionExpired, keysM
         onSearch();
       }}
     >
-      <Menu label="Rent or buy" items={[["rent", "Rent"], ["buy", "Buy"]]} value={q.mode} onPick={(m) => setQuery({ mode: m, ...(m === "buy" ? { tenant: null } : {}) })} />
-      <Menu small label="Search by" items={[["areas", "Areas"], ["commute", "Between two offices"]]} value={q.search_mode} onPick={(m) => setQuery({ search_mode: m })} />
+      <div className="p3r-choose">
+        <span className="p3r-label" aria-hidden="true">Looking to</span>
+        <Menu label="Rent or buy" items={[["rent", "Rent"], ["buy", "Buy"]]} value={q.mode} onPick={(m) => setQuery({ mode: m, ...(m === "buy" ? { tenant: null } : {}) })} />
+      </div>
+      <div className="p3r-choose">
+        <span className="p3r-label" aria-hidden="true">Search by</span>
+        <Menu small label="Search by" items={[["areas", "Areas"], ["commute", "Between two offices"]]} value={q.search_mode} onPick={(m) => setQuery({ search_mode: m })} />
+      </div>
 
       <Field label="City">
         <Suggest kind="city" label="City" placeholder="Bangalore" value={q.city} onChange={(v) => setQuery({ city: v })} />
@@ -781,6 +807,7 @@ export function LoadingScreen({ progress, sources, reconnecting }: { progress: s
                   </li>
                 ))}
               </ul>
+              <p className="p3r-srcbad-n">The other sites carry on. Search again later to include these.</p>
             </aside>
           )}
         </div>
@@ -813,6 +840,7 @@ function Results({
   marks,
   extra,
   onOpen,
+  onSearch,
 }: {
   job: FlatJob | null;
   error: string | null;
@@ -829,9 +857,10 @@ function Results({
   marks: FlatMarks;
   extra: (l: Listing) => ReactNode;
   onOpen: (l: Listing) => void;
+  onSearch: () => void;
 }) {
   const commute = !!job?.result?.offices?.length;
-  if (!job) return <p className="p3r-note">No search yet.</p>;
+  if (!job) return <Empty text="No search yet." line="Set the city, areas and budget, then Search." action="Start a search" onAction={onSearch} />;
   if (job.status === "running") return <LoadingScreen progress={job.progress} sources={job.sources} reconnecting={reconnecting} />;
   if (job.status === "failed" || !job.result) {
     return (
@@ -845,6 +874,14 @@ function Results({
             </>
           )}
         </p>
+        {!sessionExpired && (
+          <>
+            <p className="p3r-note">Nothing was lost: change the search or run it again.</p>
+            <button type="button" className="p3r-small is-main" style={{ marginTop: "0.75rem" }} onClick={onSearch}>
+              Back to the search
+            </button>
+          </>
+        )}
       </section>
     );
   }
@@ -885,34 +922,37 @@ function Results({
                   </li>
                 ))}
               </ul>
+              <p className="p3r-srcbad-n">What the other sites found is below. Search again later to retry these.</p>
             </aside>
           )}
         </div>
-        <div className="p3r-tools">
-          <select aria-label="Sort" value={by} onChange={(e) => setSort(e.target.value as SortKey)}>
-            {SORTS.map(([v, l]) => (
-              <option key={v} value={v}>
-                Sort: {v === "sent" && commute ? "Best commute" : l}
-              </option>
-            ))}
-          </select>
-          <input type="text" placeholder="Filter: society, locality…" aria-label="Filter results" value={text} onChange={(e) => setText(e.target.value)} />
-        </div>
-        {(hiddenN > 0 || showHidden) && (
-          <button type="button" className="p3r-chip" aria-pressed={showHidden} onClick={() => setShowHidden(!showHidden)}>
-            Show hidden ({hiddenN})
-          </button>
-        )}
         {error && (
           <p className="p3r-error" role="alert">
             {error}
           </p>
         )}
       </div>
+      <div className="p3r-tools" role="group" aria-label="Sort and filter">
+        <select aria-label="Sort" value={by} onChange={(e) => setSort(e.target.value as SortKey)}>
+          {SORTS.map(([v, l]) => (
+            <option key={v} value={v}>
+              Sort: {v === "sent" && commute ? "Best commute" : l}
+            </option>
+          ))}
+        </select>
+        <input type="text" placeholder="Filter: society, locality…" aria-label="Filter results" value={text} onChange={(e) => setText(e.target.value)} />
+        {(hiddenN > 0 || showHidden) && (
+          <button type="button" className="p3r-chip" aria-pressed={showHidden} onClick={() => setShowHidden(!showHidden)}>
+            Show hidden ({hiddenN})
+          </button>
+        )}
+      </div>
       {shown.length === 0 ? (
-        <p className="p3r-note" style={{ marginTop: "1rem" }}>
-          Nothing matched. Try a wider radius, a longer travel time or a looser society filter.
-        </p>
+        text ? (
+          <Empty text="Nothing matches the filter." line={`No flat here mentions “${text}”.`} action="Clear the filter" onAction={() => setText("")} />
+        ) : (
+          <Empty text="Nothing matched." line="Try a wider radius, a longer travel time or a looser society filter." action="Change the search" onAction={onSearch} />
+        )
       ) : (
         <div className="p3r-cards" style={{ marginTop: "1rem" }}>
           {shown.map((l, i) => (

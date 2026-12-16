@@ -56,10 +56,10 @@ export function CardHousehold({ l, marks, canReveal, clearDislike = false }: { l
     <div className="p3r-hh">
       <div className="p3r-hh-row">
         <button type="button" className="p3r-vote" aria-pressed={h.my_mark === "like"} aria-label={`Like (${h.likes})`} onClick={() => marks.mark(l, h.my_mark === "like" ? "clear" : "like")}>
-          <Icon name="up" /> {h.likes}
+          <Icon name="up" /> Like <b>{h.likes}</b>
         </button>
-        <button type="button" className="p3r-vote" aria-pressed={h.my_mark === "dislike"} aria-label={`Dislike (${h.dislikes})`} onClick={() => marks.mark(l, h.my_mark === "dislike" ? "clear" : "dislike")}>
-          <Icon name="down" /> {h.dislikes}
+        <button type="button" className="p3r-vote" aria-pressed={h.my_mark === "dislike"} aria-label={`Not for us (${h.dislikes})`} onClick={() => marks.mark(l, h.my_mark === "dislike" ? "clear" : "dislike")}>
+          <Icon name="down" /> Not for us <b>{h.dislikes}</b>
         </button>
         {h.called ? (
           <span className="p3r-badge is-called">Called</span>
@@ -133,7 +133,7 @@ function SiteRow({ s, hh, owner }: { s: SiteConn; hh: Household; owner: boolean 
       </div>
       {waiting && (
         <div className="p3r-hh-row">
-          <span className="p3r-meta">Paused for {waitText(s.retry_after!)}</span>
+          <span className="p3r-meta">{`Paused for ${waitText(s.retry_after!)}${owner ? "" : ". The household owner can try again then."}`}</span>
           {owner && (
             <button type="button" className="p3r-small" onClick={() => hh.retry(s.site)}>
               Try again

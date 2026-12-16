@@ -28,14 +28,15 @@
   position: relative;
   min-height: 100vh;
   width: 100%;
-  overflow-x: hidden;
+  /* clip, not hidden: hidden makes this box a scroll container and every position: sticky inside would stop sticking. */
+  overflow-x: clip;
   background: var(--royal);
   color: var(--fg);
   font-family: "Barlow", system-ui, sans-serif;
   font-size: 1rem;
   line-height: 1.5;
 }
-.p3r-panel, .p3r-frame, .p3r-contact, .p3r-suggest ul, .p3r-top > * {
+.p3r-panel, .p3r-frame, .p3r-contact, .p3r-suggest ul, .p3r-top > *, .p3r-empty, .p3r-tools {
   --fg: var(--ink);
   --fg2: #33406e;
   --line: rgba(5, 11, 46, 0.22);
@@ -107,6 +108,8 @@
 .p3r .p3r-back { color: var(--ink); }
 .p3r-back { padding: 0.35rem 0.8rem; font-weight: 700; font-size: 0.9375rem; text-decoration: none; }
 .p3r-back:hover { background: var(--pale); }
+/* The control room link sits in the who box as a plain link to another page (not a "back"), so each view has one way back. */
+.p3r-who .p3r-back { border: 0; border-right: 1.5px solid var(--black); padding: 0.2rem 0.6rem 0.2rem 0; background: none; text-decoration: underline; text-underline-offset: 3px; }
 .p3r-who { display: flex; align-items: center; gap: 0.5rem; padding: 0.2rem 0.2rem 0.2rem 0.8rem; font-weight: 700; font-size: 0.9375rem; }
 .p3r-date {
   margin: 0 0 0 auto;
@@ -144,11 +147,37 @@
 .p3r-gate { padding-top: 6vh; display: grid; justify-items: start; gap: 0.75rem; }
 .p3r-gate .p3r-go { text-decoration: none; }
 
-/* Desktop: the menu stacks down a left column beside the view; phone: title and menu above it. */
+/*
+ * Desktop: the menu stacks down a left column beside the view. Narrower: a compact black bar stuck to the top
+ * (title and words in one row, no tilt), so the form or the results start in the first screen.
+ */
 .p3r-stage { display: grid; gap: 0.5rem 2.5rem; grid-template-columns: minmax(0, 1fr); }
 @media (min-width: 1100px) {
   .p3r-stage { grid-template-columns: 19rem minmax(0, 1fr); align-items: start; }
   .p3r-nav { position: sticky; top: 1rem; }
+}
+@media (max-width: 1099px) {
+  .p3r { --navh: 3.4rem; }
+  /* .p3r in front: these must beat the stacked menu's rules further down. */
+  .p3r .p3r-nav {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    min-height: var(--navh);
+    margin: 0.75rem calc(-1 * clamp(1rem, 3vw, 3rem)) 0 calc(-1 * clamp(1rem, 5vw, 5.5rem));
+    padding: 0.25rem clamp(1rem, 3vw, 3rem) 0.25rem clamp(1rem, 5vw, 5.5rem);
+    background: var(--black);
+    border-bottom: 3px solid var(--red);
+  }
+  .p3r .p3r-nav .p3r-titlebox { margin: 0; flex: none; }
+  .p3r .p3r-nav .p3r-title { padding: 0.1rem 1.4rem 0.1rem 0; font-size: 1.6rem; }
+  .p3r .p3r-nav .p3r-titleshards { display: none; }
+  .p3r .p3r-nav .p3r-menu, .p3r .p3r-nav .p3r-menu button:nth-of-type(n) { rotate: none; margin: 0; }
+  .p3r .p3r-nav .p3r-menu { flex-direction: row; flex-wrap: nowrap; align-items: center; gap: 0.15rem; }
+  .p3r .p3r-nav .p3r-menu button, .p3r .p3r-nav .p3r-menu button[aria-pressed="true"] { font-size: 1.45rem; line-height: 1.1; min-height: 2.75rem; padding: 0.1rem 0.75rem 0.1rem 0.5rem; }
 }
 .p3r-grid { display: grid; gap: 1.25rem; grid-template-columns: minmax(0, 1fr); }
 @media (min-width: 1280px) {
@@ -248,8 +277,23 @@
 .p3r-nav .p3r-menu button { font-size: 2.6rem; line-height: 0.95; color: #fff; }
 .p3r-nav .p3r-menu button:nth-of-type(2) { margin-left: 1rem; }
 .p3r-nav .p3r-menu button:nth-of-type(3) { margin-left: 2rem; }
-.p3r-nav .p3r-menu button:hover { color: var(--pale); }
 .p3r-nav .p3r-menu button[aria-pressed="true"] { font-size: 3.4rem; color: var(--black); }
+/* Every word reads as pressable: the pointer, a step right and a red underslash on hover, a white ring on focus. */
+.p3r-menu button:not([aria-pressed="true"]):hover { translate: 5px 0; }
+.p3r-menu button:not([aria-pressed="true"]):hover::after { content: ""; position: absolute; left: 0.6rem; right: 1rem; bottom: 0.08em; height: 0.12em; background: var(--red); clip-path: polygon(2% 0, 100% 0, 98% 100%, 0 100%); }
+.p3r-nav .p3r-menu button:hover { color: #fff; }
+.p3r-nav .p3r-menu button:focus-visible { outline-color: #fff !important; }
+/* In a panel (Rent/Buy, Search by, list tabs): boxed choices, so they read as buttons and not as headings. */
+.p3r-panel .p3r-menu button, .p3r-choose .p3r-menu button, .p3r-tabs .p3r-menu button { border: 2px solid var(--ink); margin: 0 0.3rem 0.3rem 0; min-height: 2.75rem; }
+.p3r-panel .p3r-menu button:not([aria-pressed="true"]):hover, .p3r-tabs .p3r-menu button:not([aria-pressed="true"]):hover { background: var(--pale); translate: none; }
+.p3r-panel .p3r-menu button:hover::after, .p3r-tabs .p3r-menu button:hover::after { content: none; }
+.p3r-panel .p3r-menu button:focus-visible { outline-color: var(--ink) !important; }
+.p3r-tabs .p3r-menu button { border-color: #fff; }
+.p3r-tabs .p3r-menu button:not([aria-pressed="true"]):hover { background: rgba(255, 255, 255, 0.16); }
+.p3r-choose { margin-top: 0.75rem; }
+.p3r-choose:first-child { margin-top: 0; }
+.p3r-choose .p3r-label { margin-bottom: 0.4rem; }
+.p3r-choose .p3r-menu { margin-bottom: 0; }
 
 /* ---------------------------------------------------------------- chips and small buttons: white boxes, black rule */
 .p3r-chips { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
@@ -317,6 +361,34 @@
 .p3r-go:disabled { opacity: 0.6; }
 .p3r-actions { display: flex; flex-wrap: wrap; gap: 0.5rem 0.75rem; align-items: center; }
 .p3r-actions .p3r-go { margin-top: 1.25rem; }
+/* The Search button stays on screen while the form is long (More filters open, a phone): stuck to the window's bottom. */
+.p3r-form > .p3r-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  margin: 1.25rem -1.25rem -1.25rem;
+  padding: 0.5rem 1.25rem 0.6rem;
+  max-width: none;
+  background: var(--paper);
+  border-top: 2px solid var(--black);
+}
+.p3r-form > .p3r-actions .p3r-go { margin-top: 0; }
+/* The one main action on a card or an empty state: black italic words on a slanted slab; red on hover. */
+.p3r-small.is-main {
+  padding: 0.3rem 1.3rem 0.3rem 0.9rem;
+  border-color: var(--black);
+  background: var(--black);
+  color: #fff;
+  font: italic 800 1.15rem / 1.1 var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+}
+.p3r-small.is-main:hover:not(:disabled) { background: var(--red); border-color: var(--red); color: var(--black); }
+/* An empty or stopped state: a paper slab with what happened, a line on what to do, and the button. */
+.p3r-empty { margin-top: 1rem; display: grid; gap: 0.5rem; justify-items: start; max-width: 40rem; padding: 1.1rem 1.4rem 1.25rem; background: var(--paper); border: 2px solid var(--black); clip-path: polygon(0 0, calc(100% - 22px) 0, 100% 22px, 100% 100%, 0 100%); }
+.p3r-empty-h { margin: 0; font: 900 1.4rem / 1.05 var(--statement); text-transform: uppercase; letter-spacing: -0.01em; }
+.p3r-empty .p3r-note { margin: 0; }
 .p3r-open { display: inline-flex; align-items: center; gap: 0.3rem; font-weight: 700; font-size: 0.9375rem; text-decoration: none; color: var(--blue); }
 .p3r-open:hover { text-decoration: underline; text-underline-offset: 3px; }
 
@@ -376,8 +448,23 @@
 .p3r-importbar > .p3r-panel { justify-self: stretch; }
 
 /* ---------------------------------------------------------------- results and cards */
-.p3r-tools { display: flex; flex-wrap: wrap; gap: 0.75rem; margin: 1rem 0; }
-.p3r-tools > * { flex: 1 1 12rem; }
+/* Sort, filter and Show hidden: a bar that sticks under the top (under the phone's nav bar) while the cards scroll. */
+.p3r-tools {
+  position: sticky;
+  top: calc(var(--navh, 0px) + 0.5rem);
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  margin: 1rem 0;
+  padding: 0.55rem 0.7rem;
+  background: var(--paper);
+  border: 2px solid var(--black);
+  border-left-width: 6px;
+}
+.p3r-tools > select, .p3r-tools > input { flex: 1 1 12rem; }
+.p3r-tools > .p3r-chip { flex: none; }
 .p3r-cards { display: grid; gap: 1.25rem; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); }
 /* A card: flat paper with one sharp angled cut (top right). Hover or focus: it steps up and the price goes onto the red slash. */
 .p3r-frame {
@@ -396,9 +483,10 @@
 .p3r-card { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .p3r-photo { position: relative; aspect-ratio: 16 / 10; background: var(--blue); overflow: hidden; }
 .p3r-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.p3r-nophoto { height: 100%; display: grid; place-content: center; justify-items: center; gap: 0.3rem; color: var(--pale); font-size: 0.8125rem; }
-.p3r-nophoto .p3r-icon { width: 2rem; height: 2rem; }
-.p3r-photo:has(.p3r-nophoto) { aspect-ratio: auto; height: 120px; }
+/* No photo: a slim strip (the badges sit on it), the words small at its right, clear of the cut corner. */
+.p3r-nophoto { height: 100%; display: flex; align-items: center; justify-content: flex-end; gap: 0.35rem; padding-right: 2.2rem; color: var(--pale); font: italic 700 0.875rem / 1 var(--display); text-transform: uppercase; letter-spacing: 0.04em; }
+.p3r-nophoto .p3r-icon { width: 1.1rem; height: 1.1rem; }
+.p3r-photo:has(.p3r-nophoto) { aspect-ratio: auto; height: 2.75rem; background: var(--royal); }
 .p3r-badges { position: absolute; left: 0.9rem; top: 0.6rem; display: flex; flex-wrap: wrap; gap: 0.3rem; }
 .p3r-badges.is-inline { position: static; }
 .p3r-badge { padding: 0.05rem 0.45rem; background: var(--black); color: #fff; font: italic 700 0.8125rem / 1.4 var(--display); text-transform: uppercase; letter-spacing: 0.04em; }
@@ -672,12 +760,25 @@ a.p3r-badge { text-decoration: underline; text-underline-offset: 2px; }
   .p3r-panel { padding: 1.25rem 0.9rem 1rem; }
   .p3r-menu button { font-size: 1.6rem; }
   .p3r-menu button[aria-pressed="true"] { font-size: 1.85rem; }
-  /* Room round the stacked menu: less tilt, looser lines, space above the view heading. */
-  .p3r-nav .p3r-menu { margin: 1.25rem 0 2rem 0.25rem; gap: 0.35rem; rotate: -6deg; }
-  .p3r-nav .p3r-menu button { font-size: 2rem; line-height: 1.05; }
-  .p3r-nav .p3r-menu button[aria-pressed="true"] { font-size: 2.4rem; }
   .p3r-photo { aspect-ratio: 16 / 9; }
   .p3r-photo:has(.p3r-nophoto) { aspect-ratio: auto; }
+  /* Touch: every control at least 44px tall. */
+  .p3r-chip, .p3r-small, .p3r-vote, .p3r-more, .p3r input[type="text"], .p3r input[type="number"], .p3r input[type="url"], .p3r input[type="tel"], .p3r select, .p3r-check, .p3r-x { min-height: 2.75rem; }
+  .p3r-link { min-height: 2.75rem; display: inline-flex; align-items: center; }
+  .p3r-arrow { width: 2.75rem; height: 2.75rem; }
+  .p3r-x { min-width: 2.75rem; }
+  .p3r-suggest li { padding: 0.7rem 0.75rem; }
+  .p3r .p3r-nav .p3r-titlebox { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .p3r .p3r-nav { margin-left: -1.75rem; margin-right: -0.9rem; padding-left: 1rem; padding-right: 0.6rem; }
+  .p3r .p3r-nav .p3r-menu button, .p3r .p3r-nav .p3r-menu button[aria-pressed="true"] { font-size: 1.3rem; padding: 0.1rem 0.6rem 0.1rem 0.4rem; }
+  .p3r-date-phase, .p3r-date time > :not(b) { display: none; }
+  .p3r-top { flex-wrap: nowrap; }
+  .p3r-tools { gap: 0.4rem; padding: 0.4rem; }
+  .p3r-tools > select, .p3r-tools > input { flex-basis: 9rem; }
+  .p3r-who, .p3r-date, .p3r-who .p3r-back { white-space: nowrap; }
+  .p3r-who { gap: 0.35rem; padding-left: 0.5rem; font-size: 0.875rem; }
+  .p3r-date b { font-size: 1.2rem; }
+  .p3r-form > .p3r-actions { margin-inline: -0.9rem; padding-inline: 0.9rem; margin-bottom: -1rem; }
   .p3r-body { padding: 0.75rem 0.85rem 0.85rem 1.2rem; }
   .p3r-tag { font-size: 1.75rem; }
   .p3r-date { order: 2; margin-left: 0; }

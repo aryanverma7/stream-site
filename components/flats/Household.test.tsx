@@ -99,7 +99,7 @@ describe("flats household", () => {
     expect(toast.closest("[aria-live='polite']")).toBeTruthy();
 
     const hill = screen.getByRole("article", { name: "Hill Crest" });
-    fireEvent.click(within(hill).getByRole("button", { name: "Dislike (0)" }));
+    fireEvent.click(within(hill).getByRole("button", { name: "Not for us (0)" }));
     expect(screen.queryByRole("article", { name: "Hill Crest" })).toBeNull();
     expect(await screen.findByText("Disliked")).toBeTruthy();
     expect(screen.queryByText("Liked")).toBeNull(); // one toast at a time
@@ -151,7 +151,7 @@ describe("flats household", () => {
     expect(await screen.findByText("The search failed: Source down", {}, { timeout: 4000 })).toBeTruthy();
     // Show hidden again from the failure's last query: the hub is asked afresh, not skipped as already shown.
     global.fetch = asFetchMock(ok);
-    fireEvent.click(screen.getByRole("button", { name: "‹ Search" }));
+    fireEvent.click(screen.getByRole("button", { name: "‹ Change search" }));
     fireEvent.click(screen.getByRole("button", { name: "Search" }));
     await screen.findByRole("article", { name: "Lake View" }, { timeout: 4000 });
     expect(screen.getByRole("button", { name: "Show hidden (1)" }).getAttribute("aria-pressed")).toBe("false");
@@ -161,7 +161,7 @@ describe("flats household", () => {
     backend();
     const card = await results();
     expect(within(card).getByText("₹30,000/mo")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "‹ Search" }));
+    fireEvent.click(screen.getByRole("button", { name: "‹ Change search" }));
     fireEvent.click(within(screen.getByRole("group", { name: "Rent or buy" })).getByRole("button", { name: "Buy" }));
     fireEvent.click(screen.getByRole("button", { name: "Last results ›" }));
     expect(within(screen.getByRole("article", { name: "Lake View" })).getByText("₹30,000/mo")).toBeTruthy();

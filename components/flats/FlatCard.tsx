@@ -247,7 +247,7 @@ export function FlatCard({ l, mode, i, detail = false, onOpen, extra }: { l: Lis
             {((!detail && onOpen) || l.url?.startsWith("https://")) && (
               <div className="p3r-actions">
                 {!detail && onOpen && (
-                  <button type="button" className="p3r-small" onClick={onOpen}>
+                  <button type="button" className="p3r-small is-main" onClick={onOpen}>
                     Details{(l.offers?.length ?? 0) > 1 ? ` · ${l.offers?.length} sites` : ""}
                   </button>
                 )}

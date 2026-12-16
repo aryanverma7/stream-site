@@ -217,7 +217,7 @@ for (const [name, size] of [["desktop", { width: 1440, height: 1000 }], ["phone"
     await page.locator(".p3r-frame").first().screenshot({ path: report(`card-${name}`) });
 
     await expect(page.getByRole("button", { name: "Show hidden (1)" })).toBeVisible(); // the hub's hidden_count
-    await page.getByRole("article", { name: "Sai Residency" }).getByRole("button", { name: "Dislike (0)" }).click();
+    await page.getByRole("article", { name: "Sai Residency" }).getByRole("button", { name: "Not for us (0)" }).click();
     await expect(page.getByRole("article", { name: "Sai Residency" })).toHaveCount(0);
     const toast = page.getByRole("status").filter({ hasText: "Disliked" });
     await expect(toast).toBeVisible();
