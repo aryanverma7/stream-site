@@ -164,6 +164,8 @@
   text-transform: uppercase;
   letter-spacing: -0.03em;
   color: #fff;
+  /* A hard ink offset (no blur), so the pale water blobs behind never run into the letters. */
+  text-shadow: 0.06em 0.06em 0 var(--black);
 }
 .p3r-viewname::after { content: ""; display: inline-block; width: 0.32em; height: 0.18em; margin-left: 0.08em; background: var(--red); clip-path: polygon(30% 0, 100% 0, 70% 100%, 0 100%); }
 .p3r-viewbar .p3r-viewname { margin: 0; }
