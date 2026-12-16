@@ -669,9 +669,10 @@ a.p3r-badge { text-decoration: underline; text-underline-offset: 2px; }
   .p3r-panel { padding: 1.25rem 0.9rem 1rem; }
   .p3r-menu button { font-size: 1.6rem; }
   .p3r-menu button[aria-pressed="true"] { font-size: 1.85rem; }
-  .p3r-nav .p3r-menu { margin-top: 0.75rem; }
-  .p3r-nav .p3r-menu button { font-size: 2rem; }
-  .p3r-nav .p3r-menu button[aria-pressed="true"] { font-size: 2.5rem; }
+  /* Room round the stacked menu: less tilt, looser lines, space above the view heading. */
+  .p3r-nav .p3r-menu { margin: 1.25rem 0 2rem 0.25rem; gap: 0.35rem; rotate: -6deg; }
+  .p3r-nav .p3r-menu button { font-size: 2rem; line-height: 1.05; }
+  .p3r-nav .p3r-menu button[aria-pressed="true"] { font-size: 2.4rem; }
   .p3r-photo { aspect-ratio: 16 / 9; }
   .p3r-photo:has(.p3r-nophoto) { aspect-ratio: auto; }
   .p3r-body { padding: 0.75rem 0.85rem 0.85rem 1.2rem; }
@@ -679,7 +680,7 @@ a.p3r-badge { text-decoration: underline; text-underline-offset: 2px; }
   .p3r-date { order: 2; margin-left: 0; }
   .p3r-bigword.is-side { font-size: 22vh; -webkit-text-stroke-width: 2px; }
   .p3r-bigword.is-foot { font-size: 22vh; }
-  .p3r-clock { left: auto; right: -30vmin; top: 30vh; width: 110vmin; height: 110vmin; }
+  .p3r-clock { left: auto; right: -40vmin; top: 52vh; width: 90vmin; height: 90vmin; }
   .p3r-wallet { min-width: 0; flex: 1; }
   .p3r-hint { font-size: 1.05rem; }
   .p3r-hint span { padding-left: 2rem; }
