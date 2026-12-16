@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { FlatsPage } from "./FlatsPage";
 import { CardHousehold, HouseholdPanel } from "./Household";
 import type { FlatMarks, Household } from "@/lib/useHousehold";
+import type { Listing } from "@/lib/useFlatSearch";
 import { asFetchMock } from "@/lib/testUtils";
 
 const OPTIONS = { amenities: [], furnishing: [], scraped: ["nobroker"], imported: [], society: [], tenant: [], posted_by: [] };
@@ -123,10 +124,11 @@ describe("flats household", () => {
 
   it("a card that cannot reveal says how to, a card that can shows the button", () => {
     const marks = { busy: [] } as unknown as FlatMarks;
-    const { rerender } = render(<CardHousehold l={flat("1", "Lake View")} marks={marks} canReveal={false} revealHint="Sign in under Household." />);
+    const lake = flat("1", "Lake View") as unknown as Listing;
+    const { rerender } = render(<CardHousehold l={lake} marks={marks} canReveal={false} revealHint="Sign in under Household." />);
     expect(screen.getByText("Sign in under Household.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Reveal contact" })).toBeNull();
-    rerender(<CardHousehold l={flat("1", "Lake View")} marks={marks} canReveal revealHint="Sign in under Household." />);
+    rerender(<CardHousehold l={lake} marks={marks} canReveal revealHint="Sign in under Household." />);
     expect(screen.getByRole("button", { name: "Reveal contact" })).toBeTruthy();
     expect(screen.queryByText("Sign in under Household.")).toBeNull();
   });
