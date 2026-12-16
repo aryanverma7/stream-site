@@ -31,10 +31,11 @@ const NUMERALS = ["XII", "I", "II", "III", "IIII", "V", "VI", "VII", "VIII", "IX
 export function Backdrop() {
   return (
     <div className="p3r-sky" aria-hidden="true">
-      <svg className="p3r-bands" viewBox="0 0 1440 1000" preserveAspectRatio="xMidYMid slice">
-        <path className="is-light" d="M-200 1000 C 200 640 620 560 1640 380 L 1640 520 C 760 660 380 760 40 1000 Z" />
-        <path className="is-dark" d="M-200 1000 C 120 780 500 700 1640 620 L 1640 1000 Z" />
-        <path className="is-line" d="M-200 640 C 260 360 780 300 1640 120" />
+      <svg className="p3r-bands" viewBox="0 0 1440 1000" preserveAspectRatio="none">
+        {/* Both bands leave by the side edges, never the bottom, so the fixed layer ends on the page's own colour. */}
+        <path className="is-light" d="M-200 860 C 200 620 620 540 1640 380 L 1640 500 C 760 640 360 740 -200 960 Z" />
+        <path className="is-dark" d="M-200 900 C 200 760 600 700 1640 620 L 1640 740 C 700 790 300 840 -200 960 Z" />
+        <path className="is-line" d="M-200 640 C 260 360 780 300 1640 120" vectorEffect="non-scaling-stroke" />
       </svg>
       <svg className="p3r-clock" viewBox="-100 -100 200 200">
         <circle r="92" />
@@ -70,6 +71,14 @@ export function Backdrop() {
         <polygon className="is-white" points="1340,420 1352,400 1362,428" />
       </svg>
       <span className="p3r-bigword is-side">FLATS</span>
+    </div>
+  );
+}
+
+/** HOME sits at the bottom of the whole page (it scrolls), not of the window, so no fixed edge cuts it mid-page. */
+export function FootWord() {
+  return (
+    <div className="p3r-footword" aria-hidden="true">
       <span className="p3r-bigword is-foot">HOME</span>
     </div>
   );

@@ -63,7 +63,8 @@
 .p3r-bands .is-light { fill: #2556f0; }
 .p3r-bands .is-dark { fill: #0a1f9e; }
 .p3r-bands .is-line { fill: none; stroke: #6fd8ff; stroke-width: 5; }
-.p3r-clock { left: 4vw; top: 44vh; width: 64vmin; height: 64vmin; }
+/* Ends above the window's bottom edge, so the fixed layer never shows a cut ring in a long page. */
+.p3r-clock { left: 4vw; top: 34vh; width: 60vmin; height: 60vmin; }
 .p3r-clock circle { fill: none; stroke: #0826c4; stroke-width: 1.6; }
 .p3r-clock text { fill: #0826c4; font: 600 13px/1 Georgia, "Times New Roman", serif; text-anchor: middle; dominant-baseline: middle; }
 .p3r-clock path, .p3r-clock .is-pin { fill: #0826c4; stroke: none; }
@@ -93,6 +94,8 @@
   color: transparent;
   -webkit-text-stroke: 3px rgba(201, 245, 255, 0.5);
 }
+/* HOME: at the bottom of the whole page (scrolls with it), cropped by its own box rather than by the window. */
+.p3r-footword { position: absolute; left: 0; right: 0; bottom: 0; height: 40vh; overflow: hidden; pointer-events: none; z-index: 0; }
 .p3r-bigword.is-foot { right: 4vw; bottom: -0.16em; font-size: 34vh; color: var(--black); opacity: 0.9; }
 
 /* ---------------------------------------------------------------- layout */

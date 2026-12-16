@@ -1,6 +1,6 @@
 "use client";
 
-import { Backdrop, TitleShards } from "./Backdrop";
+import { Backdrop, FootWord, TitleShards } from "./Backdrop";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import "./flats.css";
 import { siteName, useFlatImport } from "@/lib/flatImport";
@@ -75,6 +75,7 @@ export function FlatsPage() {
       {/* React hoists this into <head>; only this page loads these faces. */}
       <link rel="stylesheet" href={FONTS} precedence="default" />
       <Backdrop />
+      <FootWord />
       <main className="p3r-main">
         {me === undefined ? (
           <PageLoader label="Checking who you are" />
