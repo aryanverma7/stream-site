@@ -72,7 +72,7 @@ describe("install", () => {
     dispatchEvent(new PointerEvent("pointerup"));
   });
 
-  it("gives a soft press and draws moonlight ripples, not comic effects, on the flat finder (.p3r-on)", async () => {
+  it("gives a soft press and draws a flat red slash and shards, not comic effects or glows, on the flat finder (.p3r-on)", async () => {
     motion(false);
     // jsdom has no 2D canvas: record what gets drawn instead
     const calls: string[] = [];
@@ -93,8 +93,9 @@ describe("install", () => {
     expect(sx).toBeLessThan(1.05);
     dispatchEvent(new PointerEvent("pointerup"));
     b.click();
-    await vi.waitFor(() => expect(calls).toContain("arc"), { timeout: 1000 }); // the ripple rings
+    await vi.waitFor(() => expect(calls).toContain("fill"), { timeout: 1000 }); // the slash and shards
     expect(calls).not.toContain("fillText"); // no comic lettering
+    expect(Object.keys(ctx)).not.toContain("shadowBlur"); // flat: no glow
   });
 
   it("never squashes the scrub slider, so the seek point stays under the cursor", async () => {
