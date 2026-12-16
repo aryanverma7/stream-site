@@ -109,7 +109,7 @@ for (const [name, size] of [["desktop", { width: 1440, height: 1000 }], ["phone"
     const card = page.getByRole("article", { name: "Riverview Towers" });
     await expect(card).toBeVisible();
     await expect(page.getByText("Localities searched: HSR Layout, Koramangala, Agara, Ejipura")).toBeVisible();
-    await expect(page.getByText(/Commute: route budget reached/)).toBeVisible();
+    await expect(page.getByText(/Commute\s*route budget reached/)).toBeVisible();
     // one row per person (Google Routes only)
     await expect(card.getByRole("row").filter({ hasText: /^Me/ })).toHaveText("Me344138");
     await expect(card.getByRole("region", { name: "Photos (3)" })).toBeVisible();
@@ -276,5 +276,5 @@ test("flats: reduced motion has no rising or ripples, only a fade", async ({ pag
   await expect(page.getByRole("article", { name: "Riverview Towers" })).toBeVisible();
   expect(await page.locator(".p3r-view").evaluate((el) => getComputedStyle(el).animationName)).toBe("p3r-fade");
   expect(await page.locator(".p3r-frame").first().evaluate((el) => getComputedStyle(el).animationName)).toBe("none");
-  expect(await page.locator(".p3r-ripples").evaluate((el) => getComputedStyle(el).animationName)).toBe("none");
+  expect(await page.locator(".p3r-drift").evaluate((el) => getComputedStyle(el).animationName)).toBe("none");
 });

@@ -222,7 +222,7 @@ export function FlatCard({ l, mode, i, detail = false, onOpen, extra }: { l: Lis
         </div>
         <div className="p3r-body">
           <p className="p3r-price">
-            {priceRange(l, mode)}
+            <span className="p3r-tag">{priceRange(l, mode)}</span>
             {l.deposit ? <small>deposit {mode === "rent" ? `₹${l.deposit.toLocaleString("en-IN")}` : lakhCrore(l.deposit)}</small> : null}
           </p>
           {f.facts && <p className="p3r-facts">{f.facts}</p>}
@@ -252,8 +252,8 @@ export function FlatCard({ l, mode, i, detail = false, onOpen, extra }: { l: Lis
                   </button>
                 )}
                 {l.url?.startsWith("https://") && (
-                  <a className="p3r-open" href={l.url} target="_blank" rel="noopener noreferrer">
-                    Open listing <Icon name="out" />
+                  <a className="p3r-open" href={l.url} target="_blank" rel="noopener noreferrer" aria-label="Open listing">
+                    Open <Icon name="out" />
                   </a>
                 )}
               </div>

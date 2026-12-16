@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import "./flats.css";
 import { siteName, useFlatImport } from "@/lib/flatImport";
 import {
@@ -66,8 +66,11 @@ export function FlatsPage() {
       {/* React hoists this into <head>; only this page loads these faces. */}
       <link rel="stylesheet" href={FONTS} precedence="default" />
       <div className="p3r-sky" aria-hidden="true">
+        <div className="p3r-bands" />
         <div className="p3r-moon" />
-        <div className="p3r-ripples" />
+        <div className="p3r-shimmer">
+          <div className="p3r-drift" />
+        </div>
       </div>
       <main className="p3r-main">
         {me === undefined ? (
@@ -166,6 +169,7 @@ function Finder({ me }: { me: FlatMe }) {
         ) : (
           <span />
         )}
+        <DateStrip />
         <div className="p3r-who">
           <span>{me.username}</span>
           <form method="post" action="/auth/logout">
@@ -321,16 +325,81 @@ function Chip({ on, onClick, children, label }: { on: boolean; onClick: () => vo
   );
 }
 
-/** A big slanted menu: items slide in on a diagonal, staggered; the chosen one is a cyan bar that shakes once. */
-function Menu<T extends string>({ label, items, value, onPick, small = false }: { label: string; items: [T, string][]; value: T; onPick: (v: T) => void; small?: boolean }) {
+/**
+ * A slanted menu. One cyan highlight sits behind the buttons and slides to the chosen one (transform only: the
+ * highlight is 100px wide and scaled to the button). Until it has been measured the chosen button keeps its own fill.
+ */
+export function Menu<T extends string>({ label, items, value, onPick, small = false }: { label: string; items: [T, string][]; value: T; onPick: (v: T) => void; small?: boolean }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [bar, setBar] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
+  const [slide, setSlide] = useState(false);
+  const key = items.map(([, l]) => l).join("|");
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const place = () => {
+      const b = el.querySelector<HTMLElement>('button[aria-pressed="true"]');
+      setBar(b && b.offsetWidth ? { x: b.offsetLeft, y: b.offsetTop, w: b.offsetWidth, h: b.offsetHeight } : null);
+    };
+    place();
+    if (typeof ResizeObserver === "undefined") return;
+    // The display face loads late and widens every button, and a resize can wrap the row: follow both.
+    const ro = new ResizeObserver(place);
+    ro.observe(el);
+    el.querySelectorAll("button").forEach((b) => ro.observe(b));
+    return () => ro.disconnect();
+  }, [value, key]);
+  // The first placement lands without sliding; every later one slides.
+  useEffect(() => {
+    if (!bar || slide) return;
+    const id = requestAnimationFrame(() => setSlide(true));
+    return () => cancelAnimationFrame(id);
+  }, [bar, slide]);
+  const style: CSSProperties | undefined = bar ? { transform: `translate(${bar.x}px, ${bar.y}px) scaleX(${bar.w / 100})`, height: bar.h } : undefined;
   return (
-    <div className={`p3r-menu${small ? " is-small" : ""}`} role="group" aria-label={label}>
+    <div ref={box} className={`p3r-menu${small ? " is-small" : ""}${bar ? " has-bar" : ""}`} role="group" aria-label={label}>
+      {bar && <span className={`p3r-menu-bar${slide ? " is-sliding" : ""}`} style={style} aria-hidden="true" />}
       {items.map(([v, l], i) => (
         <button key={v} type="button" aria-pressed={value === v} style={{ ["--i" as string]: i }} onClick={() => onPick(v)}>
           {l}
         </button>
       ))}
     </div>
+  );
+}
+
+const PHASES = ["New moon", "Waxing crescent", "First quarter", "Waxing gibbous", "Full moon", "Waning gibbous", "Last quarter", "Waning crescent"];
+const SYNODIC = 29.530588853;
+/** The moon's age as a fraction of its cycle (0 new, 0.5 full) and its name, counted from a known new moon (2000-01-06 18:14 UTC). */
+export function moonPhase(d: Date): { p: number; name: string } {
+  const days = (d.getTime() - Date.UTC(2000, 0, 6, 18, 14)) / 86400000;
+  const p = (((days % SYNODIC) + SYNODIC) % SYNODIC) / SYNODIC;
+  return { p, name: PHASES[Math.round(p * 8) % 8] };
+}
+
+/** The lit part of a moon of radius r centred on (r, r): the lit half circle, then back along the terminator (a half ellipse). */
+export function moonPath(p: number, r = 10): string {
+  const waxing = p < 0.5;
+  const rx = +(Math.abs(Math.cos(2 * Math.PI * p)) * r).toFixed(2);
+  const back = waxing ? (p < 0.25 ? 0 : 1) : p > 0.75 ? 1 : 0;
+  return `M${r} 0A${r} ${r} 0 0 ${waxing ? 1 : 0} ${r} ${2 * r}A${rx} ${r} 0 0 ${back} ${r} 0Z`;
+}
+
+/** Today's date and the moon's phase, top right. Rendered only after sign-in, so never in the static HTML. */
+function DateStrip() {
+  const [now] = useState(() => new Date());
+  const m = moonPhase(now);
+  return (
+    <p className="p3r-date">
+      <time dateTime={`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`}>
+        <b>{now.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</b> {now.toLocaleDateString("en-GB", { weekday: "short" })}
+      </time>
+      <svg className="p3r-date-moon" viewBox="-1 -1 22 22" aria-hidden="true">
+        <circle cx="10" cy="10" r="10" />
+        <path d={moonPath(m.p)} />
+      </svg>
+      <span className="p3r-date-phase">{m.name}</span>
+    </p>
   );
 }
 
