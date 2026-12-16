@@ -63,7 +63,7 @@
 .p3r-bands .is-light { fill: #2556f0; }
 .p3r-bands .is-dark { fill: #0a1f9e; }
 .p3r-bands .is-line { fill: none; stroke: #6fd8ff; stroke-width: 5; }
-.p3r-clock { right: -14vmin; top: 22vh; width: 82vmin; height: 82vmin; }
+.p3r-clock { left: 4vw; top: 44vh; width: 64vmin; height: 64vmin; }
 .p3r-clock circle { fill: none; stroke: #0826c4; stroke-width: 1.6; }
 .p3r-clock text { fill: #0826c4; font: 600 13px/1 Georgia, "Times New Roman", serif; text-anchor: middle; dominant-baseline: middle; }
 .p3r-clock path, .p3r-clock .is-pin { fill: #0826c4; stroke: none; }
@@ -100,6 +100,7 @@
 .p3r-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.6rem; }
 /* The small white boxes with a thin black rule (the "wallet" piece): back link, date, who. */
 .p3r-back, .p3r-who, .p3r-date, .p3r-wallet { background: #fff; border: 1.5px solid var(--black); border-radius: 0; }
+.p3r .p3r-back { color: var(--ink); }
 .p3r-back { padding: 0.35rem 0.8rem; font-weight: 700; font-size: 0.9375rem; text-decoration: none; }
 .p3r-back:hover { background: var(--pale); }
 .p3r-who { display: flex; align-items: center; gap: 0.5rem; padding: 0.2rem 0.2rem 0.2rem 0.8rem; font-weight: 700; font-size: 0.9375rem; }
@@ -674,7 +675,7 @@ a.p3r-badge { text-decoration: underline; text-underline-offset: 2px; }
   .p3r-date { order: 2; margin-left: 0; }
   .p3r-bigword.is-side { font-size: 22vh; -webkit-text-stroke-width: 2px; }
   .p3r-bigword.is-foot { font-size: 22vh; }
-  .p3r-clock { right: -30vmin; top: 30vh; width: 110vmin; height: 110vmin; }
+  .p3r-clock { left: auto; right: -30vmin; top: 30vh; width: 110vmin; height: 110vmin; }
   .p3r-wallet { min-width: 0; flex: 1; }
   .p3r-hint { font-size: 1.05rem; }
   .p3r-hint span { padding-left: 2rem; }
