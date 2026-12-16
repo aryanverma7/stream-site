@@ -289,11 +289,11 @@ describe("flats household", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Our lists" }));
     expect(await screen.findByRole("button", { name: "Liked (1)" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Called (1)" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Disliked (1)" }));
+    fireEvent.click(screen.getByRole("button", { name: "Not for us (1)" }));
     const card = screen.getByRole("article", { name: "Damp Court" });
     fireEvent.click(within(card).getByRole("button", { name: "Clear my dislike" }));
     expect(screen.queryByRole("article", { name: "Damp Court" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Disliked (0)" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Not for us (0)" })).toBeTruthy();
     expect(await screen.findByText("Dislike cleared")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
     expect(screen.getByRole("article", { name: "Damp Court" })).toBeTruthy();

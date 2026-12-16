@@ -229,7 +229,7 @@ for (const [name, size] of [["desktop", { width: 1440, height: 1000 }], ["phone"
 
     await page.getByRole("button", { name: "Our lists" }).click();
     await expect(page.getByRole("button", { name: "Liked (1)", exact: true })).toBeVisible();
-    await page.getByRole("button", { name: "Disliked (1)" }).click();
+    await page.getByRole("button", { name: "Not for us (1)" }).click();
     await expect(page.getByRole("button", { name: "Clear my dislike" })).toBeVisible();
     await page.screenshot({ path: report(`lists-${name}`), fullPage: name === "desktop" });
   });
