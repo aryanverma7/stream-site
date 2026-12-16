@@ -435,7 +435,7 @@ function SearchPanel({ options, query: q, setQuery, error, sessionExpired, keysM
 
   return (
     <form
-      className="p3r-panel p3r-in"
+      className="p3r-panel p3r-in p3r-form"
       aria-label="Search"
       onSubmit={(e) => {
         e.preventDefault();
@@ -662,7 +662,7 @@ function LoadingScreen({ progress, sources, reconnecting }: { progress: string[]
         <span className="p3r-moonload" aria-hidden="true" />
         <div role="status" aria-live="polite">
           <p className="p3r-loadword">{reconnecting ? "Reconnecting" : what ? `Fetching ${what}` : "Searching"}</p>
-          <p className="p3r-loadline">{reconnecting ? "Lost touch with the hub, trying again…" : (line ?? "Starting…")}</p>
+          {(reconnecting || !sources) && <p className="p3r-loadline">{reconnecting ? "Lost touch with the hub, trying again…" : (line ?? "Starting…")}</p>}
         </div>
       </div>
       {sources ? (
@@ -771,17 +771,28 @@ function Results({
   return (
     <section aria-label="Results">
       <div className="p3r-panel p3r-in">
-        <p className="p3r-counts">
-          <b>{r.counts.found}</b> scraped · <b>{r.counts.in_areas}</b> in your areas · <b>{r.counts.shown}</b> shown
-        </p>
-        {perSite && <p className="p3r-note">{perSite}</p>}
-        {r.offices && r.offices.length > 0 && <p className="p3r-note">Commute to: {r.offices.map((o) => o.label).join(" and ")}</p>}
-        {r.commute_areas && r.commute_areas.length > 0 && <p className="p3r-note">Localities searched: {r.commute_areas.join(", ")}</p>}
-        {Object.entries(r.errors).map(([k, v]) => (
-          <p key={k} className="p3r-warn">
-            {ERROR_NAMES[k] ?? k.replace(/^(\w+)/, (m) => siteName(m))}: {v}
-          </p>
-        ))}
+        <div className="p3r-loadbody">
+          <div>
+            <p className="p3r-counts">
+              <b>{r.counts.found}</b> scraped · <b>{r.counts.in_areas}</b> in your areas · <b>{r.counts.shown}</b> shown
+            </p>
+            {perSite && <p className="p3r-note">{perSite}</p>}
+            {r.offices && r.offices.length > 0 && <p className="p3r-note">Commute to: {r.offices.map((o) => o.label).join(" and ")}</p>}
+            {r.commute_areas && r.commute_areas.length > 0 && <p className="p3r-note">Localities searched: {r.commute_areas.join(", ")}</p>}
+          </div>
+          {Object.keys(r.errors).length > 0 && (
+            <aside className="p3r-srcbad" aria-label="Problems">
+              <p className="p3r-srcbad-h">Problems</p>
+              <ul>
+                {Object.entries(r.errors).map(([k, v]) => (
+                  <li key={k}>
+                    <b>{ERROR_NAMES[k] ?? siteName(k)}</b> {v}
+                  </li>
+                ))}
+              </ul>
+            </aside>
+          )}
+        </div>
         <div className="p3r-tools">
           <select aria-label="Sort" value={by} onChange={(e) => setSort(e.target.value as SortKey)}>
             {SORTS.map(([v, l]) => (

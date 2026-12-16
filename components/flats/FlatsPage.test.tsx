@@ -124,7 +124,7 @@ describe("FlatsPage", () => {
 
     const card = await screen.findByRole("article", { name: "Riverview Towers" }, { timeout: 4000 });
     expect(screen.getByText("Localities searched: HSR Layout, Koramangala")).toBeTruthy();
-    expect(screen.getByText(/Nearby places: Overpass/)).toBeTruthy();
+    expect(screen.getByRole("complementary", { name: "Problems" }).textContent).toMatch(/Nearby places.*Overpass/);
     expect(within(card).getByText("₹40,000 – ₹42,000/mo")).toBeTruthy();
     // one row per person, no provider column
     const rows = within(card).getAllByRole("row").map((r) => r.textContent);
