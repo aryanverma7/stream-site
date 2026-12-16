@@ -624,6 +624,20 @@ a.p3r-badge { text-decoration: underline; text-underline-offset: 2px; }
 .p3r-step { display: grid; gap: 0.5rem; }
 .p3r-captcha { max-width: 220px; background: #fff; border: 2px solid var(--ink); }
 .p3r-reveal { align-self: flex-start; }
+.p3r-tour {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: flex-end;
+  margin: 0 0 1rem;
+  padding: 0.75rem 1rem;
+  border-left: 8px solid var(--red);
+  background: var(--black);
+  color: #fff;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%);
+}
+.p3r-tour ol { flex: 1 1 18rem; margin: 0; padding-left: 1.25rem; display: grid; gap: 0.25rem; font-size: 0.9375rem; line-height: 1.4; }
+.p3r-tour .p3r-small { min-height: 44px; }
 .p3r-toastbox { position: fixed; left: 50%; bottom: 1.25rem; translate: -50% 0; z-index: 60; width: max-content; max-width: calc(100vw - 2rem); }
 .p3r-toast {
   display: flex;

@@ -63,6 +63,41 @@ const SECTIONS: [Section, string][] = [
 ];
 
 /** The flat finder in its Persona 3 Reload-style look: sign-in, then search -> results -> one listing. */
+const TOUR_KEY = "flats.tour.done";
+
+/** First visit only: three short steps above the form, never in its way; closing it is remembered. */
+export function FirstVisit() {
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    try {
+      setShow(localStorage.getItem(TOUR_KEY) !== "1");
+    } catch {
+      /* storage blocked: no tour */
+    }
+  }, []);
+  if (!show) return null;
+  const close = () => {
+    setShow(false);
+    try {
+      localStorage.setItem(TOUR_KEY, "1");
+    } catch {
+      /* storage blocked: closes for this visit only */
+    }
+  };
+  return (
+    <aside className="p3r-tour" aria-label="How this works">
+      <ol>
+        <li>Pick rent or buy, a city, and the areas you like (or your offices, to find areas by travel time).</li>
+        <li>Press Search. It takes a minute or two; each site shows its progress.</li>
+        <li>Mark flats you like. To see an owner&apos;s number, sign in to that site under Household.</li>
+      </ol>
+      <button type="button" className="p3r-small" onClick={close}>
+        Got it
+      </button>
+    </aside>
+  );
+}
+
 export function FlatsPage() {
   const me = useFlatMe();
   // The click effects (lib/sakuga) switch to their moonlight variants while <html> wears .p3r-on (not .p3r, or every .p3r rule would hit the root).
@@ -203,6 +238,7 @@ function Finder({ me }: { me: FlatMe }) {
             <h2 ref={heading} tabIndex={-1} className="p3r-viewname">
               Search
             </h2>
+            <FirstVisit />
             <SearchPanel
                 {...s}
                 admin={me.role === "admin"}
