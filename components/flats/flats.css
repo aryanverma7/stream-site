@@ -484,7 +484,7 @@
 .p3r-frame:hover { translate: 0 -4px; }
 .p3r-frame:hover::before, .p3r-frame:focus-within::before { background: var(--red); }
 .p3r-frame.is-detail:hover { translate: none; }
-.p3r-frame.is-detail { max-width: 920px; }
+.p3r-frame.is-detail { max-width: none; }
 .p3r-frame.is-detail .p3r-photo { aspect-ratio: 16 / 9; }
 .p3r-card { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .p3r-photo { position: relative; aspect-ratio: 16 / 10; background: var(--blue); overflow: hidden; }

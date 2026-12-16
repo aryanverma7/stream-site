@@ -184,6 +184,8 @@ export function FlatCard({ l, mode, i, detail = false, onOpen, extra }: { l: Lis
   const f = facts(l);
   // An older hub sends no offers: then the also_on badges are the links to the other sites.
   const links = !l.offers?.length;
+  // The detail view's offers row already has an Open link per site; a second one at the foot is noise.
+  const openLink = l.url?.startsWith("https://") && !(detail && !links);
   if (l.stub)
     return (
       <div className="p3r-frame p3r-in" style={{ ["--i" as string]: i }}>
@@ -244,14 +246,14 @@ export function FlatCard({ l, mode, i, detail = false, onOpen, extra }: { l: Lis
           {l.unverified.length > 0 && <p className="p3r-meta">Not stated: {l.unverified.map(words).join(", ")}</p>}
           <div className="p3r-foot">
             {extra}
-            {((!detail && onOpen) || l.url?.startsWith("https://")) && (
+            {((!detail && onOpen) || openLink) && (
               <div className="p3r-actions">
                 {!detail && onOpen && (
                   <button type="button" className="p3r-small is-main" onClick={onOpen}>
                     Details{(l.offers?.length ?? 0) > 1 ? ` · ${l.offers?.length} sites` : ""}
                   </button>
                 )}
-                {l.url?.startsWith("https://") && (
+                {openLink && (
                   <a className="p3r-open" href={l.url} target="_blank" rel="noopener noreferrer" aria-label="Open listing">
                     Open <Icon name="out" />
                   </a>
