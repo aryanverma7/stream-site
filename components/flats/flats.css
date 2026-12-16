@@ -92,8 +92,9 @@
   font-size: 30vh;
   writing-mode: vertical-rl;
   translate: 0 -50%;
-  color: transparent;
-  -webkit-text-stroke: 3px rgba(201, 245, 255, 0.5);
+  /* readable but quiet: a faint ink fill under a pale outline, so it holds over the bands without shouting */
+  color: rgba(5, 11, 46, 0.16);
+  -webkit-text-stroke: 3px rgba(201, 245, 255, 0.62);
 }
 /* HOME: at the bottom of the whole page (scrolls with it), cropped by its own box rather than by the window. */
 .p3r-footword { position: absolute; left: 0; right: 0; bottom: 0; height: 40vh; overflow: hidden; pointer-events: none; z-index: 0; }
@@ -145,6 +146,8 @@
 .p3r-titleshards .is-pink { fill: var(--pink); }
 .p3r-sub { margin: 0 0 1.5rem; max-width: 40rem; font-weight: 500; }
 .p3r-gate { padding-top: 6vh; display: grid; justify-items: start; gap: 0.75rem; }
+/* Signed out: the statement on the black panel with white ink, the red slash button under it. */
+.p3r-gate .p3r-sub { margin: 0.5rem 0 0; padding: 1rem 2.5rem 1rem 1.1rem; background: var(--black); color: #fff; font: 600 1.15rem / 1.4 "Barlow", sans-serif; clip-path: polygon(0 0, 100% 0, calc(100% - 22px) 100%, 0 100%); }
 .p3r-gate .p3r-go { text-decoration: none; }
 
 /*
@@ -213,8 +216,10 @@
   background: var(--paper);
   border: 2px solid var(--black);
 }
-/* A black slanted tab on the top edge: the panel's one angled cut. */
+/* A black slanted tab on the top edge, and the bottom-right corner cut off at 45 degrees with a black rule along the cut. */
+.p3r-panel { clip-path: polygon(0 0, 100% 0, 100% calc(100% - 28px), calc(100% - 28px) 100%, 0 100%); }
 .p3r-panel::before { content: ""; position: absolute; left: -2px; top: -2px; width: 7rem; height: 7px; background: var(--black); clip-path: polygon(0 0, 100% 0, calc(100% - 7px) 100%, 0 100%); }
+.p3r-panel::after { content: ""; position: absolute; right: -2px; bottom: -2px; width: 28px; height: 28px; background: var(--black); clip-path: polygon(100% 0, 0 100%, 0 calc(100% - 3px), calc(100% - 3px) 0); pointer-events: none; }
 .p3r-h { margin: 0 0 0.75rem; font: 900 1.35rem / 1.05 var(--statement); text-transform: uppercase; letter-spacing: -0.01em; color: var(--fg); }
 .p3r-field { margin-top: 1rem; }
 .p3r-label { display: block; margin-bottom: 0.3rem; font: italic 700 0.95rem / 1.2 var(--display); text-transform: uppercase; letter-spacing: 0.06em; color: var(--blue); }
@@ -442,6 +447,7 @@
   text-transform: uppercase;
 }
 .p3r-more:hover { background: var(--pale); }
+.p3r-more[aria-expanded="true"] { background: var(--black); border-color: var(--black); color: #fff; clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%); }
 .p3r-more b { margin-left: 0.5rem; padding: 0 0.45rem; background: var(--blue); color: #fff; font-style: normal; }
 .p3r-extra { margin-top: 0.25rem; padding-left: 1rem; border-left: 3px solid var(--ink); }
 .p3r-importbar { margin-top: 1.25rem; display: grid; gap: 1rem; justify-items: start; }
@@ -508,6 +514,10 @@ a.p3r-badge { text-decoration: underline; text-underline-offset: 2px; }
   transition: background-color var(--t), color var(--t);
 }
 .p3r-frame:hover .p3r-tag, .p3r-frame:focus-within .p3r-tag { background: var(--red); color: var(--black); }
+/* Hover or focus: a red shard fills in under the cut corner. Decoration only; nothing needs hover to work. */
+.p3r-frame::after { content: ""; position: absolute; top: 0; right: 0; z-index: 3; width: 44px; height: 44px; background: var(--red); clip-path: polygon(14px 0, 26px 0, 100% 74%, 100% 100%); scale: 0; transform-origin: 100% 0; transition: scale var(--t) var(--ease); pointer-events: none; }
+.p3r-frame:hover::after, .p3r-frame:focus-within::after { scale: 1; }
+.p3r-frame.is-detail::after { content: none; }
 .p3r-photo:has(.p3r-nophoto) + .p3r-body .p3r-price, .p3r-badges.is-inline + * { margin-top: 0; }
 .p3r-price small { font: 600 0.875rem "Barlow", sans-serif; color: var(--fg2); }
 .p3r-facts { margin: 0; font-weight: 600; font-size: 0.9375rem; }
@@ -619,15 +629,19 @@ a.p3r-badge { text-decoration: underline; text-underline-offset: 2px; }
   display: flex;
   gap: 0.75rem;
   align-items: center;
-  padding: 0.5rem 0.6rem 0.5rem 1rem;
-  border-left: 6px solid var(--red);
+  padding: 0.45rem 1.6rem 0.45rem 1rem;
+  border-left: 8px solid var(--red);
   background: var(--black);
   color: #fff;
-  font-weight: 700;
+  font: italic 800 1.2rem / 1.2 var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 16px) 100%, 0 100%);
   animation: p3r-rise 180ms var(--ease) both;
 }
 .p3r-toast .p3r-small { min-height: 2rem; }
 .p3r-toast.is-error { border-left-color: #fff; background: #a3001a; }
+.p3r-toast .p3r-small { font: 700 0.9375rem / 1.2 "Barlow", sans-serif; text-transform: none; }
 .p3r-x { color: inherit; font: 700 1.3rem / 1 "Barlow", sans-serif; padding: 0 0.3rem; }
 
 /* ---------------------------------------------------------------- the search in progress (step 2 restyles it further) */
@@ -681,11 +695,18 @@ a.p3r-badge { text-decoration: underline; text-underline-offset: 2px; }
 .p3r-later li.is-now::before { background: var(--red); border-color: var(--red); animation: p3r-pulse 1.2s steps(2) infinite; }
 .p3r-later li.is-done::before { background: var(--blue); border-color: var(--blue); }
 @keyframes p3r-pulse { 50% { opacity: 0.35; } }
-/* Problems: the black panel, white ink. */
-.p3r-srcbad { padding: 0.6rem 0.75rem; background: var(--black); color: #fff; font-size: 0.875rem; clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 0 100%); }
-.p3r-srcbad-h { margin: 0 0 0.3rem; font: italic 900 1.2rem / 1 var(--display); text-transform: uppercase; color: var(--red); }
+/* Not searched / Problems: the red box, black ink, a black slanted title tab. */
+.p3r-srcbad { padding: 0.7rem 0.85rem 0.8rem; background: var(--red); color: var(--black); font-size: 0.875rem; clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 0 100%); }
+.p3r-srcbad-h { display: inline-block; margin: 0 0 0.45rem; padding: 0.05rem 1rem 0.05rem 0.5rem; background: var(--black); color: #fff; font: italic 900 1.2rem / 1.1 var(--display); text-transform: uppercase; clip-path: polygon(0 0, 100% 0, calc(100% - 9px) 100%, 0 100%); }
 .p3r-srcbad ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 0.3rem; }
-.p3r-srcbad b { font-weight: 700; margin-right: 0.25rem; color: var(--pale); }
+.p3r-srcbad b { font-weight: 800; margin-right: 0.25rem; }
+.p3r-srcbad-n { margin: 0.5rem 0 0; font-weight: 600; }
+/* The search in progress: the heading word big and italic, site names in the display face, bars of red slashes. */
+.p3r-loading .p3r-loadword { font: italic 900 2.2rem / 1 var(--display); letter-spacing: 0.01em; }
+.p3r-loading .p3r-src-name { font: italic 800 1.15rem / 1.1 var(--display); text-transform: uppercase; }
+.p3r-loading .p3r-src-bar { height: 10px; background: #dfe7f5; clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%); }
+.p3r-loading .p3r-src-bar i { background: repeating-linear-gradient(110deg, var(--red) 0 9px, var(--black) 9px 12px); }
+.p3r-loading .p3r-src.is-done .p3r-src-bar i { background: var(--blue); }
 @media (max-width: 640px) {
   .p3r-src { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name found" "state areas" "bar bar"; gap: 0.2rem 0.75rem; }
   .p3r-src-name { grid-area: name; }
@@ -696,26 +717,29 @@ a.p3r-badge { text-decoration: underline; text-underline-offset: 2px; }
 }
 
 /* ---------------------------------------------------------------- loaders (components/PageLoader, WidgetLoader) under .p3r */
+/* Page loader: a red jagged slash (white edge) cuts across behind the word, again and again. Flat, no glow. */
 .p3r .page-loader { background: var(--blue); }
 .p3r .page-loader::before, .p3r .page-loader::after {
   top: 50%;
-  left: 50%;
-  width: 34vmin;
-  height: 34vmin;
-  border: 2px solid var(--pale);
-  border-radius: 50%;
-  background: none;
-  transform: translate(-50%, -50%) scale(0.3);
-  opacity: 0;
-  animation: p3r-ring 2.8s ease-out infinite;
+  left: 0;
+  width: 70vw;
+  height: 18vmin;
+  border: 0;
+  border-radius: 0;
+  background: linear-gradient(100deg, #fff 0 4%, var(--red) 4% 96%, #fff 96%);
+  clip-path: var(--jag);
+  transform: translate(-100%, -50%) rotate(-8deg);
+  opacity: 1;
+  filter: none;
+  animation: p3r-cut 1.6s var(--ease) infinite;
 }
-.p3r .page-loader::after { animation-delay: 1.4s; }
-@keyframes p3r-ring {
-  0% { transform: translate(-50%, -50%) scale(0.3); opacity: 0; }
-  20% { opacity: 1; }
-  100% { transform: translate(-50%, -50%) scale(2.2); opacity: 0; }
+.p3r .page-loader::after { height: 3vmin; background: var(--black); clip-path: none; animation-delay: 0.12s; translate: 0 9vmin; }
+@keyframes p3r-cut {
+  0% { transform: translate(-100%, -50%) rotate(-8deg); }
+  45%, 60% { transform: translate(20vw, -50%) rotate(-8deg); }
+  100% { transform: translate(150vw, -50%) rotate(-8deg); }
 }
-.p3r .page-loader .ransom { font: italic 900 clamp(2.5rem, 8vw, 4.5rem) / 1 var(--display); text-transform: uppercase; letter-spacing: 0.02em; color: #fff; }
+.p3r .page-loader .ransom { font: italic 900 clamp(2.5rem, 8vw, 4.5rem) / 1 var(--display); text-transform: uppercase; letter-spacing: 0.02em; color: #fff; text-shadow: 0.06em 0.06em 0 var(--black); }
 .p3r .page-loader .ransom > .page-loader-letter { animation: p3r-letter 1.8s steps(3) infinite; animation-delay: calc(var(--i, 0) * 110ms); }
 .p3r .page-loader .ransom span { padding: 0; font: inherit; color: inherit; background: none; box-shadow: none; text-shadow: none; transform: none; }
 @keyframes p3r-letter {
@@ -725,7 +749,8 @@ a.p3r-badge { text-decoration: underline; text-underline-offset: 2px; }
 .p3r .loader { color: var(--fg2); }
 .p3r .loader-star { width: 1.1em; height: 1.1em; clip-path: none; filter: none; --m: 1.05em; }
 .p3r .loader-star > span { display: none; }
-.p3r .loader-word { color: var(--fg2); font: 600 1rem "Barlow", sans-serif; text-shadow: none; animation: none; }
+.p3r .loader-word { color: #fff; font: italic 800 1.25rem / 1 var(--display); text-transform: uppercase; letter-spacing: 0.02em; text-shadow: 0.08em 0.08em 0 var(--black); animation: none; }
+.p3r .p3r-panel .loader-word { color: var(--ink); text-shadow: none; }
 .p3r-wl { margin-top: 1rem; }
 
 /* ---------------------------------------------------------------- motion */
@@ -740,7 +765,7 @@ a.p3r-badge { text-decoration: underline; text-underline-offset: 2px; }
   .p3r-view { animation: p3r-fade 150ms ease-out both !important; }
   .p3r-strip { scroll-behavior: auto; }
   .p3r-frame:hover { translate: none; }
-  .p3r .page-loader::before { transform: translate(-50%, -50%) scale(1); opacity: 0.4; }
+  .p3r .page-loader::before, .p3r .page-loader::after { transform: translate(15vw, -50%) rotate(-8deg); }
   .p3r .page-loader .ransom > .page-loader-letter { opacity: 1; }
   .p3r-moonload, .p3r .loader-star { box-shadow: inset calc(var(--m) * 0.4) 0 0 0 var(--ink); }
 }
@@ -749,10 +774,11 @@ a.p3r-badge { text-decoration: underline; text-underline-offset: 2px; }
 .p3r-suggest { position: relative; flex: 1; min-width: 0; }
 .p3r-suggest ul {
   position: absolute; z-index: 20; left: 0; right: 0; top: calc(100% + 2px); margin: 0; padding: 0; list-style: none;
-  background: #fff; border: 2px solid var(--ink); max-height: 15rem; overflow-y: auto;
+  background: #fff; border: 2px solid var(--black); border-top-width: 6px; max-height: 15rem; overflow-y: auto;
 }
-.p3r-suggest li { padding: 0.45rem 0.6rem; cursor: pointer; }
-.p3r-suggest li:hover, .p3r-suggest li[aria-selected="true"] { background: var(--blue); color: #fff; }
+.p3r-suggest li { position: relative; padding: 0.45rem 0.6rem 0.45rem 1rem; cursor: pointer; border-bottom: 1px solid var(--line); }
+.p3r-suggest li:hover, .p3r-suggest li[aria-selected="true"] { background: var(--black); color: #fff; }
+.p3r-suggest li[aria-selected="true"]::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 6px; background: var(--red); }
 
 /* ---------------------------------------------------------------- phone */
 @media (max-width: 560px) {

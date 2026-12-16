@@ -1,7 +1,8 @@
 /**
  * Screenshots of the flats page with canned /api/flats answers.
  *   npx next build && SHOT_PREFIX=flats node screenshots/harness/flats.mjs
- * Shots: empty form, results, a running search, Our lists, Household (desktop 1440 and phone 390).
+ * Shots: empty form, results, a running search, Our lists, Household, a listing's detail, the signed-out gate, the
+ * import panel, More filters open, the type-ahead open and the undo toast (desktop 1440 and phone 390).
  * SHOT_PREFIX may hold a folder (e.g. before-123/flats); it must exist.
  */
 import { firefox } from "@playwright/test";
@@ -119,7 +120,7 @@ const browser = await firefox.launch();
 const only = process.argv[2] ?? "";
 
 for (const [vw, vh, tag] of [[1440, 900, "desk"], [390, 844, "phone"]]) {
-  for (const view of ["form", "results", "running", "lists", "household"]) {
+  for (const view of ["form", "results", "running", "lists", "household", "detail", "gate", "import", "more", "suggest", "toast"]) {
     const name = `${PREFIX}-${view}-${tag}`;
     if (only && !name.includes(only)) continue;
     const ctx = await browser.newContext({ viewport: { width: vw, height: vh } });
@@ -127,6 +128,8 @@ for (const [vw, vh, tag] of [[1440, 900, "desk"], [390, 844, "phone"]]) {
     await p.addInitScript((q) => localStorage.setItem("flats.lastSearch", JSON.stringify(q)), QUERY);
     await p.route("**/api/flats/**", (route) => {
       const u = new URL(route.request().url());
+      if (view === "gate" && u.pathname === "/api/flats/me") return route.fulfill({ status: 401, json: { error: "login" } });
+      if (u.pathname === "/api/flats/suggest") return route.fulfill({ json: { items: ["Whitefield", "Whitefield Main Road", "White Rose Layout"].map((v) => ({ value: v, label: `${v}, Bengaluru` })) } });
       if (u.pathname === "/api/flats/search" && route.request().method() === "POST") return route.fulfill({ status: 202, json: { id: "job1" } });
       if (u.pathname.startsWith("/api/flats/search/")) return route.fulfill({ json: view === "running" ? RUNNING : JOB });
       const hh = view === "lists" || view === "household";
@@ -142,9 +145,29 @@ for (const [vw, vh, tag] of [[1440, 900, "desk"], [390, 844, "phone"]]) {
     });
     await p.goto(backend.origin + "/flats");
     await p.waitForTimeout(1500);
-    if (view === "results" || view === "running") {
+    if (view === "results" || view === "running" || view === "detail" || view === "toast") {
       await p.locator("button.p3r-go").click();
       await p.waitForTimeout(2500);
+    }
+    if (view === "detail") {
+      await p.getByRole("button", { name: /Details/ }).first().click();
+      await p.waitForTimeout(800);
+    }
+    if (view === "toast") {
+      await p.getByRole("button", { name: /^Like \(0\)/ }).first().click();
+      await p.waitForTimeout(500);
+    }
+    if (view === "import") {
+      await p.getByRole("button", { name: /Import a page/ }).click();
+      await p.waitForTimeout(500);
+    }
+    if (view === "more") {
+      await p.getByRole("button", { name: /More filters/ }).click();
+      await p.waitForTimeout(500);
+    }
+    if (view === "suggest") {
+      await p.getByRole("combobox", { name: "Add an area" }).or(p.getByLabel("Add an area")).first().fill("Whi");
+      await p.waitForTimeout(1200);
     }
     if (view === "lists" || view === "household") {
       await p.getByRole("button", { name: view === "lists" ? "Our lists" : "Household", exact: true }).click();
