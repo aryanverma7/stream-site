@@ -49,7 +49,7 @@ export function ContactBox({ c, marks, onHide }: { c: Contact; marks: FlatMarks;
 }
 
 /** The household row on a card: like / dislike with the counts, viewed by, called, and the contact. */
-export function CardHousehold({ l, marks, canReveal, clearDislike = false }: { l: Listing; marks: FlatMarks; canReveal: boolean; clearDislike?: boolean }) {
+export function CardHousehold({ l, marks, canReveal, clearDislike = false, revealHint }: { l: Listing; marks: FlatMarks; canReveal: boolean; clearDislike?: boolean; revealHint?: string }) {
   const h = l.household!;
   const busy = marks.busy.includes(`${l.source}:${l.id}`);
   return (
@@ -78,12 +78,12 @@ export function CardHousehold({ l, marks, canReveal, clearDislike = false }: { l
       {h.viewed_by.length > 0 && <p className="p3r-meta">Viewed by {h.viewed_by.join(", ")}</p>}
       {l.contact ? (
         <ContactBox c={l.contact} marks={marks} />
+      ) : canReveal ? (
+        <button type="button" className="p3r-small p3r-reveal" disabled={busy} onClick={() => marks.reveal(l)}>
+          {busy ? "Revealing…" : "Reveal contact"}
+        </button>
       ) : (
-        canReveal && (
-          <button type="button" className="p3r-small p3r-reveal" disabled={busy} onClick={() => marks.reveal(l)}>
-            {busy ? "Revealing…" : "Reveal contact"}
-          </button>
-        )
+        revealHint && <p className="p3r-meta">{revealHint}</p>
       )}
     </div>
   );

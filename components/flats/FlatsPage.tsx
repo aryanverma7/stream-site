@@ -149,7 +149,15 @@ function Finder({ me }: { me: FlatMe }) {
     marks.viewed(l);
     go("detail");
   };
-  const extra = (l: Listing, clearDislike = false) => <CardHousehold l={l} marks={marks} canReveal={hh.canReveal(l.source)} clearDislike={clearDislike} />;
+  const extra = (l: Listing, clearDislike = false, hint = false) => (
+    <CardHousehold
+      l={l}
+      marks={marks}
+      canReveal={hh.canReveal(l.source)}
+      clearDislike={clearDislike}
+      revealHint={hint && hh.sites.some((s) => s.site === l.source) ? "To see the owner's number, sign in to this site under Household." : undefined}
+    />
+  );
   const section: Section = view === "lists" || view === "household" ? view : view === "detail" && detailFrom === "lists" ? "lists" : "search";
   // A page from the bookmarklet needs an answer on the search view, where the import panel is.
   // Adjusted during render (React's pattern for state that follows other state), not in an effect.
@@ -246,7 +254,7 @@ function Finder({ me }: { me: FlatMe }) {
         {view === "detail" && detail && (
           <>
             <ViewBar heading={heading} name="Listing" back={detailFrom === "lists" ? "‹ Lists" : "‹ Results"} onBack={() => go(detailFrom)} />
-            <FlatCard l={marks.view(detail)} mode={detail.mode ?? s.query.mode} i={0} detail extra={extra(marks.view(detail))} />
+            <FlatCard l={marks.view(detail)} mode={detail.mode ?? s.query.mode} i={0} detail extra={extra(marks.view(detail), false, true)} />
           </>
         )}
         {view === "lists" && (

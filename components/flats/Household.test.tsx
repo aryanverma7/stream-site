@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { FlatsPage } from "./FlatsPage";
-import { HouseholdPanel } from "./Household";
-import type { Household } from "@/lib/useHousehold";
+import { CardHousehold, HouseholdPanel } from "./Household";
+import type { FlatMarks, Household } from "@/lib/useHousehold";
 import { asFetchMock } from "@/lib/testUtils";
 
 const OPTIONS = { amenities: [], furnishing: [], scraped: ["nobroker"], imported: [], society: [], tenant: [], posted_by: [] };
@@ -120,6 +120,16 @@ describe("flats household", () => {
     // revealing is offered where the household has the site signed in
     expect(within(screen.getByRole("article", { name: "Lake View" })).getByRole("button", { name: "Reveal contact" })).toBeTruthy();
   }, 15_000); // two searches, each polled
+
+  it("a card that cannot reveal says how to, a card that can shows the button", () => {
+    const marks = { busy: [] } as unknown as FlatMarks;
+    const { rerender } = render(<CardHousehold l={flat("1", "Lake View")} marks={marks} canReveal={false} revealHint="Sign in under Household." />);
+    expect(screen.getByText("Sign in under Household.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Reveal contact" })).toBeNull();
+    rerender(<CardHousehold l={flat("1", "Lake View")} marks={marks} canReveal revealHint="Sign in under Household." />);
+    expect(screen.getByRole("button", { name: "Reveal contact" })).toBeTruthy();
+    expect(screen.queryByText("Sign in under Household.")).toBeNull();
+  });
 
   it("Show hidden refused by the hub: the toggle goes back off and the error shows", async () => {
     const ok = backend();
