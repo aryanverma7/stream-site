@@ -377,6 +377,8 @@
   border-top: 2px solid var(--black);
 }
 .p3r-form > .p3r-actions .p3r-go { margin-top: 0; }
+/* A focused field scrolls clear of the sticky Search bar (about 4rem tall) instead of under it. */
+html.p3r-on { scroll-padding-bottom: 6rem; }
 /* Desktop: the folded form fits the window, so the footer is just the button in its place; it sticks only with More filters open. */
 @media (min-width: 1100px) {
   .p3r-form:not(:has(.p3r-more[aria-expanded="true"])) > .p3r-actions { position: static; }
@@ -822,7 +824,6 @@ a.p3r-badge { text-decoration: underline; text-underline-offset: 2px; }
   .p3r-date-phase, .p3r-date time > :not(b) { display: none; }
   .p3r-top { flex-wrap: nowrap; }
   .p3r-tools { gap: 0.4rem; padding: 0.4rem; }
-  .p3r-tools > select, .p3r-tools > input { flex-basis: 9rem; }
   .p3r-who, .p3r-date, .p3r-who .p3r-back { white-space: nowrap; }
   .p3r-who { gap: 0.35rem; padding-left: 0.5rem; font-size: 0.875rem; }
   .p3r-date b { font-size: 1.2rem; }
