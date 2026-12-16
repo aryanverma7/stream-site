@@ -232,7 +232,7 @@ describe("flats household", () => {
     const mock = backend("kim", null);
     render(<FlatsPage />);
     fireEvent.click(await screen.findByRole("button", { name: "Our lists" }));
-    expect(await screen.findByRole("button", { name: "Liked (0)" })).toBeTruthy();
+    expect(await screen.findByRole("tab", { name: "Liked (0)" })).toBeTruthy();
     expect(screen.getByText("Nothing here yet.")).toBeTruthy();
     expect(screen.queryByRole("alert")).toBeNull();
 
@@ -287,13 +287,13 @@ describe("flats household", () => {
     backend();
     render(<FlatsPage />);
     fireEvent.click(await screen.findByRole("button", { name: "Our lists" }));
-    expect(await screen.findByRole("button", { name: "Liked (1)" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Called (1)" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Not for us (1)" }));
+    expect(await screen.findByRole("tab", { name: "Liked (1)" })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "Called (1)" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("tab", { name: "Not for us (1)" }));
     const card = screen.getByRole("article", { name: "Damp Court" });
     fireEvent.click(within(card).getByRole("button", { name: "Clear my dislike" }));
     expect(screen.queryByRole("article", { name: "Damp Court" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Not for us (0)" })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "Not for us (0)" })).toBeTruthy();
     expect(await screen.findByText("Dislike cleared")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
     expect(screen.getByRole("article", { name: "Damp Court" })).toBeTruthy();
@@ -303,7 +303,7 @@ describe("flats household", () => {
     backend();
     render(<FlatsPage />);
     fireEvent.click(await screen.findByRole("button", { name: "Our lists" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Viewed (1)" }));
+    fireEvent.click(await screen.findByRole("tab", { name: "Viewed (1)" }));
     const card = screen.getByRole("article", { name: "NoBroker listing 77" });
     expect(within(card).getByText("Details no longer kept")).toBeTruthy();
     expect(within(card).getByText("Listing 77")).toBeTruthy();

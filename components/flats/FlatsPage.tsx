@@ -337,7 +337,7 @@ function Lists({ marks, tab, setTab, extra, onOpen, onFind }: { marks: FlatMarks
   return (
     <section aria-label="Lists">
       <div className="p3r-tabs">
-        <Menu small label="Lists" items={items} value={tab} onPick={setTab} />
+        <Menu small tabs label="Lists" items={items} value={tab} onPick={setTab} />
       </div>
       {error && <ReadError what="your lists" error={error} onRetry={retry} />}
       {!lists[tab] && !error ? (
@@ -405,7 +405,7 @@ function Chip({ on, onClick, children, label }: { on: boolean; onClick: () => vo
  * A slanted menu. One cyan highlight sits behind the buttons and slides to the chosen one (transform only: the
  * highlight is 100px wide and scaled to the button). Until it has been measured the chosen button keeps its own fill.
  */
-export function Menu<T extends string>({ label, items, value, onPick, small = false }: { label: string; items: [T, string][]; value: T; onPick: (v: T) => void; small?: boolean }) {
+export function Menu<T extends string>({ label, items, value, onPick, small = false, tabs = false }: { label: string; items: [T, string][]; value: T; onPick: (v: T) => void; small?: boolean; tabs?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   const [bar, setBar] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   const [slide, setSlide] = useState(false);
@@ -414,7 +414,7 @@ export function Menu<T extends string>({ label, items, value, onPick, small = fa
     const el = box.current;
     if (!el) return;
     const place = () => {
-      const b = el.querySelector<HTMLElement>('button[aria-pressed="true"]');
+      const b = el.querySelector<HTMLElement>('button[aria-pressed="true"], button[aria-selected="true"]');
       setBar(b && b.offsetWidth ? { x: b.offsetLeft, y: b.offsetTop, w: b.offsetWidth, h: b.offsetHeight } : null);
     };
     place();
@@ -433,10 +433,10 @@ export function Menu<T extends string>({ label, items, value, onPick, small = fa
   }, [bar, slide]);
   const style: CSSProperties | undefined = bar ? { transform: `translate(${bar.x}px, ${bar.y}px) scaleX(${bar.w / 100})`, height: bar.h } : undefined;
   return (
-    <div ref={box} className={`p3r-menu${small ? " is-small" : ""}${bar ? " has-bar" : ""}`} role="group" aria-label={label}>
+    <div ref={box} className={`p3r-menu${small ? " is-small" : ""}${bar ? " has-bar" : ""}`} role={tabs ? "tablist" : "group"} aria-label={label}>
       {bar && <span className={`p3r-menu-bar${slide ? " is-sliding" : ""}`} style={style} aria-hidden="true" />}
       {items.map(([v, l], i) => (
-        <button key={v} type="button" aria-pressed={value === v} style={{ ["--i" as string]: i }} onClick={() => onPick(v)}>
+        <button key={v} type="button" {...(tabs ? { role: "tab", "aria-selected": value === v } : { "aria-pressed": value === v })} style={{ ["--i" as string]: i }} onClick={() => onPick(v)}>
           {l}
         </button>
       ))}

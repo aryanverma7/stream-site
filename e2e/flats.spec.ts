@@ -228,8 +228,8 @@ for (const [name, size] of [["desktop", { width: 1440, height: 1000 }], ["phone"
     await expect(page.getByRole("article", { name: "Sai Residency" })).toBeVisible();
 
     await page.getByRole("button", { name: "Our lists" }).click();
-    await expect(page.getByRole("button", { name: "Liked (1)", exact: true })).toBeVisible();
-    await page.getByRole("button", { name: "Not for us (1)" }).click();
+    await expect(page.getByRole("tab", { name: "Liked (1)", exact: true })).toBeVisible();
+    await page.getByRole("tab", { name: "Not for us (1)" }).click();
     await expect(page.getByRole("button", { name: "Clear my dislike" })).toBeVisible();
     await page.screenshot({ path: report(`lists-${name}`), fullPage: name === "desktop" });
   });
@@ -252,7 +252,7 @@ for (const [name, size] of [["desktop", { width: 1440, height: 1000 }], ["phone"
     await page.evaluate(() => document.fonts.ready);
 
     await page.getByRole("button", { name: "Our lists" }).click();
-    await expect(page.getByRole("button", { name: "Liked (0)", exact: true })).toBeVisible(); // no household: empty, not an error
+    await expect(page.getByRole("tab", { name: "Liked (0)", exact: true })).toBeVisible(); // no household: empty, not an error
     await expect(page.getByRole("region", { name: "Lists" }).getByRole("alert")).toHaveCount(0);
     await expect(page.getByText("Nothing here yet.")).toBeVisible();
 

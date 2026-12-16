@@ -180,7 +180,7 @@
   .p3r .p3r-nav .p3r-titleshards { display: none; }
   .p3r .p3r-nav .p3r-menu, .p3r .p3r-nav .p3r-menu button:nth-of-type(n) { rotate: none; margin: 0; }
   .p3r .p3r-nav .p3r-menu { flex-direction: row; flex-wrap: nowrap; align-items: center; gap: 0.15rem; }
-  .p3r .p3r-nav .p3r-menu button, .p3r .p3r-nav .p3r-menu button[aria-pressed="true"] { font-size: 1.45rem; line-height: 1.1; min-height: 2.75rem; padding: 0.1rem 0.75rem 0.1rem 0.5rem; }
+  .p3r .p3r-nav .p3r-menu button, .p3r .p3r-nav .p3r-menu button:is([aria-pressed="true"], [aria-selected="true"]) { font-size: 1.45rem; line-height: 1.1; min-height: 2.75rem; padding: 0.1rem 0.75rem 0.1rem 0.5rem; }
 }
 .p3r-grid { display: grid; gap: 1.25rem; grid-template-columns: minmax(0, 1fr); }
 @media (min-width: 1280px) {
@@ -260,7 +260,7 @@
   transition: color var(--t), font-size var(--t);
 }
 .p3r-menu button:hover { color: var(--red); }
-.p3r-menu button[aria-pressed="true"] { color: var(--black); font-size: 2.35rem; background: var(--red); clip-path: var(--jag); }
+.p3r-menu button:is([aria-pressed="true"], [aria-selected="true"]) { color: var(--black); font-size: 2.35rem; background: var(--red); clip-path: var(--jag); }
 /* The one slash that slides between words: 100px wide, scaled to the chosen word by FlatsPage's Menu. */
 .p3r-menu-bar {
   position: absolute;
@@ -273,27 +273,27 @@
   pointer-events: none;
 }
 .p3r-menu-bar.is-sliding { transition: transform 260ms var(--ease), height 260ms var(--ease); }
-.p3r-menu.has-bar button[aria-pressed="true"] { background: transparent; clip-path: none; }
+.p3r-menu.has-bar button:is([aria-pressed="true"], [aria-selected="true"]) { background: transparent; clip-path: none; }
 .p3r-menu.is-small button { font-size: 1.4rem; padding: 0.05rem 0.9rem 0.05rem 0.55rem; }
-.p3r-menu.is-small button[aria-pressed="true"] { font-size: 1.7rem; }
+.p3r-menu.is-small button:is([aria-pressed="true"], [aria-selected="true"]) { font-size: 1.7rem; }
 /* The section menu: stacked tight, turned -8 degrees, each word a step further right (the pause menu). */
 .p3r-nav .p3r-menu { flex-direction: column; align-items: flex-start; gap: 0; margin: 1.25rem 0 0.5rem 0.5rem; rotate: -8deg; transform-origin: 0 50%; }
 .p3r-nav .p3r-menu button { font-size: 2.6rem; line-height: 0.95; color: #fff; }
 .p3r-nav .p3r-menu button:nth-of-type(2) { margin-left: 1rem; }
 .p3r-nav .p3r-menu button:nth-of-type(3) { margin-left: 2rem; }
-.p3r-nav .p3r-menu button[aria-pressed="true"] { font-size: 3.4rem; color: var(--black); }
+.p3r-nav .p3r-menu button:is([aria-pressed="true"], [aria-selected="true"]) { font-size: 3.4rem; color: var(--black); }
 /* Every word reads as pressable: the pointer, a step right and a red underslash on hover, a white ring on focus. */
-.p3r-menu button:not([aria-pressed="true"]):hover { translate: 5px 0; }
-.p3r-menu button:not([aria-pressed="true"]):hover::after { content: ""; position: absolute; left: 0.6rem; right: 1rem; bottom: 0.08em; height: 0.12em; background: var(--red); clip-path: polygon(2% 0, 100% 0, 98% 100%, 0 100%); }
+.p3r-menu button:not([aria-pressed="true"], [aria-selected="true"]):hover { translate: 5px 0; }
+.p3r-menu button:not([aria-pressed="true"], [aria-selected="true"]):hover::after { content: ""; position: absolute; left: 0.6rem; right: 1rem; bottom: 0.08em; height: 0.12em; background: var(--red); clip-path: polygon(2% 0, 100% 0, 98% 100%, 0 100%); }
 .p3r-nav .p3r-menu button:hover { color: #fff; }
 .p3r-nav .p3r-menu button:focus-visible { outline-color: #fff !important; }
 /* In a panel (Rent/Buy, Search by, list tabs): boxed choices, so they read as buttons and not as headings. */
 .p3r-panel .p3r-menu button, .p3r-choose .p3r-menu button, .p3r-tabs .p3r-menu button { border: 2px solid var(--ink); margin: 0 0.3rem 0.3rem 0; min-height: 2.75rem; }
-.p3r-panel .p3r-menu button:not([aria-pressed="true"]):hover, .p3r-tabs .p3r-menu button:not([aria-pressed="true"]):hover { background: var(--pale); translate: none; }
+.p3r-panel .p3r-menu button:not([aria-pressed="true"], [aria-selected="true"]):hover, .p3r-tabs .p3r-menu button:not([aria-pressed="true"], [aria-selected="true"]):hover { background: var(--pale); translate: none; }
 .p3r-panel .p3r-menu button:hover::after, .p3r-tabs .p3r-menu button:hover::after { content: none; }
 .p3r-panel .p3r-menu button:focus-visible { outline-color: var(--ink) !important; }
 .p3r-tabs .p3r-menu button { border-color: #fff; }
-.p3r-tabs .p3r-menu button:not([aria-pressed="true"]):hover { background: rgba(255, 255, 255, 0.16); }
+.p3r-tabs .p3r-menu button:not([aria-pressed="true"], [aria-selected="true"]):hover { background: rgba(255, 255, 255, 0.16); }
 .p3r-choose { margin-top: 0.75rem; }
 .p3r-choose:first-child { margin-top: 0; }
 .p3r-choose .p3r-label { margin-bottom: 0.4rem; }
@@ -809,7 +809,7 @@ a.p3r-badge { text-decoration: underline; text-underline-offset: 2px; }
   .p3r-main { padding-left: 1.75rem; padding-right: 0.9rem; }
   .p3r-panel { padding: 1.25rem 0.9rem 1rem; }
   .p3r-menu button { font-size: 1.6rem; }
-  .p3r-menu button[aria-pressed="true"] { font-size: 1.85rem; }
+  .p3r-menu button:is([aria-pressed="true"], [aria-selected="true"]) { font-size: 1.85rem; }
   .p3r-photo { aspect-ratio: 16 / 9; }
   .p3r-photo:has(.p3r-nophoto) { aspect-ratio: auto; }
   /* Touch: every control at least 44px tall. */
@@ -820,7 +820,7 @@ a.p3r-badge { text-decoration: underline; text-underline-offset: 2px; }
   .p3r-suggest li { padding: 0.7rem 0.75rem; }
   .p3r .p3r-nav .p3r-titlebox { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .p3r .p3r-nav { margin-left: -1.75rem; margin-right: -0.9rem; padding-left: 1rem; padding-right: 0.6rem; }
-  .p3r .p3r-nav .p3r-menu button, .p3r .p3r-nav .p3r-menu button[aria-pressed="true"] { font-size: 1.3rem; padding: 0.1rem 0.6rem 0.1rem 0.4rem; }
+  .p3r .p3r-nav .p3r-menu button, .p3r .p3r-nav .p3r-menu button:is([aria-pressed="true"], [aria-selected="true"]) { font-size: 1.3rem; padding: 0.1rem 0.6rem 0.1rem 0.4rem; }
   .p3r-date-phase, .p3r-date time > :not(b) { display: none; }
   .p3r-top { flex-wrap: nowrap; }
   .p3r-tools { gap: 0.4rem; padding: 0.4rem; }
