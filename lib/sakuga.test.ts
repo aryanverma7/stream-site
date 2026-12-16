@@ -24,7 +24,7 @@ describe("install", () => {
     off?.();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
-    document.documentElement.classList.remove("sec", "p3r");
+    document.documentElement.classList.remove("sec", "p3r-on");
     document.body.innerHTML = "";
   });
 
@@ -72,7 +72,7 @@ describe("install", () => {
     dispatchEvent(new PointerEvent("pointerup"));
   });
 
-  it("gives a soft press and draws moonlight ripples, not comic effects, on the flat finder (.p3r)", async () => {
+  it("gives a soft press and draws moonlight ripples, not comic effects, on the flat finder (.p3r-on)", async () => {
     motion(false);
     // jsdom has no 2D canvas: record what gets drawn instead
     const calls: string[] = [];
@@ -82,7 +82,7 @@ describe("install", () => {
     });
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(ctx as unknown as CanvasRenderingContext2D);
     off = install();
-    document.documentElement.classList.add("p3r");
+    document.documentElement.classList.add("p3r-on");
     document.body.innerHTML = '<button class="p3r-go">Search</button>';
     const b = document.querySelector("button")!;
     const set = vi.spyOn(b.style, "setProperty");

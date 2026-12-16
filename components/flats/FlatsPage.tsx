@@ -38,6 +38,12 @@ const TENANTS: [string, string][] = [["", "Any"], ["family", "Family"], ["bachel
 const POSTED: [string | null, string][] = [[null, "Both"], ["owner", "Owner"], ["agent", "Agent"]];
 const SORTS: [SortKey, string][] = [["sent", "Best match"], ["society", "Society score"], ["price", "Price, low first"], ["area", "Area, large first"], ["newest", "Newest"]];
 const ERROR_NAMES: Record<string, string> = { nearby: "Nearby places", commute: "Commute" };
+/** An `errors` key as a person reads it: the hub sends `site:area` for one area of a site ("squareyards:Whitefield"). */
+export function errorLabel(k: string): string {
+  const [site, ...rest] = k.split(":");
+  const name = ERROR_NAMES[site] ?? siteName(site);
+  return rest.length ? `${name} · ${rest.join(":")}` : name;
+}
 
 type View = "search" | "results" | "detail" | "lists" | "household";
 type Section = "search" | "lists" | "household";
@@ -50,10 +56,10 @@ const SECTIONS: [Section, string][] = [
 /** The flat finder in its Persona 3 Reload-style look: sign-in, then search -> results -> one listing. */
 export function FlatsPage() {
   const me = useFlatMe();
-  // The click effects (lib/sakuga) switch to their moonlight variants while <html> wears .p3r.
+  // The click effects (lib/sakuga) switch to their moonlight variants while <html> wears .p3r-on (not .p3r, or every .p3r rule would hit the root).
   useEffect(() => {
-    document.documentElement.classList.add("p3r");
-    return () => document.documentElement.classList.remove("p3r");
+    document.documentElement.classList.add("p3r-on");
+    return () => document.documentElement.classList.remove("p3r-on");
   }, []);
   return (
     <div className="p3r">
@@ -648,7 +654,7 @@ function SourceRow({ name, s }: { name: string; s: SourceStatus }) {
  * The search in progress: one row per site (hub task 122's `sources`), the sites that failed or were skipped in a
  * small red box, then the later steps as a checklist. An older hub sends only `progress` lines: those are shown.
  */
-function LoadingScreen({ progress, sources, reconnecting }: { progress: string[]; sources?: Record<string, SourceStatus>; reconnecting: boolean }) {
+export function LoadingScreen({ progress, sources, reconnecting }: { progress: string[]; sources?: Record<string, SourceStatus>; reconnecting: boolean }) {
   const line = progress.at(-1);
   const what = fetchingWhat(line);
   const all = sources ? Object.entries(sources) : [];
@@ -786,7 +792,7 @@ function Results({
               <ul>
                 {Object.entries(r.errors).map(([k, v]) => (
                   <li key={k}>
-                    <b>{ERROR_NAMES[k] ?? siteName(k)}</b> {v}
+                    <b>{errorLabel(k)}</b> {v}
                   </li>
                 ))}
               </ul>

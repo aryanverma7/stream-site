@@ -287,8 +287,8 @@ export function speckle(x: number, y: number, { n = 10, s = 14, life = 0.3 } = {
   });
 }
 
-/* ---------- Moonlight variants, used while the page wears .p3r (the flat finder) ---------- */
-const moon = () => document.documentElement.classList.contains("p3r");
+/* ---------- Moonlight variants, used while the page wears .p3r-on (the flat finder) ---------- */
+const moon = () => document.documentElement.classList.contains("p3r-on");
 const CYAN = "#3fd6ff";
 const PALE = "#e8f7ff";
 

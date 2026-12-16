@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import { FlatsPage } from "./FlatsPage";
+import { errorLabel, FlatsPage, LoadingScreen } from "./FlatsPage";
 import { FlatCard } from "./FlatCard";
 import type { Listing } from "@/lib/useFlatSearch";
 import { asFetchMock } from "@/lib/testUtils";
@@ -225,5 +225,41 @@ describe("FlatsPage", () => {
     expect(box.checked).toBe(true);
     fireEvent.click(box);
     expect(box.checked).toBe(false);
+  });
+});
+
+describe("errorLabel", () => {
+  it("names the site and keeps the area of a site:area key", () => {
+    expect(errorLabel("squareyards:Whitefield")).toBe("SquareYards · Whitefield");
+    expect(errorLabel("squareyards")).toBe("SquareYards");
+    expect(errorLabel("nearby")).toBe("Nearby places");
+  });
+});
+
+describe("LoadingScreen", () => {
+  it("shows the hub's progress lines when an older hub sends no sources", () => {
+    render(<LoadingScreen progress={["Starting", "magicbricks: Bellandur page 1"]} reconnecting={false} />);
+    expect(screen.getByText("magicbricks: Bellandur page 1")).toBeTruthy();
+    expect(screen.queryByRole("list", { name: "Sites" })).toBeNull();
+  });
+
+  it("puts failed and skipped sites in the red box, and copes with areas_total 0", () => {
+    render(
+      <LoadingScreen
+        progress={["Fetching magicbricks"]}
+        reconnecting={false}
+        sources={{
+          magicbricks: { state: "fetching", area: "Bellandur", areas_done: 0, areas_total: 0, listings: 0 },
+          nobroker: { state: "failed", error: "blocked by the site" },
+          squareyards: { state: "skipped", error: "Hourly page limit reached" },
+        }}
+      />,
+    );
+    const sites = screen.getByRole("list", { name: "Sites" });
+    expect(within(sites).getAllByRole("listitem")).toHaveLength(1);
+    expect(sites.textContent).not.toMatch(/NaN|of 0/);
+    const bad = screen.getByRole("complementary", { name: "Sites not searched" });
+    expect(bad.textContent).toMatch(/NoBroker.*blocked by the site/);
+    expect(bad.textContent).toMatch(/SquareYards.*Hourly page limit reached/);
   });
 });
