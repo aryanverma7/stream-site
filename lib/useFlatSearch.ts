@@ -141,9 +141,20 @@ export interface FlatResult {
   offices?: { label: string; lat: number; lon: number }[];
 }
 
+/** One site's state in a running search (hub task 122); an older hub sends no `sources`. */
+export interface SourceStatus {
+  state: "waiting" | "fetching" | "done" | "failed" | "skipped";
+  area?: string | null;
+  areas_done?: number;
+  areas_total?: number;
+  listings?: number;
+  error?: string | null;
+}
+
 export interface FlatJob {
   status: "running" | "done" | "failed";
   progress: string[];
+  sources?: Record<string, SourceStatus>;
   result: FlatResult | null;
   error: string | null;
 }

@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { siteName } from "@/lib/flatImport";
 import type { Listing } from "@/lib/useFlatSearch";
+import { WidgetLoader } from "@/components/WidgetLoader";
+import { Icon } from "./FlatCard";
 import { waitText, type Contact, type FlatMarks, type Household, type SiteConn, type Verdict } from "@/lib/useHousehold";
 
 const VERDICTS: [Verdict, string][] = [
@@ -51,16 +53,16 @@ export function CardHousehold({ l, marks, canReveal, clearDislike = false }: { l
     <div className="p3r-hh">
       <div className="p3r-hh-row">
         <button type="button" className="p3r-vote" aria-pressed={h.my_mark === "like"} aria-label={`Like (${h.likes})`} onClick={() => marks.mark(l, h.my_mark === "like" ? "clear" : "like")}>
-          <span aria-hidden="true">👍</span> {h.likes}
+          <Icon name="up" /> {h.likes}
         </button>
         <button type="button" className="p3r-vote" aria-pressed={h.my_mark === "dislike"} aria-label={`Dislike (${h.dislikes})`} onClick={() => marks.mark(l, h.my_mark === "dislike" ? "clear" : "dislike")}>
-          <span aria-hidden="true">👎</span> {h.dislikes}
+          <Icon name="down" /> {h.dislikes}
         </button>
         {h.called ? (
           <span className="p3r-badge is-called">Called</span>
         ) : (
-          <button type="button" className="p3r-small" onClick={() => marks.called(l)}>
-            Mark called
+          <button type="button" className="p3r-vote" onClick={() => marks.called(l)}>
+            <Icon name="phone" /> Mark called
           </button>
         )}
         {l.hidden && <span className="p3r-badge">Hidden</span>}
@@ -203,7 +205,7 @@ export function HouseholdPanel({ hh, me }: { hh: Household; me: string }) {
   const [user, setUser] = useState("");
   const m = hh.mem;
   const readError = hh.loadError && <ReadError what="your household" error={hh.loadError} onRetry={() => void hh.reload()} />;
-  if (m === undefined) return readError || <p className="p3r-note">Reading your household…</p>;
+  if (m === undefined) return readError || <WidgetLoader label="Reading your household…" className="p3r-wl" />;
   const owner = m?.my_role === "owner";
   const pending = m?.invites ?? [];
   return (
