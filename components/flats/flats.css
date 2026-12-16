@@ -133,7 +133,8 @@
   color: #fff;
 }
 .p3r-title span { color: var(--cyan); }
-.p3r-titleshards { position: absolute; left: calc(100% - 22px); top: 4px; width: 7rem; height: auto; fill: #fff; }
+/* Small enough to stay inside the 2.5rem gap beside the nav column, so they never reach the view heading. */
+.p3r-titleshards { position: absolute; left: calc(100% - 14px); top: 2px; width: 2.25rem; height: auto; fill: #fff; }
 .p3r-titleshards .is-pink { fill: var(--pink); }
 .p3r-sub { margin: 0 0 1.5rem; max-width: 40rem; font-weight: 500; }
 .p3r-gate { padding-top: 6vh; display: grid; justify-items: start; gap: 0.75rem; }
