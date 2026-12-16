@@ -272,7 +272,7 @@ function Finder({ me }: { me: FlatMe }) {
       </div>
       </div>
       <p className="p3r-hint" aria-hidden="true">
-        <span>{HINTS[view]}</span>
+        <span>{view === "results" && s.job?.status === "running" ? "Searching the sites" : HINTS[view]}</span>
       </p>
       <UndoToast marks={marks} />
     </>

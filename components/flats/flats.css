@@ -99,7 +99,8 @@
 .p3r-bigword.is-foot { right: 4vw; bottom: -0.16em; font-size: 34vh; color: var(--black); opacity: 0.9; }
 
 /* ---------------------------------------------------------------- layout */
-.p3r-main { position: relative; z-index: 1; max-width: 1600px; margin: 0 auto; padding: 1rem clamp(1rem, 3vw, 3rem) 2rem clamp(1rem, 5vw, 5.5rem); }
+/* A full-height column, so the hint (margin-top: auto) sits at the bottom of the content on short views too. */
+.p3r-main { position: relative; z-index: 1; max-width: 1600px; min-height: 100vh; display: flex; flex-direction: column; margin: 0 auto; padding: 1rem clamp(1rem, 3vw, 3rem) 2rem clamp(1rem, 5vw, 5.5rem); }
 .p3r-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.6rem; }
 /* The small white boxes with a thin black rule (the "wallet" piece): back link, date, who. */
 .p3r-back, .p3r-who, .p3r-date, .p3r-wallet { background: #fff; border: 1.5px solid var(--black); border-radius: 0; }
@@ -171,7 +172,7 @@
 .p3r-view { animation: p3r-rise 200ms var(--ease) both; min-width: 0; }
 
 /* The bottom-right hint: italic words over a thin rule that runs off to the left. */
-.p3r-hint { margin: 3rem 0 0; text-align: right; font: italic 700 1.25rem / 1.2 var(--display); }
+.p3r-hint { margin: auto 0 0; padding-top: 3rem; text-align: right; font: italic 700 1.25rem / 1.2 var(--display); }
 .p3r-hint span { display: inline-block; padding: 0 0 0.3rem 6rem; border-bottom: 1.5px solid #fff; }
 
 /* ---------------------------------------------------------------- panels and fields: flat paper, ink, a black rule */
