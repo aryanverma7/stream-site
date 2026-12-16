@@ -45,9 +45,9 @@
 
 /*
  * ---------------------------------------------------------------- the sky, fixed behind everything
- * Bright water at night: vivid cyan top right through royal blue to deep navy bottom left, a few diagonal light bands,
- * a big soft moon, a water horizon with the moon's broken reflection. All static except one layer (.p3r-drift: the
- * caustics and the bubbles share one tile and rise together, transform only).
+ * Night sky: vivid cyan top right through royal blue to deep navy bottom left, a few diagonal light bands,
+ * a big soft moon, deepening to navy at the bottom (no water, no horizon). All static except one layer (.p3r-drift:
+ * the light shimmer and the bubbles share one tile and rise together, transform only).
  */
 .p3r-sky {
   position: fixed;
@@ -56,6 +56,7 @@
   z-index: 0;
   overflow: hidden;
   background:
+    linear-gradient(to bottom, rgba(6, 22, 64, 0) 45%, rgba(6, 22, 64, 0.55) 100%),
     radial-gradient(85vmax 65vmax at 100% 0%, rgba(63, 214, 255, 0.95) 0%, rgba(38, 168, 244, 0.6) 30%, rgba(30, 120, 230, 0) 62%),
     linear-gradient(to bottom left, #27b4f3 0%, #1a6fdc 26%, #1547b8 50%, #0c2a7a 76%, #061640 100%);
 }
@@ -67,7 +68,7 @@
     linear-gradient(118deg, transparent 44%, rgba(210, 248, 255, 0.09) 47%, transparent 50%),
     linear-gradient(118deg, transparent 60%, rgba(210, 248, 255, 0.1) 67%, transparent 75%);
 }
-/* Moon position is shared with its reflection on the water (--moon-x: centre from the right edge). */
+/* --moon-x: centre of the moon from the right edge. */
 .p3r-sky { --moon-w: 22vmin; --moon-x: calc(12vw + 11vmin); }
 .p3r-moon {
   position: absolute;
@@ -88,31 +89,8 @@
     0 0 36vmin 16vmin rgba(120, 210, 255, 0.16);
   opacity: 0.78;
 }
-/* The water: no hard horizon line; it darkens gradually, with the moon's reflection as a soft column of broken strokes. */
-.p3r-sea {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 30vh;
-  background: linear-gradient(180deg, transparent 0, rgba(150, 230, 255, 0.06) 18%, rgba(6, 22, 70, 0.35) 50%, rgba(3, 12, 38, 0.65) 100%);
-}
-.p3r-sea::before {
-  content: "";
-  position: absolute;
-  top: 18%;
-  bottom: 0;
-  right: calc(var(--moon-x) - 9vmin);
-  width: 18vmin;
-  background:
-    repeating-linear-gradient(180deg, rgba(235, 250, 255, 0.7) 0 2px, transparent 2px 8px),
-    linear-gradient(90deg, transparent, rgba(220, 248, 255, 0.4), transparent);
-  mask-image: radial-gradient(ellipse 50% 100% at 50% 0, #000 0, transparent 100%);
-  filter: blur(0.6px);
-  opacity: 0.6;
-}
-/* Faint light on water: strongest at the top and the edges, almost gone behind the content column. */
-.p3r-water {
+/* Faint shimmer of light in the air: strongest at the top and the edges, almost gone behind the content column. */
+.p3r-shimmer {
   position: absolute;
   inset: 0;
   opacity: 0.08;
@@ -767,8 +745,8 @@ a.p3r-badge { text-decoration: underline; text-underline-offset: 2px; }
   .p3r-body { padding: 0.75rem 0.85rem 0.85rem; }
   .p3r-tag { font-size: 1.6rem; }
   .p3r-date { order: 2; margin-left: 0; }
-  /* Low over the water, clear of the date strip at the top. */
-  .p3r-sky { --moon-w: 30vmin; --moon-x: calc(8vw + 15vmin); }
-  .p3r-moon { top: auto; bottom: calc(30vh * 0.82); }
+  /* Small, beside the title: clear of the date strip and never behind the panels. */
+  .p3r-sky { --moon-w: 22vmin; --moon-x: calc(16px + 11vmin); }
+  .p3r-moon { top: 128px; }
   .p3r-viewname { font-size: 2rem; }
 }

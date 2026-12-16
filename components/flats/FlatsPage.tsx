@@ -68,8 +68,7 @@ export function FlatsPage() {
       <div className="p3r-sky" aria-hidden="true">
         <div className="p3r-bands" />
         <div className="p3r-moon" />
-        <div className="p3r-sea" />
-        <div className="p3r-water">
+        <div className="p3r-shimmer">
           <div className="p3r-drift" />
         </div>
       </div>
@@ -330,7 +329,7 @@ function Chip({ on, onClick, children, label }: { on: boolean; onClick: () => vo
  * A slanted menu. One cyan highlight sits behind the buttons and slides to the chosen one (transform only: the
  * highlight is 100px wide and scaled to the button). Until it has been measured the chosen button keeps its own fill.
  */
-function Menu<T extends string>({ label, items, value, onPick, small = false }: { label: string; items: [T, string][]; value: T; onPick: (v: T) => void; small?: boolean }) {
+export function Menu<T extends string>({ label, items, value, onPick, small = false }: { label: string; items: [T, string][]; value: T; onPick: (v: T) => void; small?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   const [bar, setBar] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   const [slide, setSlide] = useState(false);
@@ -344,14 +343,17 @@ function Menu<T extends string>({ label, items, value, onPick, small = false }: 
     };
     place();
     if (typeof ResizeObserver === "undefined") return;
-    // The display face loads late and widens every button: follow it.
+    // The display face loads late and widens every button, and a resize can wrap the row: follow both.
     const ro = new ResizeObserver(place);
+    ro.observe(el);
     el.querySelectorAll("button").forEach((b) => ro.observe(b));
     return () => ro.disconnect();
   }, [value, key]);
   // The first placement lands without sliding; every later one slides.
   useEffect(() => {
-    if (bar && !slide) requestAnimationFrame(() => setSlide(true));
+    if (!bar || slide) return;
+    const id = requestAnimationFrame(() => setSlide(true));
+    return () => cancelAnimationFrame(id);
   }, [bar, slide]);
   const style: CSSProperties | undefined = bar ? { transform: `translate(${bar.x}px, ${bar.y}px) scaleX(${bar.w / 100})`, height: bar.h } : undefined;
   return (

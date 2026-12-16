@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import { errorLabel, FlatsPage, LoadingScreen, moonPath, moonPhase } from "./FlatsPage";
+import { errorLabel, FlatsPage, LoadingScreen, Menu, moonPath, moonPhase } from "./FlatsPage";
 import { FlatCard } from "./FlatCard";
 import type { Listing } from "@/lib/useFlatSearch";
 import { asFetchMock } from "@/lib/testUtils";
@@ -276,5 +276,28 @@ describe("moon phase", () => {
     expect(moonPath(0)).toBe("M10 0A10 10 0 0 1 10 20A10 10 0 0 0 10 0Z");
     expect(moonPath(0.5)).toBe("M10 0A10 10 0 0 0 10 20A10 10 0 0 0 10 0Z");
     expect(moonPath(0.25)).toBe("M10 0A10 10 0 0 1 10 20A0 10 0 0 1 10 0Z");
+  });
+});
+
+describe("Menu sliding bar", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("places the bar on the picked tab and slides on later moves", async () => {
+    // jsdom has no layout: give every button a width and a left edge from its position.
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(80);
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(30);
+    vi.spyOn(HTMLElement.prototype, "offsetLeft", "get").mockImplementation(function (this: HTMLElement) {
+      return this.textContent === "Buy" ? 100 : 0;
+    });
+    vi.spyOn(HTMLElement.prototype, "offsetTop", "get").mockReturnValue(0);
+    const items: ["rent" | "buy", string][] = [["rent", "Rent"], ["buy", "Buy"]];
+    const { container, rerender } = render(<Menu label="Mode" items={items} value="rent" onPick={() => {}} />);
+    const bar = () => container.querySelector<HTMLElement>(".p3r-menu-bar")!;
+    expect(bar().style.transform).toBe("translate(0px, 0px) scaleX(0.8)");
+    expect(bar().className).not.toContain("is-sliding"); // the first placement lands without a slide
+    await act(() => new Promise((r) => requestAnimationFrame(() => r(undefined))));
+    expect(bar().className).toContain("is-sliding");
+    rerender(<Menu label="Mode" items={items} value="buy" onPick={() => {}} />);
+    expect(bar().style.transform).toBe("translate(100px, 0px) scaleX(0.8)");
   });
 });
