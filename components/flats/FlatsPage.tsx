@@ -17,12 +17,15 @@ import {
   type FlatResult,
   type Listing,
   type SortKey,
+  type SourceStatus,
 } from "@/lib/useFlatSearch";
 import { inList, LIST_KINDS, useFlatLists, useFlatMarks, useHousehold, type FlatMarks, type ListKind } from "@/lib/useHousehold";
 import { FlatCard, FURNISHING_LABEL, words } from "./FlatCard";
 import { CardHousehold, ContactBook, HouseholdPanel, ReadError, UndoToast } from "./Household";
 import { ImportPanel } from "./ImportPanel";
 import { Suggest } from "./Suggest";
+import { PageLoader } from "@/components/PageLoader";
+import { WidgetLoader } from "@/components/WidgetLoader";
 
 const FONTS = "https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;1,700;1,800&family=Barlow:wght@400;500;600&display=swap";
 
@@ -47,21 +50,22 @@ const SECTIONS: [Section, string][] = [
 /** The flat finder in its Persona 3 Reload-style look: sign-in, then search -> results -> one listing. */
 export function FlatsPage() {
   const me = useFlatMe();
+  // The click effects (lib/sakuga) switch to their moonlight variants while <html> wears .p3r.
+  useEffect(() => {
+    document.documentElement.classList.add("p3r");
+    return () => document.documentElement.classList.remove("p3r");
+  }, []);
   return (
     <div className="p3r">
       {/* React hoists this into <head>; only this page loads these faces. */}
       <link rel="stylesheet" href={FONTS} precedence="default" />
       <div className="p3r-sky" aria-hidden="true">
         <div className="p3r-moon" />
-        <Rings />
-        <div className="p3r-caustic" />
         <div className="p3r-ripples" />
       </div>
       <main className="p3r-main">
         {me === undefined ? (
-          <p className="p3r-note" role="status">
-            Checking who you are…
-          </p>
+          <PageLoader label="Checking who you are" />
         ) : me === null ? (
           <SignedOut />
         ) : (
@@ -89,21 +93,6 @@ function SignedOut() {
         Sign in with GitHub
       </a>
     </section>
-  );
-}
-
-function Rings({ className = "p3r-rings" }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 200 200" fill="none" stroke="currentColor">
-      <circle cx="100" cy="100" r="98" strokeWidth="0.4" />
-      <circle cx="100" cy="100" r="88" strokeWidth="0.25" />
-      <circle cx="100" cy="100" r="62" strokeWidth="0.3" strokeDasharray="1 3" />
-      {Array.from({ length: 60 }, (_, i) => (
-        <line key={i} x1="100" y1={i % 5 ? 4 : 2} x2="100" y2="10" strokeWidth={i % 5 ? 0.25 : 0.6} transform={`rotate(${i * 6} 100 100)`} />
-      ))}
-      <line className="p3r-hand-m" x1="100" y1="100" x2="100" y2="30" strokeWidth="0.5" />
-      <line className="p3r-hand-h" x1="100" y1="100" x2="100" y2="48" strokeWidth="0.9" />
-    </svg>
   );
 }
 
@@ -184,8 +173,6 @@ function Finder({ me }: { me: FlatMe }) {
       <nav aria-label="Flat finder">
         <Menu small label="Sections" items={SECTIONS} value={section} onPick={(v) => go(v)} />
       </nav>
-      {/* The diagonal blue wipe: re-mounted on every view change, never takes the pointer. */}
-      <div key={view} className="p3r-wipe" aria-hidden="true" />
       <div key={`v-${view}`} className="p3r-view">
         {view === "search" && (
           <>
@@ -280,7 +267,9 @@ function Lists({ marks, tab, setTab, extra, onOpen }: { marks: FlatMarks; tab: L
     <section aria-label="Lists">
       <Menu small label="Lists" items={items} value={tab} onPick={setTab} />
       {error && <ReadError what="your lists" error={error} onRetry={retry} />}
-      {lists[tab] && shown.length === 0 ? (
+      {!lists[tab] && !error ? (
+        <WidgetLoader label="Reading your lists…" className="p3r-wl" />
+      ) : lists[tab] && shown.length === 0 ? (
         <p className="p3r-note" style={{ marginTop: "1rem" }}>
           Nothing here yet.
         </p>
@@ -534,9 +523,9 @@ function SearchPanel({ options, query: q, setQuery, error, sessionExpired, keysM
 
       <Field label="Must be near (500 m)">
         <div className="p3r-chips">
-          {NEARBY.map(([k, label, icon]) => (
-            <Chip key={k} label={label} on={q.nearby_required.includes(k)} onClick={() => setQuery({ nearby_required: toggle(q.nearby_required, k) })}>
-              <span aria-hidden="true">{icon}</span> {label}
+          {NEARBY.map(([k, label]) => (
+            <Chip key={k} on={q.nearby_required.includes(k)} onClick={() => setQuery({ nearby_required: toggle(q.nearby_required, k) })}>
+              {label}
             </Chip>
           ))}
         </div>
@@ -632,34 +621,90 @@ function SearchPanel({ options, query: q, setQuery, error, sessionExpired, keysM
   );
 }
 
-/** The P3R-style loading screen: a turning clock face with the moon on its rim, sweeping bands, and what is being fetched. */
-function LoadingScreen({ progress, reconnecting }: { progress: string[]; reconnecting: boolean }) {
+const LATER = ["Nearby places", "Commute routes", "Photos"];
+const STATE_WORD: Record<SourceStatus["state"], string> = { waiting: "Waiting", fetching: "Reading", done: "Done", failed: "Failed", skipped: "Skipped" };
+
+/** One site's row: name, state, how many areas, listings found so far. */
+function SourceRow({ name, s }: { name: string; s: SourceStatus }) {
+  const total = s.areas_total ?? 0;
+  const done = Math.min(s.areas_done ?? 0, total);
+  return (
+    <li className={`p3r-src is-${s.state}`}>
+      <span className="p3r-src-name">{siteName(name)}</span>
+      <span className="p3r-src-state">
+        {STATE_WORD[s.state] ?? s.state}
+        {s.state === "fetching" && s.area ? ` ${s.area}` : ""}
+      </span>
+      <span className="p3r-src-bar" aria-hidden="true">
+        <i style={{ width: `${total ? (done / total) * 100 : s.state === "done" ? 100 : 0}%` }} />
+      </span>
+      <span className="p3r-src-num">{total ? `${done} of ${total} areas` : ""}</span>
+      <span className="p3r-src-num">{s.listings ?? 0} found</span>
+    </li>
+  );
+}
+
+/**
+ * The search in progress: one row per site (hub task 122's `sources`), the sites that failed or were skipped in a
+ * small red box, then the later steps as a checklist. An older hub sends only `progress` lines: those are shown.
+ */
+function LoadingScreen({ progress, sources, reconnecting }: { progress: string[]; sources?: Record<string, SourceStatus>; reconnecting: boolean }) {
   const line = progress.at(-1);
   const what = fetchingWhat(line);
+  const all = sources ? Object.entries(sources) : [];
+  const ok = all.filter(([, s]) => s.state !== "failed" && s.state !== "skipped");
+  const bad = all.filter(([, s]) => s.state === "failed" || s.state === "skipped");
+  const seen = new Set(progress.map((p) => fetchingWhat(p)));
+  const steps = LATER.filter((x) => x !== "Commute routes" || seen.has(x));
   return (
-    <section className="p3r-loading" aria-label="Searching">
-      <div className="p3r-sweeps" aria-hidden="true">
-        <i />
-        <i />
-        <i />
+    <section className="p3r-loading p3r-panel" aria-label="Searching">
+      <div className="p3r-loadhead">
+        <span className="p3r-moonload" aria-hidden="true" />
+        <div role="status" aria-live="polite">
+          <p className="p3r-loadword">{reconnecting ? "Reconnecting" : what ? `Fetching ${what}` : "Searching"}</p>
+          <p className="p3r-loadline">{reconnecting ? "Lost touch with the hub, trying again…" : (line ?? "Starting…")}</p>
+        </div>
       </div>
-      <div className="p3r-dial" aria-hidden="true">
-        <Rings className="p3r-dial-face" />
-        <span className="p3r-dial-moon" />
-      </div>
-      <div className="p3r-loadtext" role="status" aria-live="polite">
-        <p className="p3r-loadword">{reconnecting ? "Reconnecting" : what ? `Fetching ${what}` : "Searching"}</p>
-        <p className="p3r-loadline">{reconnecting ? "Lost touch with the hub, trying again…" : (line ?? "Starting…")}</p>
-        <p className="p3r-loadstep">
-          Step <b>{progress.length}</b>
-        </p>
-      </div>
-      {progress.length > 1 && (
-        <ul className="p3r-progress" aria-hidden="true">
-          {progress.slice(-5, -1).map((p, i) => (
-            <li key={i}>{p}</li>
-          ))}
-        </ul>
+      {sources ? (
+        <div className="p3r-loadbody">
+          <div>
+            <ul className="p3r-srcs" aria-label="Sites">
+              {ok.map(([k, s]) => (
+                <SourceRow key={k} name={k} s={s} />
+              ))}
+            </ul>
+            <ol className="p3r-later" aria-label="After the sites">
+              {steps.map((x) => {
+                const state = what === x ? "is-now" : seen.has(x) ? "is-done" : "";
+                return (
+                  <li key={x} className={state}>
+                    {x}
+                  </li>
+                );
+              })}
+            </ol>
+          </div>
+          {bad.length > 0 && (
+            <aside className="p3r-srcbad" aria-label="Sites not searched">
+              <p className="p3r-srcbad-h">Not searched</p>
+              <ul>
+                {bad.map(([k, s]) => (
+                  <li key={k}>
+                    <b>{siteName(k)}</b> {s.error || STATE_WORD[s.state]}
+                  </li>
+                ))}
+              </ul>
+            </aside>
+          )}
+        </div>
+      ) : (
+        progress.length > 1 && (
+          <ul className="p3r-progress" aria-hidden="true">
+            {progress.slice(-5, -1).map((p, i) => (
+              <li key={i}>{p}</li>
+            ))}
+          </ul>
+        )
       )}
     </section>
   );
@@ -700,7 +745,7 @@ function Results({
 }) {
   const commute = !!job?.result?.offices?.length;
   if (!job) return <p className="p3r-note">No search yet.</p>;
-  if (job.status === "running") return <LoadingScreen progress={job.progress} reconnecting={reconnecting} />;
+  if (job.status === "running") return <LoadingScreen progress={job.progress} sources={job.sources} reconnecting={reconnecting} />;
   if (job.status === "failed" || !job.result) {
     return (
       <section className="p3r-panel p3r-in" aria-label="Results">

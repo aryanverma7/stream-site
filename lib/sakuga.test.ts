@@ -24,7 +24,7 @@ describe("install", () => {
     off?.();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
-    document.documentElement.classList.remove("sec");
+    document.documentElement.classList.remove("sec", "p3r");
     document.body.innerHTML = "";
   });
 
@@ -70,6 +70,31 @@ describe("install", () => {
     expect(sy).toBeGreaterThan(0.95);
     expect(sx).toBeLessThan(1.01);
     dispatchEvent(new PointerEvent("pointerup"));
+  });
+
+  it("gives a soft press and draws moonlight ripples, not comic effects, on the flat finder (.p3r)", async () => {
+    motion(false);
+    // jsdom has no 2D canvas: record what gets drawn instead
+    const calls: string[] = [];
+    const ctx = new Proxy({} as Record<string, unknown>, {
+      get: (o, k) => (k in o ? o[k as string] : () => void calls.push(String(k))),
+      set: (o, k, v) => ((o[k as string] = v), true),
+    });
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(ctx as unknown as CanvasRenderingContext2D);
+    off = install();
+    document.documentElement.classList.add("p3r");
+    document.body.innerHTML = '<button class="p3r-go">Search</button>';
+    const b = document.querySelector("button")!;
+    const set = vi.spyOn(b.style, "setProperty");
+    b.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    await new Promise((r) => setTimeout(r, 120));
+    const [sx, sy] = String(set.mock.calls.at(-1)![1]).split(" ").map(Number);
+    expect(sy).toBeGreaterThan(0.9);
+    expect(sx).toBeLessThan(1.05);
+    dispatchEvent(new PointerEvent("pointerup"));
+    b.click();
+    await vi.waitFor(() => expect(calls).toContain("arc"), { timeout: 1000 }); // the ripple rings
+    expect(calls).not.toContain("fillText"); // no comic lettering
   });
 
   it("never squashes the scrub slider, so the seek point stays under the cursor", async () => {

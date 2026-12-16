@@ -268,14 +268,13 @@ for (const [name, size] of [["desktop", { width: 1440, height: 1000 }], ["phone"
   });
 }
 
-test("flats: reduced motion has no wipe and no sliding, only a fade", async ({ page, backend }) => {
+test("flats: reduced motion has no rising or ripples, only a fade", async ({ page, backend }) => {
   await signedIn(page);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto(backend.origin + "/flats");
   await commuteSearch(page);
   await expect(page.getByRole("article", { name: "Riverview Towers" })).toBeVisible();
-  expect(await page.locator(".p3r-wipe").evaluate((el) => getComputedStyle(el).display)).toBe("none");
   expect(await page.locator(".p3r-view").evaluate((el) => getComputedStyle(el).animationName)).toBe("p3r-fade");
   expect(await page.locator(".p3r-frame").first().evaluate((el) => getComputedStyle(el).animationName)).toBe("none");
-  expect(await page.locator(".p3r-rings").evaluate((el) => getComputedStyle(el).animationName)).toBe("none");
+  expect(await page.locator(".p3r-ripples").evaluate((el) => getComputedStyle(el).animationName)).toBe("none");
 });

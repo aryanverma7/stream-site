@@ -7,6 +7,7 @@ import { formatPrice, isNew, lakhCrore, NEARBY, sortOffers, type Commute, type F
 type Mode = FlatQuery["mode"];
 export const words = (s: string) => s.replace(/_/g, " ");
 export const FURNISHING_LABEL: Record<string, string> = { furnished: "Furnished", semi: "Semi-furnished", unfurnished: "Unfurnished" };
+const VERDICT_LABEL: Record<string, string> = { society: "Society", likely: "Likely society", standalone: "Standalone" };
 
 /** "₹36,000 – ₹42,000/mo" over the sites' offers, else the listing's own price. */
 export function priceRange(l: Listing, mode: Mode): string {
@@ -16,37 +17,31 @@ export function priceRange(l: Listing, mode: Mode): string {
   return mode === "rent" ? `₹${lo.toLocaleString("en-IN")} – ₹${hi.toLocaleString("en-IN")}/mo` : `${lakhCrore(lo)} – ${lakhCrore(hi)}`;
 }
 
-/** The P3R-style badge: a moon whose phase is the society verdict (full = society, half = likely, new = standalone). */
-function Moon({ verdict }: { verdict: string }) {
-  const lit = verdict === "society" ? "M12 3a9 9 0 1 1 0 18a9 9 0 1 1 0-18z" : verdict === "likely" ? "M12 3a9 9 0 0 1 0 18z" : "";
+const ICONS = {
+  up: "M7 10v11M15 5.9 14 10h5.8a2 2 0 0 1 1.9 2.6l-2.3 8a2 2 0 0 1-1.9 1.4H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.8a2 2 0 0 0 1.8-1.1L12 2a3.1 3.1 0 0 1 3 3.9z",
+  down: "M17 14V3M9 18.1 10 14H4.2a2 2 0 0 1-1.9-2.6l2.3-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.8a2 2 0 0 0-1.8 1.1L12 22a3.1 3.1 0 0 1-3-3.9z",
+  phone:
+    "M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z",
+  out: "M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6",
+  home: "M3 21h18M5 21V8l7-5 7 5v13M9 21v-6h6v6",
+};
+
+/** Small line icons (currentColor), sized by the text around them. */
+export function Icon({ name }: { name: keyof typeof ICONS }) {
   return (
-    <svg className="p3r-moonbadge" viewBox="0 0 24 24" aria-hidden="true">
-      <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" strokeWidth="1.5" />
-      {lit && <path d={lit} fill="currentColor" />}
+    <svg className="p3r-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={ICONS[name]} />
     </svg>
   );
 }
 
-function Stat({ label, value, max, shown }: { label: string; value: number; max: number; shown: string }) {
-  const pct = Math.max(0, Math.min(1, value / max)) * 100;
-  return (
-    <div className="p3r-stat">
-      <span>{label}</span>
-      <span className="p3r-bar" aria-hidden="true">
-        <i style={{ width: `${pct}%` }} />
-      </span>
-      <b>{shown}</b>
-    </div>
-  );
-}
-
+/** A calm stand-in where a listing has no usable photo. */
 function NoPhoto() {
   return (
-    <svg viewBox="0 0 160 100" aria-label="No photo" role="img" fill="none" stroke="currentColor">
-      <circle cx="122" cy="26" r="12" fill="currentColor" opacity="0.25" stroke="none" />
-      <path d="M20 80V44h22v36M50 80V30h26v50M84 80V52h20v28" strokeWidth="1.2" opacity="0.7" />
-      <path d="M0 86c20-6 40 6 60 0s40-6 60 0 30 4 40 0" strokeWidth="1" opacity="0.5" />
-    </svg>
+    <div className="p3r-nophoto" role="img" aria-label="No photo">
+      <Icon name="home" />
+      <span aria-hidden="true">No photo</span>
+    </div>
   );
 }
 
@@ -110,28 +105,21 @@ export function CommuteTable({ c }: { c: Commute }) {
   );
 }
 
-/** Categories with a place within 500 m; expand for the nearest of each. */
+/** Categories with a place within 500 m as one short line; expand for the nearest of each. */
 export function Nearby({ l }: { l: Listing }) {
   const [open, setOpen] = useState(false);
   if (!l.nearby) return null;
   const hits = NEARBY.filter(([k]) => (l.nearby?.[k]?.count ?? 0) > 0);
   return (
     <div className="p3r-near">
-      <span className="p3r-label">
-        Within 500 m {l.approx && <span className="p3r-approx">Approximate</span>}
-      </span>
       {hits.length === 0 ? (
-        <p className="p3r-meta">Nothing listed nearby.</p>
+        <span className="p3r-meta">Nothing listed within 500 m.</span>
       ) : (
-        <button type="button" className="p3r-icons" aria-expanded={open} onClick={() => setOpen(!open)}>
-          {hits.map(([k, label, icon]) => (
-            <span key={k} title={label}>
-              <span aria-hidden="true">{icon}</span>
-              <span className="sr-only">{label}</span> {l.nearby?.[k]?.count}
-            </span>
-          ))}
+        <button type="button" className="p3r-link" aria-expanded={open} onClick={() => setOpen(!open)}>
+          <span className="p3r-near-k">Within 500 m:</span> {hits.map(([k, label]) => `${label} ${l.nearby?.[k]?.count}`).join(" · ")}
         </button>
       )}
+      {l.approx && <span className="p3r-approx">Approximate</span>}
       {open && (
         <ul className="p3r-reasons">
           {hits.map(([k, label]) => {
@@ -164,7 +152,7 @@ export function Offers({ l, mode }: { l: Listing; mode: Mode }) {
             {best && <span className="p3r-badge is-new">Cheapest</span>}
             {o.url?.startsWith("https://") && (
               <a href={o.url} target="_blank" rel="noopener noreferrer" aria-label={`Open on ${siteName(o.source)}`}>
-                Open ›
+                Open <Icon name="out" />
               </a>
             )}
           </li>
@@ -177,10 +165,12 @@ export function Offers({ l, mode }: { l: Listing; mode: Mode }) {
 function facts(l: Listing) {
   const area = l.carpet_sqft ? `${l.carpet_sqft.toLocaleString("en-IN")} sq ft carpet` : l.builtup_sqft ? `${l.builtup_sqft.toLocaleString("en-IN")} sq ft built-up` : null;
   const floor = l.floor != null ? (l.total_floors ? `floor ${l.floor === 0 ? "G" : l.floor} of ${l.total_floors}` : `floor ${l.floor === 0 ? "G" : l.floor}`) : null;
+  const furnishing = l.furnishing ? (FURNISHING_LABEL[l.furnishing] ?? words(l.furnishing)) : null;
   return {
-    facts: [l.bhk ? `${l.bhk} BHK` : null, area, floor].filter(Boolean).join(" · "),
-    place: [l.locality, l.distance_km != null && l.area ? `${l.distance_km.toFixed(1)} km from ${l.area}` : null].filter(Boolean).join(" · "),
-    extra: [l.furnishing ? FURNISHING_LABEL[l.furnishing] ?? words(l.furnishing) : null, l.posted_by ? `by ${l.posted_by}` : null].filter(Boolean).join(" · "),
+    facts: [l.bhk ? `${l.bhk} BHK` : null, area, floor, furnishing].filter(Boolean).join(" · "),
+    place: [l.locality, l.distance_km != null && l.area ? `${l.distance_km.toFixed(1)} km from ${l.area}` : null, l.posted_by ? `by ${l.posted_by}` : null]
+      .filter(Boolean)
+      .join(" · "),
   };
 }
 
@@ -199,12 +189,12 @@ export function FlatCard({ l, mode, i, detail = false, onOpen, extra }: { l: Lis
       <div className="p3r-frame p3r-in" style={{ ["--i" as string]: i }}>
         <article className="p3r-card" aria-label={`${siteName(l.source)} listing ${l.id}`}>
           <div className="p3r-body">
-            <div className="p3r-badges">
+            <div className="p3r-badges is-inline">
               <span className="p3r-badge">{siteName(l.source)}</span>
             </div>
             <p className="p3r-facts">Listing {l.id}</p>
             <p className="p3r-meta">Details no longer kept</p>
-            {extra}
+            <div className="p3r-foot">{extra}</div>
           </div>
         </article>
       </div>
@@ -236,21 +226,13 @@ export function FlatCard({ l, mode, i, detail = false, onOpen, extra }: { l: Lis
             {l.deposit ? <small>deposit {mode === "rent" ? `₹${l.deposit.toLocaleString("en-IN")}` : lakhCrore(l.deposit)}</small> : null}
           </p>
           {f.facts && <p className="p3r-facts">{f.facts}</p>}
-          {l.society_name && <p className="p3r-facts p3r-society-name">{l.society_name}</p>}
-          {f.place && (
-            <p className="p3r-meta">
-              {f.place} {l.approx && <span className="p3r-approx">Approximate</span>}
-            </p>
-          )}
-          {f.extra && <p className="p3r-meta">{f.extra}</p>}
-          <div className="p3r-stats">
-            <Stat label="Society" value={l.society_score} max={8} shown={String(l.society_score)} />
-            {l.nearby_score != null && <Stat label="Nearby" value={l.nearby_score} max={NEARBY.length} shown={`${l.nearby_score}/${NEARBY.length}`} />}
+          {f.place && <p className="p3r-meta">{f.place}</p>}
+          <div className={`p3r-soc is-${verdict}`}>
+            {l.society_name && <span className="p3r-society-name">{l.society_name}</span>}
+            <button type="button" className="p3r-link" aria-expanded={open} onClick={() => setOpen(!open)}>
+              {VERDICT_LABEL[verdict] ?? words(verdict)}, score {l.society_score} <span aria-hidden="true">{open ? "▴" : "▾"}</span>
+            </button>
           </div>
-          <button type="button" className={`p3r-verdict is-${verdict}`} aria-expanded={open} onClick={() => setOpen(!open)}>
-            <Moon verdict={verdict} />
-            {verdict} · {l.society_score} {open ? "▴" : "▾"}
-          </button>
           {open && (
             <ul className="p3r-reasons">
               {l.society_reasons.length ? l.society_reasons.map((r, k) => <li key={k}>{r}</li>) : <li>No evidence either way.</li>}
@@ -260,17 +242,21 @@ export function FlatCard({ l, mode, i, detail = false, onOpen, extra }: { l: Lis
           <Nearby l={l} />
           {detail && <Offers l={l} mode={mode} />}
           {l.unverified.length > 0 && <p className="p3r-meta">Not stated: {l.unverified.map(words).join(", ")}</p>}
-          {extra}
-          <div className="p3r-actions">
-            {!detail && onOpen && (
-              <button type="button" className="p3r-small" onClick={onOpen}>
-                Details{(l.offers?.length ?? 0) > 1 ? ` · ${l.offers?.length} sites` : ""}
-              </button>
-            )}
-            {l.url?.startsWith("https://") && (
-              <a className="p3r-open" href={l.url} target="_blank" rel="noopener noreferrer">
-                Open listing ›
-              </a>
+          <div className="p3r-foot">
+            {extra}
+            {((!detail && onOpen) || l.url?.startsWith("https://")) && (
+              <div className="p3r-actions">
+                {!detail && onOpen && (
+                  <button type="button" className="p3r-small" onClick={onOpen}>
+                    Details{(l.offers?.length ?? 0) > 1 ? ` · ${l.offers?.length} sites` : ""}
+                  </button>
+                )}
+                {l.url?.startsWith("https://") && (
+                  <a className="p3r-open" href={l.url} target="_blank" rel="noopener noreferrer">
+                    Open listing <Icon name="out" />
+                  </a>
+                )}
+              </div>
             )}
           </div>
         </div>
