@@ -377,6 +377,10 @@
   border-top: 2px solid var(--black);
 }
 .p3r-form > .p3r-actions .p3r-go { margin-top: 0; }
+/* Desktop: the folded form fits the window, so the footer is just the button in its place; it sticks only with More filters open. */
+@media (min-width: 1100px) {
+  .p3r-form:not(:has(.p3r-more[aria-expanded="true"])) > .p3r-actions { position: static; }
+}
 /* The one main action on a card or an empty state: black italic words on a slanted slab; red on hover. */
 .p3r-small.is-main {
   padding: 0.3rem 1.3rem 0.3rem 0.9rem;
