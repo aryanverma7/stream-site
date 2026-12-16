@@ -1,5 +1,6 @@
 "use client";
 
+import { Backdrop, TitleShards } from "./Backdrop";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import "./flats.css";
 import { siteName, useFlatImport } from "@/lib/flatImport";
@@ -27,7 +28,7 @@ import { Suggest } from "./Suggest";
 import { PageLoader } from "@/components/PageLoader";
 import { WidgetLoader } from "@/components/WidgetLoader";
 
-const FONTS = "https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;1,700;1,800&family=Barlow:wght@400;500;600&display=swap";
+const FONTS = "https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;1,700;1,800;1,900&family=Barlow:wght@400;500;600;700&family=Archivo:wght@800;900&display=swap";
 
 const SOCIETY = [
   { id: "strict", label: "Society only", line: "Only flats the evidence clearly puts in a society (score 4+)." },
@@ -47,6 +48,14 @@ export function errorLabel(k: string): string {
 
 type View = "search" | "results" | "detail" | "lists" | "household";
 type Section = "search" | "lists" | "household";
+const HINTS: Record<View, string> = {
+  search: "Set the search, then Search",
+  results: "Details, reveal a contact or open the listing",
+  detail: "Every site's price for this flat",
+  lists: "What the household marked",
+  household: "Who is in, and the sites you signed in to",
+};
+
 const SECTIONS: [Section, string][] = [
   ["search", "Find flats"],
   ["lists", "Our lists"],
@@ -65,13 +74,7 @@ export function FlatsPage() {
     <div className="p3r">
       {/* React hoists this into <head>; only this page loads these faces. */}
       <link rel="stylesheet" href={FONTS} precedence="default" />
-      <div className="p3r-sky" aria-hidden="true">
-        <div className="p3r-bands" />
-        <div className="p3r-moon" />
-        <div className="p3r-shimmer">
-          <div className="p3r-drift" />
-        </div>
-      </div>
+      <Backdrop />
       <main className="p3r-main">
         {me === undefined ? (
           <PageLoader label="Checking who you are" />
@@ -87,9 +90,12 @@ export function FlatsPage() {
 
 function Title() {
   return (
-    <h1 className="p3r-title">
-      Flat <span>finder</span>
-    </h1>
+    <div className="p3r-titlebox">
+      <h1 className="p3r-title">
+        Flat <span>finder</span>
+      </h1>
+      <TitleShards />
+    </div>
   );
 }
 
@@ -179,8 +185,9 @@ function Finder({ me }: { me: FlatMe }) {
           </form>
         </div>
       </div>
-      <Title />
-      <nav aria-label="Flat finder">
+      <div className="p3r-stage">
+      <nav aria-label="Flat finder" className="p3r-nav">
+        <Title />
         <Menu small label="Sections" items={SECTIONS} value={section} onPick={(v) => go(v)} />
       </nav>
       <div key={`v-${view}`} className="p3r-view">
@@ -262,6 +269,10 @@ function Finder({ me }: { me: FlatMe }) {
           </>
         )}
       </div>
+      </div>
+      <p className="p3r-hint" aria-hidden="true">
+        <span>{HINTS[view]}</span>
+      </p>
       <UndoToast marks={marks} />
     </>
   );
@@ -849,7 +860,15 @@ function Results({
         <div className="p3r-loadbody">
           <div>
             <p className="p3r-counts">
-              <b>{r.counts.found}</b> scraped · <b>{r.counts.in_areas}</b> in your areas · <b>{r.counts.shown}</b> shown
+              <span className="p3r-wallet">
+                <b>{r.counts.found}</b> <small>scraped</small>
+              </span>
+              <span className="p3r-wallet">
+                <b>{r.counts.in_areas}</b> <small>in your areas</small>
+              </span>
+              <span className="p3r-wallet">
+                <b>{r.counts.shown}</b> <small>shown</small>
+              </span>
             </p>
             {perSite && <p className="p3r-note">{perSite}</p>}
             {r.offices && r.offices.length > 0 && <p className="p3r-note">Commute to: {r.offices.map((o) => o.label).join(" and ")}</p>}
