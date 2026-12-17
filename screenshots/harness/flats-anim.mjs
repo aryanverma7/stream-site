@@ -2,8 +2,9 @@
  * Animation frames of the flats page (task 124), with canned /api/flats answers.
  *   npx next build && node screenshots/harness/flats-anim.mjs
  * Writes screenshots/flats-anim/<what>-<ms>.png: the page loader, the section loader, the search's moon loader,
- * the background drift, the tab highlight sliding, a card's hover sweep (all CSS, frozen at a time through the Web
- * Animations API), and the moonlight click effect (a canvas, so shot in real time after the click).
+ * the background drift, the tab highlight sliding, a card's hover (lift, red edge, red corner shard) (all CSS, frozen at a
+ * time through the Web Animations API), and the shatter click effect (a red slash and flat glass shards on a canvas,
+ * so shot in real time after the click).
  */
 import { firefox } from "@playwright/test";
 import fs from "node:fs";
@@ -97,7 +98,7 @@ async function frames(p, name, times, clip, only) {
   await frames(p, "drift", [0, 45000]);
   await ctx.close();
 }
-// 4. The tab highlight sliding Rent -> Buy, and the moonlight click effect (canvas, real time) on the same click.
+// 4. The tab highlight sliding Rent -> Buy, and the shatter click effect (red slash + shards, canvas, real time) on the same click.
 {
   const { p, ctx } = await open(base);
   await p.waitForTimeout(1500);
@@ -116,7 +117,7 @@ async function frames(p, name, times, clip, only) {
   await frames(p, "tab-slide", [0, 90, 180, 280], clip);
   await ctx.close();
 }
-// 5. A card's hover: lift, edge glow, the light sweep part way across.
+// 5. A card's hover: the lift, the edge turning red and the red shard filling in under the cut corner.
 {
   const { p, ctx } = await open((x, m) => (x.startsWith("/api/flats/search/") ? JOB : base(x, m)));
   await p.waitForTimeout(1200);
