@@ -49,8 +49,10 @@ async function open(w, h, { canEdit = true, motion = false, hang = false } = {})
 // full-page shot cut to one viewport at y (scrolling the window did not take in this harness)
 const frame = async (page, w, h, y, f) => page.screenshot({ path: f, fullPage: true, clip: { x: 0, y: Math.max(0, y), width: w, height: h } });
 const top = (page, sel) => page.locator(sel).first().evaluate((e) => e.getBoundingClientRect().top + window.scrollY - 20);
-// every running CSS animation paused at t ms (animations started by the last action)
-const at = (page, t) => page.evaluate((t) => document.getAnimations().forEach((a) => { a.pause(); a.currentTime = t; }), t);
+// every CSS animation not yet settled paused at t ms (so: the ones started by the last action)
+const at = (page, t) => page.evaluate((t) => document.getAnimations().forEach((a) => { if (!a.settled) { a.pause(); a.currentTime = t; } }), t);
+// play every current animation to its end state and leave it out of later at() calls (else the power-on replays over each frame)
+const settle = (page) => page.evaluate(() => document.getAnimations().forEach((a) => { a.pause(); a.currentTime = 5000; a.settled = true; }));
 
 for (const [name, w, h] of [["desktop", 1440, 1000], ["phone", 390, 844]]) {
   let page = await open(w, h);
@@ -91,14 +93,18 @@ for (const t of [0, 150, 300, 450, 600, 800]) {
   await at(page, t);
   await page.screenshot({ path: file(`anim-poweron-${t}ms`) });
 }
-await at(page, 2000);
+await settle(page);
+await page.getByRole("heading", { name: /interview prep/i }).waitFor();
+// y is measured before the click: a click can rename the button (Start -> Stop and log), and the locator then matches nothing
 const flashOf = async (loc, label, times) => {
+  await loc.scrollIntoViewIfNeeded();
+  const y = await loc.evaluate((e) => e.getBoundingClientRect().top + window.scrollY - 300);
   await loc.click();
   for (const t of times) {
     await at(page, t);
-    await frame(page, w, h, await loc.evaluate((e) => e.getBoundingClientRect().top + window.scrollY - 300), file(`anim-${label}-${t}ms`));
+    await frame(page, w, h, y, file(`anim-${label}-${t}ms`));
   }
-  await at(page, 5000);
+  await settle(page);
 };
 await flashOf(page.getByRole("button", { name: "Start" }), "click-flash", [0, 70, 140]);
 await flashOf(page.getByRole("button", { name: "Open" }).first(), "block-tune", [0, 100, 200, 300]);
@@ -111,8 +117,19 @@ await page.route("**/api/prep", (r) => r.fulfill({ json: { rev: 1, data: DATA, c
 await page.goto(base + "/prep");
 await page.getByRole("heading", { name: /interview prep/i }).waitFor();
 await page.waitForTimeout(1200);
+await settle(page);
 await page.locator('[aria-label="Progress"]').scrollIntoViewIfNeeded();
-await page.waitForTimeout(50);
+// the bars sit in the first viewport and filled during the wait: put them back to empty with no transition, then fill again
+await page.evaluate(() => {
+  const bars = [...document.querySelectorAll('.p4 [role="progressbar"]')];
+  const fills = bars.map((b) => b.querySelector(".bg-field")).filter(Boolean);
+  fills.forEach((f) => (f.style.transition = "none"));
+  bars.forEach((b) => b.classList.remove("p4-seen"));
+  document.body.offsetWidth;
+  fills.forEach((f) => (f.style.transition = ""));
+  document.body.offsetWidth;
+  bars.forEach((b) => b.classList.add("p4-seen"));
+});
 for (const t of [0, 300, 900]) {
   await at(page, t);
   await page.screenshot({ path: file(`anim-progress-${t}ms`) });
