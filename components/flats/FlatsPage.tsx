@@ -42,7 +42,7 @@ const ERROR_NAMES: Record<string, string> = { nearby: "Nearby places", commute: 
 /** An `errors` key as a person reads it: the hub sends `site:area` for one area of a site ("squareyards:Whitefield"). */
 export function errorLabel(k: string): string {
   const [site, ...rest] = k.split(":");
-  const name = ERROR_NAMES[site] ?? siteName(site);
+  const name = Object.hasOwn(ERROR_NAMES, site) ? ERROR_NAMES[site] : siteName(site);
   return rest.length ? `${name} · ${rest.join(":")}` : name;
 }
 
@@ -65,7 +65,7 @@ export function problemLines(errors: Record<string, string>, sources?: Record<st
   const sites = new Map<string, { whole?: string; areas: [string, string][] }>();
   for (const [k, v] of Object.entries(errors)) {
     const [site, ...rest] = k.split(":");
-    if (!Object.hasOwn(SITE_NAMES, site) && !sources?.[site]) {
+    if (!Object.hasOwn(SITE_NAMES, site) && !Object.hasOwn(sources ?? {}, site)) {
       out.push({ label: errorLabel(k), reason: v });
       continue;
     }
@@ -78,7 +78,7 @@ export function problemLines(errors: Record<string, string>, sources?: Record<st
   for (const [site, g] of sites) {
     const name = siteName(site);
     const reasons = [...new Set(g.areas.map(([, r]) => r))];
-    const total = sources?.[site]?.areas_total ?? 0;
+    const total = (sources && Object.hasOwn(sources, site) ? sources[site].areas_total : 0) ?? 0;
     if (g.whole || (total > 0 && g.areas.length >= total)) {
       lines.push({ label: `${name} – all areas:`, reason: g.whole ?? (reasons.length === 1 ? reasons[0] : "could not load") });
     } else if (reasons.length === 1) {

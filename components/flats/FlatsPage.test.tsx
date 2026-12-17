@@ -267,6 +267,13 @@ describe("problemLines", () => {
       { label: errorLabel("constructor"), reason: "odd" },
       { label: errorLabel("toString"), reason: "odd" },
     ]);
+    // With the hub's sources passed, an inherited key is still no site, and its label is the bare key.
+    const sources = { magicbricks: { state: "failed", areas_total: 2 } } as unknown as Parameters<typeof problemLines>[1];
+    expect(problemLines({ constructor: "odd", "toString:Whitefield": "odd" }, sources)).toEqual([
+      { label: "constructor", reason: "odd" },
+      { label: "toString · Whitefield", reason: "odd" },
+    ]);
+    expect(errorLabel("hasOwnProperty")).toBe("hasOwnProperty");
   });
 });
 
