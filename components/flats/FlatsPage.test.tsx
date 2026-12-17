@@ -262,6 +262,12 @@ describe("problemLines", () => {
       { label: "Nearby places", reason: "Overpass is not answering" },
     ]);
   });
+  it("never takes an inherited key such as constructor for a site", () => {
+    expect(problemLines({ constructor: "odd", toString: "odd" })).toEqual([
+      { label: errorLabel("constructor"), reason: "odd" },
+      { label: errorLabel("toString"), reason: "odd" },
+    ]);
+  });
 });
 
 describe("LoadingScreen", () => {

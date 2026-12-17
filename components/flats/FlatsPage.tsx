@@ -65,7 +65,7 @@ export function problemLines(errors: Record<string, string>, sources?: Record<st
   const sites = new Map<string, { whole?: string; areas: [string, string][] }>();
   for (const [k, v] of Object.entries(errors)) {
     const [site, ...rest] = k.split(":");
-    if (!(site in SITE_NAMES) && !sources?.[site]) {
+    if (!Object.hasOwn(SITE_NAMES, site) && !sources?.[site]) {
       out.push({ label: errorLabel(k), reason: v });
       continue;
     }
