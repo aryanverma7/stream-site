@@ -59,7 +59,7 @@ function HoursInput({ value, onCommit }: { value: number; onCommit: (n: number) 
     if (text !== null && Number.isFinite(n) && n >= 0.25) onCommit(Math.min(24, n));
     setText(null);
   };
-  return <input type="number" min={0.25} max={24} step={0.25} className="ml-1 w-16 bg-bezel-2 p-1" value={text ?? value} onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === "Enter" && commit()} />;
+  return <input type="number" min={0.25} max={24} step={0.25} className="bg-bezel-2 p-1" value={text ?? value} onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === "Enter" && commit()} />;
 }
 
 /** Applications open on this day (the owner's plan). */
@@ -607,45 +607,56 @@ export function PrepPage() {
         </div>
       </section>
 
-      <section className="mb-4 flex flex-wrap items-end gap-3 border border-seam bg-bezel p-3 text-sm" aria-label="Settings">
-        <label>
-          Start
-          <input type="date" className="ml-1 bg-bezel-2 p-1" value={s.start} onChange={(e) => e.target.value && dispatch({ t: "settings", patch: { start: e.target.value } })} />
-        </label>
-        <label>
-          Hours/day
-          <HoursInput value={s.hoursPerDay} onCommit={(n) => dispatch({ t: "settings", patch: { hoursPerDay: n } })} />
-        </label>
-        <label>
-          Days off/week
-          <input type="number" min={0} max={6} className="ml-1 w-12 bg-bezel-2 p-1" value={s.daysOff} onChange={(e) => dispatch({ t: "settings", patch: { daysOff: Math.min(6, Math.max(0, Math.round(Number(e.target.value) || 0))) } })} />
-        </label>
-        <label>
-          Language
-          <input className="ml-1 w-24 bg-bezel-2 p-1" placeholder="Java / Python" value={s.language} onChange={(e) => dispatch({ t: "settings", patch: { language: e.target.value } })} />
-        </label>
-        <button data-nav className="bg-bezel-2 px-2 py-1" onClick={exportJson}>
-          Export
-        </button>
-        <button className="bg-bezel-2 px-2 py-1" onClick={() => fileRef.current?.click()}>
-          Import
-        </button>
-        <input ref={fileRef} type="file" accept="application/json" hidden aria-label="Import progress file" onChange={(e) => void importJson(e.target.files?.[0])} />
-        <label>
-          Reset: type RESET
-          <input className="ml-1 w-20 bg-bezel-2 p-1" value={resetText} onChange={(e) => setResetText(e.target.value)} />
-        </label>
-        <button
-          className="bg-rec px-2 py-1 text-ink disabled:opacity-40"
-          disabled={resetText !== "RESET"}
-          onClick={() => {
-            dispatch({ t: "replace", data: normalize({ settings: s }) });
-            setResetText("");
-          }}
-        >
-          Reset progress
-        </button>
-        {importError && <span className="text-rec">{importError}</span>}
+      <section className="mb-4 border border-seam bg-bezel p-3 text-sm" aria-label="Settings">
+        <h2 className="mb-2 font-bold uppercase">Settings</h2>
+        <div className="p4-set-fields p4-edit">
+          <label>
+            Start
+            <input type="date" className="bg-bezel-2 p-1" value={s.start} onChange={(e) => e.target.value && dispatch({ t: "settings", patch: { start: e.target.value } })} />
+          </label>
+          <label>
+            Hours/day
+            <HoursInput value={s.hoursPerDay} onCommit={(n) => dispatch({ t: "settings", patch: { hoursPerDay: n } })} />
+          </label>
+          <label>
+            Days off/week
+            <input type="number" min={0} max={6} className="bg-bezel-2 p-1" value={s.daysOff} onChange={(e) => dispatch({ t: "settings", patch: { daysOff: Math.min(6, Math.max(0, Math.round(Number(e.target.value) || 0))) } })} />
+          </label>
+          <label>
+            Language
+            <input className="bg-bezel-2 p-1" placeholder="Java / Python" value={s.language} onChange={(e) => dispatch({ t: "settings", patch: { language: e.target.value } })} />
+          </label>
+        </div>
+        <div className="p4-set-files">
+          <button data-nav className="bg-bezel-2 px-3 py-1" onClick={exportJson}>
+            Export
+          </button>
+          <button className="p4-edit bg-bezel-2 px-3 py-1" onClick={() => fileRef.current?.click()}>
+            Import
+          </button>
+          <input ref={fileRef} type="file" accept="application/json" hidden aria-label="Import progress file" onChange={(e) => void importJson(e.target.files?.[0])} />
+          {importError && <span className="text-rec">{importError}</span>}
+        </div>
+        <div className="p4-danger p4-edit">
+          <h3 className="mb-1 font-bold uppercase">Reset progress</h3>
+          <p className="mb-2 text-xs text-dim">Clears every tick, status and log entry. Settings stay.</p>
+          <div className="flex flex-wrap items-end gap-3">
+            <label>
+              Reset: type RESET
+              <input className="bg-bezel-2 p-1" value={resetText} onChange={(e) => setResetText(e.target.value)} />
+            </label>
+            <button
+              className="bg-rec px-3 py-1 text-ink disabled:opacity-40"
+              disabled={resetText !== "RESET"}
+              onClick={() => {
+                dispatch({ t: "replace", data: normalize({ settings: s }) });
+                setResetText("");
+              }}
+            >
+              Reset progress
+            </button>
+          </div>
+        </div>
       </section>
 
       <section className="mb-4 flex flex-wrap gap-2 text-sm" aria-label="Filters">

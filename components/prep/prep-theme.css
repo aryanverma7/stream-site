@@ -391,8 +391,28 @@
 .p4 input[type="checkbox"]:checked { background: var(--lemon); border-color: var(--lemon); }
 .p4 input[type="checkbox"]:checked::after { transform: scale(1); }
 
+/* settings: labelled fields in a grid (label above its input), the file buttons, then the reset part in a red-edged box */
+.p4 .p4-set-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: 0.75rem 1rem; }
+.p4 section[aria-label="Settings"] label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-family: var(--font-tag);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 0.75rem;
+  color: var(--dim);
+}
+.p4 section[aria-label="Settings"] label > input { min-height: 2.5rem; padding-inline: 0.6rem; font-family: var(--font-sans); font-size: 0.9rem; text-transform: none; letter-spacing: 0; }
+.p4 section[aria-label="Settings"] button { min-height: 2.5rem; }
+.p4 .p4-set-files { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin-top: 0.9rem; }
+.p4 .p4-danger { margin-top: 1rem; padding: 0.6rem 0.8rem 0.75rem; border: 2px solid var(--rec); border-radius: var(--r); background: rgb(255 123 107 / 0.05); }
+.p4 .p4-danger h3 { color: var(--rec); }
+.p4 .p4-danger h3::after { background: var(--rec); }
+.p4 .p4-danger label > input { width: 9rem; }
+
 /* view only: controls that could only ever be disabled are not shown (Export and browsing stay) */
-.p4-ro .p4-edit, .p4-ro section[aria-label="Settings"] > :not([data-nav]) { display: none; }
+.p4-ro .p4-edit { display: none; }
 
 /* ---------- motion: a TV switching on, scanline flashes, tuning in ---------- */
 .p4 { --static: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.95' numOctaves='1' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 .95  0 0 0 0 .7  0 0 0 .9 0'/></filter><rect width='140' height='140' filter='url(%23n)'/></svg>"); }
