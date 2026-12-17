@@ -583,7 +583,7 @@ export function PrepPage() {
         )}
       </section>
 
-      <section className="mb-4 grid gap-4 border border-seam bg-bezel p-3 sm:grid-cols-3" aria-label="Progress">
+      <section className="mb-4 grid gap-4 border border-seam bg-bezel p-3 sm:grid-cols-2" aria-label="Progress">
         <div>
           <h2 className="mb-2 font-bold uppercase">Phases</h2>
           {prog.byPhase.map((b) => (
@@ -596,11 +596,14 @@ export function PrepPage() {
             <BarView key={d} label={DIFF[d]} bar={diff[d]} text={`${diff[d].done}/${diff[d].total}`} />
           ))}
         </div>
-        <div>
+        {/* a full-width row under the two short lists, in columns, so no tall column leaves a gap beside it */}
+        <div className="sm:col-span-2">
           <h2 className="mb-2 font-bold uppercase">Topics</h2>
-          {prog.byTopic.map((b) => (
-            <BarView key={b.key} label={b.key} bar={b} />
-          ))}
+          <div className="p4-topics gap-x-6 sm:columns-2 lg:columns-3">
+            {prog.byTopic.map((b) => (
+              <BarView key={b.key} label={b.key} bar={b} />
+            ))}
+          </div>
         </div>
       </section>
 
