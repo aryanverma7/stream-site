@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { FlatsPage } from "./FlatsPage";
-import { HouseholdPanel } from "./Household";
-import type { Household } from "@/lib/useHousehold";
+import { CardHousehold, HouseholdPanel } from "./Household";
+import type { FlatMarks, Household } from "@/lib/useHousehold";
+import type { Listing } from "@/lib/useFlatSearch";
 import { asFetchMock } from "@/lib/testUtils";
 
 const OPTIONS = { amenities: [], furnishing: [], scraped: ["nobroker"], imported: [], society: [], tenant: [], posted_by: [] };
@@ -99,7 +100,7 @@ describe("flats household", () => {
     expect(toast.closest("[aria-live='polite']")).toBeTruthy();
 
     const hill = screen.getByRole("article", { name: "Hill Crest" });
-    fireEvent.click(within(hill).getByRole("button", { name: "Dislike (0)" }));
+    fireEvent.click(within(hill).getByRole("button", { name: "Not for us (0)" }));
     expect(screen.queryByRole("article", { name: "Hill Crest" })).toBeNull();
     expect(await screen.findByText("Disliked")).toBeTruthy();
     expect(screen.queryByText("Liked")).toBeNull(); // one toast at a time
@@ -120,6 +121,17 @@ describe("flats household", () => {
     // revealing is offered where the household has the site signed in
     expect(within(screen.getByRole("article", { name: "Lake View" })).getByRole("button", { name: "Reveal contact" })).toBeTruthy();
   }, 15_000); // two searches, each polled
+
+  it("a card that cannot reveal says how to, a card that can shows the button", () => {
+    const marks = { busy: [] } as unknown as FlatMarks;
+    const lake = flat("1", "Lake View") as unknown as Listing;
+    const { rerender } = render(<CardHousehold l={lake} marks={marks} canReveal={false} revealHint="Sign in under Household." />);
+    expect(screen.getByText("Sign in under Household.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Reveal contact" })).toBeNull();
+    rerender(<CardHousehold l={lake} marks={marks} canReveal revealHint="Sign in under Household." />);
+    expect(screen.getByRole("button", { name: "Reveal contact" })).toBeTruthy();
+    expect(screen.queryByText("Sign in under Household.")).toBeNull();
+  });
 
   it("Show hidden refused by the hub: the toggle goes back off and the error shows", async () => {
     const ok = backend();
@@ -151,7 +163,7 @@ describe("flats household", () => {
     expect(await screen.findByText("The search failed: Source down", {}, { timeout: 4000 })).toBeTruthy();
     // Show hidden again from the failure's last query: the hub is asked afresh, not skipped as already shown.
     global.fetch = asFetchMock(ok);
-    fireEvent.click(screen.getByRole("button", { name: "‹ Search" }));
+    fireEvent.click(screen.getByRole("button", { name: "‹ Change search" }));
     fireEvent.click(screen.getByRole("button", { name: "Search" }));
     await screen.findByRole("article", { name: "Lake View" }, { timeout: 4000 });
     expect(screen.getByRole("button", { name: "Show hidden (1)" }).getAttribute("aria-pressed")).toBe("false");
@@ -161,7 +173,7 @@ describe("flats household", () => {
     backend();
     const card = await results();
     expect(within(card).getByText("₹30,000/mo")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "‹ Search" }));
+    fireEvent.click(screen.getByRole("button", { name: "‹ Change search" }));
     fireEvent.click(within(screen.getByRole("group", { name: "Rent or buy" })).getByRole("button", { name: "Buy" }));
     fireEvent.click(screen.getByRole("button", { name: "Last results ›" }));
     expect(within(screen.getByRole("article", { name: "Lake View" })).getByText("₹30,000/mo")).toBeTruthy();
@@ -220,7 +232,7 @@ describe("flats household", () => {
     const mock = backend("kim", null);
     render(<FlatsPage />);
     fireEvent.click(await screen.findByRole("button", { name: "Our lists" }));
-    expect(await screen.findByRole("button", { name: "Liked (0)" })).toBeTruthy();
+    expect(await screen.findByRole("tab", { name: "Liked (0)" })).toBeTruthy();
     expect(screen.getByText("Nothing here yet.")).toBeTruthy();
     expect(screen.queryByRole("alert")).toBeNull();
 
@@ -275,13 +287,13 @@ describe("flats household", () => {
     backend();
     render(<FlatsPage />);
     fireEvent.click(await screen.findByRole("button", { name: "Our lists" }));
-    expect(await screen.findByRole("button", { name: "Liked (1)" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Called (1)" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Disliked (1)" }));
+    expect(await screen.findByRole("tab", { name: "Liked (1)" })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "Called (1)" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("tab", { name: "Not for us (1)" }));
     const card = screen.getByRole("article", { name: "Damp Court" });
     fireEvent.click(within(card).getByRole("button", { name: "Clear my dislike" }));
     expect(screen.queryByRole("article", { name: "Damp Court" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Disliked (0)" })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "Not for us (0)" })).toBeTruthy();
     expect(await screen.findByText("Dislike cleared")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
     expect(screen.getByRole("article", { name: "Damp Court" })).toBeTruthy();
@@ -291,7 +303,7 @@ describe("flats household", () => {
     backend();
     render(<FlatsPage />);
     fireEvent.click(await screen.findByRole("button", { name: "Our lists" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Viewed (1)" }));
+    fireEvent.click(await screen.findByRole("tab", { name: "Viewed (1)" }));
     const card = screen.getByRole("article", { name: "NoBroker listing 77" });
     expect(within(card).getByText("Details no longer kept")).toBeTruthy();
     expect(within(card).getByText("Listing 77")).toBeTruthy();

@@ -1,7 +1,10 @@
 /**
  * Screenshots of the flats page with canned /api/flats answers.
  *   npx next build && SHOT_PREFIX=flats node screenshots/harness/flats.mjs
- * Shots: empty form, results, a running search, Our lists, Household (desktop 1440 and phone 390).
+ * Shots: empty form, results, a running search, Our lists, Household, a listing's detail, the signed-out gate, the
+ * import panel, More filters open, the type-ahead open and the undo toast (desktop 1440 and phone 390).
+ * Long views (results, lists, household, more) also get <name>-top/-middle/-bottom viewport frames; the toast is a
+ * viewport shot.
  * SHOT_PREFIX may hold a folder (e.g. before-123/flats); it must exist.
  */
 import { firefox } from "@playwright/test";
@@ -113,13 +116,16 @@ const API = {
   "/api/flats/admin/google": null,
 };
 
+/** Views taller than the window: also shot as scrolled viewport frames. */
+const LONG = ["results", "lists", "household", "more"];
+
 const drive = await startDrive();
 const backend = await startBackend(path.join(ROOT, "out"), drive, []);
 const browser = await firefox.launch();
 const only = process.argv[2] ?? "";
 
 for (const [vw, vh, tag] of [[1440, 900, "desk"], [390, 844, "phone"]]) {
-  for (const view of ["form", "results", "running", "lists", "household"]) {
+  for (const view of ["form", "results", "running", "lists", "household", "detail", "gate", "import", "more", "suggest", "toast"]) {
     const name = `${PREFIX}-${view}-${tag}`;
     if (only && !name.includes(only)) continue;
     const ctx = await browser.newContext({ viewport: { width: vw, height: vh } });
@@ -127,8 +133,11 @@ for (const [vw, vh, tag] of [[1440, 900, "desk"], [390, 844, "phone"]]) {
     await p.addInitScript((q) => localStorage.setItem("flats.lastSearch", JSON.stringify(q)), QUERY);
     await p.route("**/api/flats/**", (route) => {
       const u = new URL(route.request().url());
+      if (view === "gate" && u.pathname === "/api/flats/me") return route.fulfill({ status: 401, json: { error: "login" } });
+      if (u.pathname === "/api/flats/suggest") return route.fulfill({ json: { items: ["Whitefield", "Whitefield Main Road", "White Rose Layout"].map((v) => ({ value: v, label: `${v}, Bengaluru` })) } });
       if (u.pathname === "/api/flats/search" && route.request().method() === "POST") return route.fulfill({ status: 202, json: { id: "job1" } });
       if (u.pathname.startsWith("/api/flats/search/")) return route.fulfill({ json: view === "running" ? RUNNING : JOB });
+      if (u.pathname === "/api/flats/marks") return route.fulfill({ json: { ok: true, undo_token: "u1" } });
       const hh = view === "lists" || view === "household";
       if (hh && u.pathname === "/api/flats/mem") return route.fulfill({ json: { mem: MEM, invites: [] } });
       if (hh && u.pathname === "/api/flats/mem/sites") return route.fulfill({ json: { sites: SITES } });
@@ -142,16 +151,58 @@ for (const [vw, vh, tag] of [[1440, 900, "desk"], [390, 844, "phone"]]) {
     });
     await p.goto(backend.origin + "/flats");
     await p.waitForTimeout(1500);
-    if (view === "results" || view === "running") {
+    if (view === "results" || view === "running" || view === "detail" || view === "toast") {
       await p.locator("button.p3r-go").click();
       await p.waitForTimeout(2500);
+    }
+    if (view === "detail") {
+      await p.getByRole("button", { name: /Details/ }).first().click();
+      await p.waitForTimeout(800);
+    }
+    if (view === "toast") {
+      const like = p.getByRole("button", { name: /^Like \(0\)/ }).first();
+      await like.scrollIntoViewIfNeeded();
+      await like.click();
+      // The mark mock answers an undo token, so the toast must read "Liked" with Undo; fail the run if it does not.
+      await p.locator(".p3r-toast").getByRole("button", { name: "Undo" }).waitFor({ timeout: 5000 });
+      await p.waitForTimeout(300);
+      // The toast is fixed to the window: a viewport shot shows it where a person sees it, next to the card.
+      await p.screenshot({ path: path.join(SHOTS, `${name}.png`) });
+      console.log("shot", name);
+      await ctx.close();
+      continue;
+    }
+    if (view === "import") {
+      await p.getByRole("button", { name: /Import a page/ }).click();
+      await p.waitForTimeout(500);
+    }
+    if (view === "more") {
+      await p.getByRole("button", { name: /More filters/ }).click();
+      await p.waitForTimeout(500);
+    }
+    if (view === "suggest") {
+      await p.getByRole("combobox", { name: "Add an area" }).or(p.getByLabel("Add an area")).first().fill("Whi");
+      await p.waitForTimeout(1200);
     }
     if (view === "lists" || view === "household") {
       await p.getByRole("button", { name: view === "lists" ? "Our lists" : "Household", exact: true }).click();
       await p.waitForTimeout(1500);
     }
+    // A full-page shot taken mid-scroll draws the fixed backdrop shifted down by the scroll offset.
+    await p.evaluate(() => new Promise((r) => { window.scrollTo(0, 0); requestAnimationFrame(() => requestAnimationFrame(r)); }));
     await p.screenshot({ path: path.join(SHOTS, `${name}.png`), fullPage: true });
     console.log("shot", name);
+    if (LONG.includes(view)) {
+      // The sky is position:fixed, so a full-page shot paints it only for the first screen. Viewport frames show what a
+      // person sees scrolled to the top, the middle and the bottom.
+      const max = await p.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+      for (const [where, y] of [["top", 0], ["middle", Math.round(max / 2)], ["bottom", max]]) {
+        await p.evaluate((t) => new Promise((r) => { window.scrollTo(0, t); requestAnimationFrame(() => requestAnimationFrame(r)); }), y);
+        await p.waitForTimeout(300);
+        await p.screenshot({ path: path.join(SHOTS, `${name}-${where}.png`) });
+        console.log("shot", `${name}-${where}`);
+      }
+    }
     await ctx.close();
   }
 }

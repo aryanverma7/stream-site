@@ -17,46 +17,49 @@ const VERDICTS: [Verdict, string][] = [
 export function ContactBox({ c, marks, onHide }: { c: Contact; marks: FlatMarks; onHide?: () => void }) {
   return (
     <div className="p3r-contact" role="group" aria-label={`Contact${c.name ? `: ${c.name}` : ""}`}>
-      <p className="p3r-contact-line">
-        {c.name && <b>{c.name}</b>}
-        <a href={`tel:${c.phone}`}>{c.phone}</a>
-        {c.virtual && <span className="p3r-badge">Relay number</span>}
-        {c.said_role && <span className="p3r-badge">Site says {c.said_role}</span>}
-        {c.likely_broker && <span className="p3r-badge is-warn">Likely broker</span>}
-        {c.mismatch && <span className="p3r-badge is-warn">Votes say broker</span>}
-      </p>
-      <p className="p3r-meta">
-        Revealed by {c.revealed_by} · Owner {c.votes.owner} · Broker {c.votes.broker} · Not sure {c.votes.unsure}
-      </p>
-      <div className="p3r-chips" role="group" aria-label="Who answered?">
-        <span className="p3r-label">Who answered?</span>
-        {VERDICTS.map(([v, l]) => (
-          <button key={v} type="button" className="p3r-chip" aria-pressed={c.my_vote === v} onClick={() => marks.vote(c, v)}>
-            {l}
-          </button>
-        ))}
+      {/* Hide sits beside the number, so it never wraps onto a line of its own. */}
+      <div className="p3r-contact-top">
+        <p className="p3r-contact-line">
+          {c.name && <b>{c.name}</b>}
+          <a href={`tel:${c.phone}`}>{c.phone}</a>
+          {c.virtual && <span className="p3r-badge">Relay number</span>}
+          {c.said_role && <span className="p3r-badge">Site says {c.said_role}</span>}
+          {c.likely_broker && <span className="p3r-badge is-warn">Likely broker</span>}
+          {c.mismatch && <span className="p3r-badge is-warn">Votes say broker</span>}
+        </p>
         {onHide && (
           <button type="button" className="p3r-small" onClick={onHide}>
             Hide
           </button>
         )}
       </div>
+      <p className="p3r-meta">
+        Revealed by {c.revealed_by} · Owner {c.votes.owner} · Broker {c.votes.broker} · Not sure {c.votes.unsure}
+      </p>
+      <span className="p3r-label">Who answered?</span>
+      <div className="p3r-verdicts" role="group" aria-label="Who answered?">
+        {VERDICTS.map(([v, l]) => (
+          <button key={v} type="button" className="p3r-chip" aria-pressed={c.my_vote === v} onClick={() => marks.vote(c, v)}>
+            {l}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }
 
 /** The household row on a card: like / dislike with the counts, viewed by, called, and the contact. */
-export function CardHousehold({ l, marks, canReveal, clearDislike = false }: { l: Listing; marks: FlatMarks; canReveal: boolean; clearDislike?: boolean }) {
+export function CardHousehold({ l, marks, canReveal, clearDislike = false, revealHint }: { l: Listing; marks: FlatMarks; canReveal: boolean; clearDislike?: boolean; revealHint?: string }) {
   const h = l.household!;
   const busy = marks.busy.includes(`${l.source}:${l.id}`);
   return (
     <div className="p3r-hh">
       <div className="p3r-hh-row">
         <button type="button" className="p3r-vote" aria-pressed={h.my_mark === "like"} aria-label={`Like (${h.likes})`} onClick={() => marks.mark(l, h.my_mark === "like" ? "clear" : "like")}>
-          <Icon name="up" /> {h.likes}
+          <Icon name="up" /> Like <b>{h.likes}</b>
         </button>
-        <button type="button" className="p3r-vote" aria-pressed={h.my_mark === "dislike"} aria-label={`Dislike (${h.dislikes})`} onClick={() => marks.mark(l, h.my_mark === "dislike" ? "clear" : "dislike")}>
-          <Icon name="down" /> {h.dislikes}
+        <button type="button" className="p3r-vote" aria-pressed={h.my_mark === "dislike"} aria-label={`Not for us (${h.dislikes})`} onClick={() => marks.mark(l, h.my_mark === "dislike" ? "clear" : "dislike")}>
+          <Icon name="down" /> Not for us <b>{h.dislikes}</b>
         </button>
         {h.called ? (
           <span className="p3r-badge is-called">Called</span>
@@ -75,12 +78,12 @@ export function CardHousehold({ l, marks, canReveal, clearDislike = false }: { l
       {h.viewed_by.length > 0 && <p className="p3r-meta">Viewed by {h.viewed_by.join(", ")}</p>}
       {l.contact ? (
         <ContactBox c={l.contact} marks={marks} />
+      ) : canReveal ? (
+        <button type="button" className="p3r-small p3r-reveal" disabled={busy} onClick={() => marks.reveal(l)}>
+          {busy ? "Revealing…" : "Reveal contact"}
+        </button>
       ) : (
-        canReveal && (
-          <button type="button" className="p3r-small p3r-reveal" disabled={busy} onClick={() => marks.reveal(l)}>
-            {busy ? "Revealing…" : "Reveal contact"}
-          </button>
-        )
+        revealHint && <p className="p3r-meta">{revealHint}</p>
       )}
     </div>
   );
@@ -130,7 +133,7 @@ function SiteRow({ s, hh, owner }: { s: SiteConn; hh: Household; owner: boolean 
       </div>
       {waiting && (
         <div className="p3r-hh-row">
-          <span className="p3r-meta">Paused for {waitText(s.retry_after!)}</span>
+          <span className="p3r-meta">{`Paused for ${waitText(s.retry_after!)}${owner ? "" : ". The household owner can try again then."}`}</span>
           {owner && (
             <button type="button" className="p3r-small" onClick={() => hh.retry(s.site)}>
               Try again
@@ -249,7 +252,7 @@ export function HouseholdPanel({ hh, me }: { hh: Household; me: string }) {
         </form>
       ) : (
         <>
-          <p className="p3r-ok">Everyone in this household uses {m.owner === me ? "your" : `${m.owner}'s`} site accounts.</p>
+          <p className="p3r-info">Everyone in this household uses {m.owner === me ? "your" : `${m.owner}'s`} site accounts.</p>
           <span className="p3r-label" style={{ marginTop: "1rem" }}>
             Members · {m.members.length + pending.length} of {m.max_members}
           </span>

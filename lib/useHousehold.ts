@@ -75,7 +75,7 @@ export type MarkKind = "like" | "dislike" | "clear";
 export type ListKind = "liked" | "disliked" | "viewed" | "called";
 export const LIST_KINDS: [ListKind, string][] = [
   ["liked", "Liked"],
-  ["disliked", "Disliked"],
+  ["disliked", "Not for us"],
   ["viewed", "Viewed"],
   ["called", "Called"],
 ];

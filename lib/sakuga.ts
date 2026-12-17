@@ -287,66 +287,64 @@ export function speckle(x: number, y: number, { n = 10, s = 14, life = 0.3 } = {
   });
 }
 
-/* ---------- Moonlight variants, used while the page wears .p3r-on (the flat finder) ---------- */
+/* ---------- Flat cel variants, used while the page wears .p3r-on (the flat finder) ---------- */
 const moon = () => document.documentElement.classList.contains("p3r-on");
-const CYAN = "#3fd6ff";
-const PALE = "#e8f7ff";
+const RED = "#ff2a4d";
+const INK = "#02030a";
 
-/** Water ripple: thin cyan rings spreading out from a point and fading, each a beat behind the last. */
-export function ripple(x: number, y: number, { r = 28, rings = 2, life = 0.6 } = {}) {
+/**
+ * Red slash shard burst: a hard red slash cuts across the point, then flat white, red and ink glass shards fly out
+ * and fall. Flat fills only (no blur, no glow), like the page. `n` 0 skips the slash's shards (a small click).
+ */
+export function shatter(x: number, y: number, { len = 90, n = 9, life = 0.5, thick = 12 } = {}) {
+  const ang = -0.35;
+  const bits = Array.from({ length: n }, (_, i) => ({
+    a: rnd(-Math.PI, 0.3) + (i % 2 ? Math.PI : 0),
+    d: rnd(len * 0.35, len * 0.75),
+    s: rnd(4, 9),
+    r: rnd(TAU),
+    f: [RED, "#ffffff", INK][i % 3],
+  }));
   add(life, (k) => {
     const c = g!;
     c.save();
-    c.shadowColor = CYAN;
-    c.shadowBlur = 10;
-    for (let i = 0; i < rings; i++) {
-      const q = clamp((k - i * 0.22) / (1 - i * 0.22));
-      if (q <= 0) continue;
-      c.globalAlpha = (1 - q) * (i ? 0.6 : 0.9);
-      c.strokeStyle = i ? CYAN : PALE;
-      c.lineWidth = 1.6 * (1 - q) + 0.4;
+    // the slash: grows from nothing to full length fast, then thins away
+    const g1 = out(clamp(k / 0.35)), w = thick * (1 - clamp((k - 0.3) / 0.5));
+    if (w > 0.3) {
+      c.save();
+      c.translate(x, y);
+      c.rotate(ang);
+      c.fillStyle = RED;
       c.beginPath();
-      c.arc(x, y, r * (0.25 + out(q) * 0.95), 0, TAU);
-      c.stroke();
-    }
-    c.restore();
-  });
-}
-
-/** Moon glint: a pale diagonal shard sweeps across a control, and three small shards lift off its edge. */
-export function glint(r: DOMRect, life = 0.45) {
-  const bits = Array.from({ length: 3 }, (_, i) => ({ x: r.right - 6 - i * 10, a: rnd(-1.2, -0.6), d: rnd(16, 30), s: rnd(3, 5) }));
-  add(life, (k) => {
-    const c = g!;
-    c.save();
-    c.beginPath();
-    c.rect(r.left, r.top, r.width, r.height);
-    c.clip();
-    const w = Math.max(14, r.height * 0.5), x = lerp(r.left - w * 2, r.right + w, out(clamp(k / 0.7)));
-    c.globalAlpha = 0.85 * (1 - clamp((k - 0.5) / 0.5));
-    c.fillStyle = PALE;
-    c.beginPath();
-    c.moveTo(x + w * 0.6, r.top);
-    c.lineTo(x + w, r.top);
-    c.lineTo(x + w * 0.4, r.bottom);
-    c.lineTo(x, r.bottom);
-    c.closePath();
-    c.fill();
-    c.restore();
-    c.save();
-    c.fillStyle = CYAN;
-    c.shadowColor = CYAN;
-    c.shadowBlur = 8;
-    c.globalAlpha = 1 - inn(k);
-    for (const b of bits) {
-      const px = b.x + Math.cos(b.a) * b.d * out(k), py = r.top + Math.sin(b.a) * b.d * out(k);
-      c.beginPath();
-      c.moveTo(px, py - b.s);
-      c.lineTo(px + b.s * 0.5, py);
-      c.lineTo(px, py + b.s);
-      c.lineTo(px - b.s * 0.5, py);
+      c.moveTo(-len * 0.5 * g1, -w * 0.3);
+      c.lineTo(len * 0.5 * g1, -w * 0.5);
+      c.lineTo(len * 0.5 * g1 - w, w * 0.5);
+      c.lineTo(-len * 0.5 * g1 - w * 0.6, w * 0.3);
       c.closePath();
       c.fill();
+      c.fillStyle = "#ffffff";
+      c.fillRect(-len * 0.5 * g1, -1, len * g1 * 0.9, 2);
+      c.restore();
+    }
+    c.globalAlpha = 1 - inn(clamp((k - 0.4) / 0.6));
+    for (const b of bits) {
+      const q = out(k), px = x + Math.cos(b.a) * b.d * q, py = y + Math.sin(b.a) * b.d * q + 30 * k * k;
+      c.save();
+      c.translate(px, py);
+      c.rotate(b.r + k * 4);
+      c.fillStyle = b.f;
+      c.beginPath();
+      c.moveTo(0, -b.s);
+      c.lineTo(b.s * 0.55, b.s * 0.6);
+      c.lineTo(-b.s * 0.45, b.s * 0.3);
+      c.closePath();
+      c.fill();
+      if (b.f === "#ffffff") {
+        c.strokeStyle = INK;
+        c.lineWidth = 1;
+        c.stroke();
+      }
+      c.restore();
     }
     c.restore();
   });
@@ -479,12 +477,11 @@ function onClick(e: MouseEvent) {
     const main = t.closest?.(".p3r-go, .p3r-menu button") as HTMLButtonElement | null;
     if (main && !main.disabled) {
       const c = centre(main);
-      glint(c.r);
-      ripple(c.x, c.y, { r: Math.max(32, c.h * 1.2) });
+      shatter(c.x, c.y, { len: Math.max(80, Math.min(220, c.w * 0.9)), n: 11, thick: Math.max(10, c.h * 0.35) });
       return;
     }
     const plain = t.closest?.("button") as HTMLButtonElement | null;
-    if (plain && !plain.disabled && e.detail > 0) ripple(e.clientX, e.clientY, { r: 18, rings: 1, life: 0.45 });
+    if (plain && !plain.disabled && e.detail > 0) shatter(e.clientX, e.clientY, { len: 34, n: 5, thick: 6, life: 0.4 });
     return;
   }
   const tab = t.closest?.('[role="tab"], .menu-pop');
@@ -519,7 +516,7 @@ function onChange(e: Event) {
     return;
   }
   if (moon()) {
-    if (box.checked) ripple(c.x, c.y, { r: 16, rings: 1, life: 0.45 });
+    if (box.checked) shatter(c.x, c.y, { len: 30, n: 4, thick: 5, life: 0.4 });
     return;
   }
   if (box.checked) {
@@ -543,7 +540,7 @@ function onAdded(list: MutationRecord[]) {
         continue;
       }
       if (moon()) {
-        ripple(r.left, r.top + r.height / 2, { r: 22, rings: 1, life: 0.5 });
+        shatter(r.left, r.top + r.height / 2, { len: 40, n: 5, thick: 7, life: 0.45 });
         continue;
       }
       burst(r.left, r.top + r.height / 2, { r: 22, spikes: 9, life: 0.3 });

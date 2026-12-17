@@ -28,7 +28,7 @@ export const SITE_NAMES: Record<string, string> = {
   housing: "Housing.com",
 };
 
-export const siteName = (source: string) => SITE_NAMES[source] ?? source;
+export const siteName = (source: string) => (Object.hasOwn(SITE_NAMES, source) ? SITE_NAMES[source] : source);
 
 export type Mode = "rent" | "buy";
 

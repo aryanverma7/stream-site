@@ -1,6 +1,8 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import { errorLabel, FlatsPage, LoadingScreen } from "./FlatsPage";
+import { errorLabel, problemLines, FlatsPage, LoadingScreen, Menu, moonPath, moonPhase } from "./FlatsPage";
 import { FlatCard } from "./FlatCard";
 import type { Listing } from "@/lib/useFlatSearch";
 import { asFetchMock } from "@/lib/testUtils";
@@ -236,7 +238,61 @@ describe("errorLabel", () => {
   });
 });
 
+describe("problemLines", () => {
+  const src = (n: number) => ({ state: "done" as const, areas_total: n });
+  it("names the failed areas of a site that failed only in some", () => {
+    const e = { "magicbricks:Whitefield": "ClientResponseError: 404, message='Not Found'", "magicbricks:Bellandur": "ClientResponseError: 404" };
+    expect(problemLines(e, { magicbricks: src(3) })).toEqual([{ label: "MagicBricks – Whitefield, Bellandur", reason: "could not load" }]);
+  });
+  it("says all areas when every area failed", () => {
+    const e = { "nobroker:A": "TimeoutError", "nobroker:B": "asyncio.TimeoutError()" };
+    expect(problemLines(e, { nobroker: src(2) })).toEqual([{ label: "NoBroker – all areas:", reason: "timed out" }]);
+  });
+  it("gives one line per area when the reasons differ", () => {
+    const e = { "squareyards:A": "ClientResponseError: 503, message='Service Unavailable'", "squareyards:B": "TimeoutError" };
+    expect(problemLines(e, { squareyards: src(5) })).toEqual([
+      { label: "SquareYards – A:", reason: "site error" },
+      { label: "SquareYards – B:", reason: "timed out" },
+    ]);
+  });
+  it("reads a bare site key as all areas and keeps other keys as sent", () => {
+    const e = { nearby: "Overpass is not answering", magicbricks: "blocked, stopped for this search", "magicbricks:A": "TimeoutError" };
+    expect(problemLines(e)).toEqual([
+      { label: "MagicBricks – all areas:", reason: "blocked by the site" },
+      { label: "Nearby places", reason: "Overpass is not answering" },
+    ]);
+  });
+  it("never takes an inherited key such as constructor for a site", () => {
+    expect(problemLines({ constructor: "odd", toString: "odd" })).toEqual([
+      { label: errorLabel("constructor"), reason: "odd" },
+      { label: errorLabel("toString"), reason: "odd" },
+    ]);
+    // With the hub's sources passed, an inherited key is still no site, and its label is the bare key.
+    const sources = { magicbricks: { state: "failed", areas_total: 2 } } as unknown as Parameters<typeof problemLines>[1];
+    expect(problemLines({ constructor: "odd", "toString:Whitefield": "odd" }, sources)).toEqual([
+      { label: "constructor", reason: "odd" },
+      { label: "toString · Whitefield", reason: "odd" },
+    ]);
+    expect(errorLabel("hasOwnProperty")).toBe("hasOwnProperty");
+  });
+});
+
 describe("LoadingScreen", () => {
+  it("renders the moon in every running state (old hub, sites, reconnecting) and its CSS loop is infinite", () => {
+    const states = [
+      { progress: ["Starting"], reconnecting: false },
+      { progress: [], reconnecting: false, sources: { nobroker: { state: "fetching" as const, area: "A", areas_done: 0, areas_total: 1, listings: 0 } } },
+      { progress: ["x"], reconnecting: true },
+    ];
+    for (const st of states) {
+      const { container, unmount } = render(<LoadingScreen {...st} />);
+      expect(container.querySelector(".p3r-moonload")).not.toBeNull();
+      unmount();
+    }
+    const css = readFileSync(path.join(__dirname, "flats.css"), "utf8");
+    expect(css).toMatch(/\.p3r-moonload[^{]*\{[^}]*animation: p3r-phase [^;]*infinite;/);
+  });
+
   it("shows the hub's progress lines when an older hub sends no sources", () => {
     render(<LoadingScreen progress={["Starting", "magicbricks: Bellandur page 1"]} reconnecting={false} />);
     expect(screen.getByText("magicbricks: Bellandur page 1")).toBeTruthy();
@@ -259,7 +315,48 @@ describe("LoadingScreen", () => {
     expect(within(sites).getAllByRole("listitem")).toHaveLength(1);
     expect(sites.textContent).not.toMatch(/NaN|of 0/);
     const bad = screen.getByRole("complementary", { name: "Sites not searched" });
-    expect(bad.textContent).toMatch(/NoBroker.*blocked by the site/);
+    expect(bad.textContent).toMatch(/NoBroker – all areas: blocked by the site/);
     expect(bad.textContent).toMatch(/SquareYards.*Hourly page limit reached/);
+  });
+});
+
+describe("moon phase", () => {
+  it("names known phases", () => {
+    // 2024-04-08 total solar eclipse (new moon), 2024-04-23 23:49 UTC full moon, 2026-12-16 between the 9 Dec new moon and the 24 Dec full moon.
+    expect(moonPhase(new Date(Date.UTC(2024, 3, 8, 18))).name).toBe("New moon");
+    expect(moonPhase(new Date(Date.UTC(2024, 3, 23, 23, 49))).name).toBe("Full moon");
+    expect(moonPhase(new Date(Date.UTC(2026, 11, 16, 12))).name).toBe("First quarter");
+  });
+
+  it("draws nothing at new moon, a whole disc at full, the right half at first quarter", () => {
+    expect(moonPath(0)).toBe("M10 0A10 10 0 0 1 10 20A10 10 0 0 0 10 0Z");
+    expect(moonPath(0.5)).toBe("M10 0A10 10 0 0 0 10 20A10 10 0 0 0 10 0Z");
+    expect(moonPath(0.25)).toBe("M10 0A10 10 0 0 1 10 20A0 10 0 0 1 10 0Z");
+  });
+});
+
+describe("Menu sliding bar", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("places the bar on the picked tab and slides on later moves", async () => {
+    // jsdom has no layout: give every button a width and a left edge from its position.
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(80);
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(30);
+    vi.spyOn(HTMLElement.prototype, "offsetLeft", "get").mockImplementation(function (this: HTMLElement) {
+      return this.textContent === "Buy" ? 100 : 0;
+    });
+    vi.spyOn(HTMLElement.prototype, "offsetTop", "get").mockReturnValue(0);
+    const items: ["rent" | "buy", string][] = [["rent", "Rent"], ["buy", "Buy"]];
+    const { container, rerender } = render(<Menu label="Mode" items={items} value="rent" onPick={() => {}} />);
+    const bar = () => container.querySelector<HTMLElement>(".p3r-menu-bar")!;
+    const frame = () => act(() => new Promise((r) => requestAnimationFrame(() => r(undefined))));
+    await frame(); // the bar is placed from a frame callback
+    expect(bar().style.transform).toBe("translate(0px, 0px) scaleX(0.8)");
+    expect(bar().className).not.toContain("is-sliding"); // the first placement lands without a slide
+    await frame();
+    expect(bar().className).toContain("is-sliding");
+    rerender(<Menu label="Mode" items={items} value="buy" onPick={() => {}} />);
+    await frame();
+    expect(bar().style.transform).toBe("translate(100px, 0px) scaleX(0.8)");
   });
 });
