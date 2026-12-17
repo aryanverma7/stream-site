@@ -313,15 +313,15 @@ function ProblemRow({ p, it, onPatch }: { p: Problem; it: ItemState | undefined;
           {more > 0 && <p className="text-dim sm:col-span-4">Asked at: {p.companies.join(", ")}</p>}
           <label>
             Attempts
-            <input type="number" min={0} className="ml-1 w-14 bg-bezel-2" value={it?.attempts ?? 0} onChange={(e) => onPatch({ attempts: Math.max(0, Number(e.target.value) || 0) })} />
+            <input type="number" min={0} className="bg-bezel-2" value={it?.attempts ?? 0} onChange={(e) => onPatch({ attempts: Math.max(0, Number(e.target.value) || 0) })} />
           </label>
           <label>
             Minutes
-            <input type="number" min={0} className="ml-1 w-16 bg-bezel-2" value={it?.minutes ?? 0} onChange={(e) => onPatch({ minutes: Math.max(0, Number(e.target.value) || 0) })} />
+            <input type="number" min={0} className="bg-bezel-2" value={it?.minutes ?? 0} onChange={(e) => onPatch({ minutes: Math.max(0, Number(e.target.value) || 0) })} />
           </label>
           <label>
             Felt (1-5)
-            <input type="number" min={1} max={5} className="ml-1 w-12 bg-bezel-2" value={it?.feel ?? ""} onChange={(e) => onPatch({ feel: e.target.value === "" ? undefined : Math.min(5, Math.max(1, Number(e.target.value) || 1)) })} />
+            <input type="number" min={1} max={5} className="bg-bezel-2" value={it?.feel ?? ""} onChange={(e) => onPatch({ feel: e.target.value === "" ? undefined : Math.min(5, Math.max(1, Number(e.target.value) || 1)) })} />
           </label>
           <textarea aria-label={`Notes on ${p.title}`} className="bg-bezel-2 p-1 sm:col-span-4" rows={2} placeholder="What was the trick?" value={it?.note ?? ""} onChange={(e) => onPatch({ note: e.target.value })} />
         </div>

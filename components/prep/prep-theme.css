@@ -295,6 +295,9 @@
 .p4 .p4-row-side select { width: 6.5rem; min-height: 2.25rem; }
 .p4 .p4-row-side button { min-width: 3.2rem; min-height: 2.25rem; text-align: left; }
 .p4 .p4-row-more { grid-column: 2 / -1; padding-bottom: 0.4rem; }
+/* Attempts/Minutes/Felt: 44px touch targets; label beside the input, above it on phone */
+.p4 .p4-row-more label { display: flex; align-items: center; gap: 0.4rem; }
+.p4 .p4-row-more label > input { min-height: 2.75rem; width: 4.5rem; padding-inline: 0.6rem; }
 /* company tags stay on one line */
 .p4 .p4-tags { display: flex; gap: 0.3rem; margin-top: 0.2rem; overflow: hidden; white-space: nowrap; }
 .p4 .p4-tags > span { flex: none; }
@@ -302,6 +305,8 @@
   .p4 .p4-row-side { flex-direction: column; align-items: stretch; gap: 0.2rem; }
   .p4 .p4-row-side select { width: 5.8rem; }
   .p4 .p4-row-more { grid-column: 1 / -1; }
+  .p4 .p4-row-more label { flex-direction: column; align-items: stretch; gap: 0.2rem; }
+  .p4 .p4-row-more label > input { width: 100%; }
 }
 
 /* Today rows: plain lines with a thin rule */
