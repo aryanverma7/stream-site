@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Phase } from "./prepRoadmap";
 import {
-  DEFAULT_SETTINGS, NO_FILTERS, looksLikePrep, addDays, applyOp, finishDate, forecast, isWorkDay, normalize, phaseDates, progress, revisedPatch,
+  DEFAULT_SETTINGS, NO_FILTERS, looksLikePrep, addDays, days, applyOp, finishDate, forecast, isWorkDay, normalize, phaseDates, progress, revisedPatch,
   revisionQueue, statusPatch, streak, todayPlan, visibleProblems, workDaysBetween, type PrepData,
 } from "./prepPlan";
 
@@ -45,6 +45,9 @@ describe("days", () => {
     expect(isWorkDay("2026-12-13", 1)).toBe(false); // Sunday off
     expect(isWorkDay("2026-12-12", 1)).toBe(true);
     expect(workDaysBetween("2026-12-14", "2026-12-21", 1)).toBe(6);
+  });
+  it("says 1 day, never 1 days", () => {
+    expect([0, 1, -1, 2, -3].map(days)).toEqual(["0 days", "1 day", "1 day", "2 days", "3 days"]);
   });
 });
 

@@ -21,6 +21,7 @@ import {
   solvedByDifficulty,
   statusPatch,
   streak,
+  days,
   todayPlan,
   visibleProblems,
   type Bar,
@@ -529,12 +530,12 @@ export function PrepPage() {
         <div className="p4-stat border border-seam bg-bezel p-3">
           <div className="text-xs text-dim">Pace</div>
           <div className={`text-xl font-bold ${fc.behindDays > 0 ? "text-rec" : "text-signal"}`}>
-            {fc.behindDays > 0 ? `Behind ${fc.behindDays} day${fc.behindDays === 1 ? "" : "s"}` : fc.behindDays < 0 ? `Ahead ${-fc.behindDays} day${fc.behindDays === -1 ? "" : "s"}` : "On track"}
+            {fc.behindDays > 0 ? `Behind ${days(fc.behindDays)}` : fc.behindDays < 0 ? `Ahead ${days(fc.behindDays)}` : "On track"}
           </div>
         </div>
         <div className="p4-stat border border-seam bg-bezel p-3">
           <div className="text-xs text-dim">Streak</div>
-          <div className="text-xl font-bold">{streak(data, today)} days</div>
+          <div className="text-xl font-bold">{days(streak(data, today))}</div>
         </div>
         <div className="p4-stat border border-seam bg-bezel p-3">
           <div className="text-xs text-dim">Time logged</div>
