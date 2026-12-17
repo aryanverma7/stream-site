@@ -25,7 +25,8 @@
   --seam: #4d4630;
   --r: 2px;
   --edge: 2px solid var(--amber);
-  --display: "Lilita One", var(--font-tag);
+  /* sharp and condensed; only weight 800 is loaded (app/layout.tsx) */
+  --display: "Big Shoulders Display", var(--font-tag);
   position: relative;
   min-height: 100vh;
   overflow-x: clip;
@@ -134,6 +135,7 @@
 .p4 .p4-date-day {
   grid-area: day;
   font-family: var(--display);
+  font-weight: 800;
   font-size: 2.6rem;
   line-height: 0.9;
   color: var(--lemon);
@@ -198,10 +200,10 @@
 /* ---------- headings: the title lemon, phase titles amber, the rest paper ---------- */
 .p4 h1, .p4 h2, .p4 h3, .p4 .p4-phase {
   font-family: var(--display);
-  font-weight: 400;
+  font-weight: 800;
   font-style: normal;
   text-transform: uppercase;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.03em;
   color: var(--paper);
   line-height: 1.05;
 }
@@ -250,10 +252,15 @@
 
 /* stat boxes */
 .p4 .p4-stat { padding: 0.6rem 0.85rem; }
+/* numbers: the display face with lining, equal-width figures and a little air between them */
+.p4 .p4-stat .text-xl.font-bold, .p4 .p4-date-day {
+  font-variant-numeric: lining-nums tabular-nums;
+  letter-spacing: 0.04em;
+}
 .p4 .p4-stat .text-xl.font-bold {
   font-family: var(--display);
-  font-weight: 400;
-  font-size: 2.2rem;
+  font-weight: 800;
+  font-size: 2.3rem;
   line-height: 1.05;
   color: var(--lemon);
 }
