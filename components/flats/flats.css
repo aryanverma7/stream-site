@@ -225,7 +225,7 @@ html.p3r-on, html.p3r-on body { background: #0019a8; }
     linear-gradient(var(--black) 0 0) left / 2px 100% no-repeat,
     linear-gradient(var(--black) 0 0) right top / 2px calc(100% - 28px) no-repeat,
     linear-gradient(var(--black) 0 0) left bottom / calc(100% - 28px) 2px no-repeat,
-    linear-gradient(to top left, transparent 19.8px, var(--paper) 0) no-repeat;
+    linear-gradient(-45deg, transparent 19.8px, var(--paper) 0) no-repeat;
   background-origin: border-box;
 }
 /* A black slanted tab on the top edge, and the bottom-right corner cut off at 45 degrees with a black rule along the cut. */
