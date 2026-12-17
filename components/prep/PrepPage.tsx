@@ -207,7 +207,7 @@ function Stopwatch({ blocks, onLog }: { blocks: Block[]; onLog: (block: string, 
   const logMinutes = pending ? Math.round(Number(pending.minutes)) : 0;
   if (pending)
     return (
-      <div className="flex flex-wrap items-center gap-2 text-sm">
+      <div className="p4-edit flex flex-wrap items-center gap-2 text-sm">
         <label>
           Minutes
           <input type="number" min={1} step={1} className="ml-1 w-20 bg-bezel-2 p-1" value={pending.minutes} onChange={(e) => setPending({ ...pending, minutes: e.target.value })} />
@@ -228,7 +228,7 @@ function Stopwatch({ blocks, onLog }: { blocks: Block[]; onLog: (block: string, 
       </div>
     );
   return (
-    <div className="flex flex-wrap items-center gap-2 text-sm">
+    <div className="p4-edit flex flex-wrap items-center gap-2 text-sm">
       <select aria-label="Block to time" value={target} onChange={(e) => setBlock(e.target.value)} disabled={from !== null} className="bg-bezel-2 p-1">
         {blocks.map((b) => (
           <option key={b.id} value={b.id}>
@@ -444,10 +444,48 @@ export function PrepPage() {
     return () => watch.disconnect();
   });
 
-  if (loading) return <p className="p-6 text-dim">Loading the plan…</p>;
+  useEffect(() => {
+    const el = root.current;
+    if (loading || !el) return;
+    // Click: a scanline flash on the button or checkbox (CSS .p4-flash, hidden under reduced motion).
+    const flash = (e: MouseEvent) => {
+      const t = (e.target as Element).closest?.("button, .p4-hit");
+      if (!t) return;
+      t.classList.remove("p4-flash");
+      void (t as HTMLElement).offsetWidth; // restart the animation on a second click
+      t.classList.add("p4-flash"); // left on: the flash ends at opacity 0
+    };
+    el.addEventListener("click", flash);
+    // Progress bars fill the first time each comes into view.
+    const bars = el.querySelectorAll('[role="progressbar"]');
+    const seen = (b: Element) => b.classList.add("p4-seen");
+    let io: IntersectionObserver | undefined;
+    if (typeof IntersectionObserver === "undefined") bars.forEach(seen);
+    else {
+      io = new IntersectionObserver((es) => es.forEach((x) => x.isIntersecting && (seen(x.target), io?.unobserve(x.target))), { threshold: 0.5 });
+      bars.forEach((b) => io?.observe(b));
+    }
+    return () => {
+      el.removeEventListener("click", flash);
+      io?.disconnect();
+    };
+  }, [loading]);
+
+  if (loading)
+    return (
+      <div className="p4">
+        <p className="p4-tuning" role="status">
+          <span>Loading the plan…</span>
+        </p>
+      </div>
+    );
 
   return (
-    <div className="p4" ref={root}>
+    <div className={canEdit ? "p4" : "p4 p4-ro"} ref={root}>
+    <div className="p4-power" aria-hidden="true">
+      <i />
+      <b />
+    </div>
     <main className="mx-auto w-full max-w-[1800px] px-4 py-6 text-paper sm:px-8 xl:px-12">
       <header className="mb-4 flex flex-wrap items-end justify-between gap-2">
         <div>
@@ -516,7 +554,7 @@ export function PrepPage() {
                     {p.num}. {p.title}
                   </a>
                   {freeCopy(p)}
-                  <button className="ml-auto bg-bezel-2 px-2" onClick={() => patch(p.id, revisedPatch(data.items[p.id], today))}>
+                  <button className="p4-edit ml-auto bg-bezel-2 px-2" onClick={() => patch(p.id, revisedPatch(data.items[p.id], today))}>
                     Revised
                   </button>
                 </li>

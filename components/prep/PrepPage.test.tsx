@@ -23,6 +23,8 @@ describe("PrepPage", () => {
     expect(screen.getByText(/finish date/i)).toBeTruthy();
     expect(screen.getByRole("region", { name: "Today" })).toBeTruthy();
     expect(screen.getAllByRole("progressbar").length).toBeGreaterThan(3);
+    // no IntersectionObserver here: every bar is filled at once rather than left empty
+    expect(screen.getAllByRole("progressbar").every((b) => b.classList.contains("p4-seen"))).toBe(true);
   });
 
   it("ticks a problem and saves it", async () => {

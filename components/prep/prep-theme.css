@@ -389,6 +389,96 @@
 .p4 input[type="checkbox"]:checked { background: var(--lemon); border-color: var(--lemon); }
 .p4 input[type="checkbox"]:checked::after { transform: scale(1); }
 
+/* view only: controls that could only ever be disabled are not shown (Export and browsing stay) */
+.p4-ro .p4-edit, .p4-ro section[aria-label="Settings"] > :not([data-nav]) { display: none; }
+
+/* ---------- motion: a TV switching on, scanline flashes, tuning in ---------- */
+.p4 { --static: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.95' numOctaves='1' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 .95  0 0 0 0 .7  0 0 0 .9 0'/></filter><rect width='140' height='140' filter='url(%23n)'/></svg>"); }
+
+/* page loader: the set switches on. A white line grows across the middle, opens into the picture, then a beat of static */
+.p4-power { position: fixed; inset: 0; z-index: 60; pointer-events: none; animation: p4-gone 1s linear forwards; }
+.p4-power::before, .p4-power::after { content: ""; position: absolute; left: 0; right: 0; height: 50%; background: #000; }
+.p4-power::before { top: 0; animation: p4-open-up 0.7s cubic-bezier(0.7, 0, 0.3, 1) forwards; }
+.p4-power::after { bottom: 0; animation: p4-open-down 0.7s cubic-bezier(0.7, 0, 0.3, 1) forwards; }
+.p4-power > i { position: absolute; z-index: 1; left: 0; right: 0; top: calc(50% - 1px); height: 2px; background: #fff; animation: p4-line 0.7s ease-out forwards; }
+.p4-power > b { position: absolute; inset: 0; background-image: var(--static); opacity: 0; animation: p4-snow 1s steps(8) forwards; }
+@keyframes p4-line {
+  0% { transform: scaleX(0); }
+  30% { transform: scaleX(1); opacity: 1; }
+  60% { transform: scaleX(1) scaleY(30); opacity: 0.5; }
+  100% { transform: scaleX(1) scaleY(60); opacity: 0; }
+}
+@keyframes p4-open-up { 0%, 30% { transform: none; } 100% { transform: translateY(-101%); } }
+@keyframes p4-open-down { 0%, 30% { transform: none; } 100% { transform: translateY(101%); } }
+@keyframes p4-snow {
+  0%, 45% { opacity: 0; background-position: 0 0; }
+  55% { opacity: 0.35; background-position: 37px -21px; }
+  70% { opacity: 0.2; background-position: -19px 43px; }
+  85% { opacity: 0.12; background-position: 11px -52px; }
+  100% { opacity: 0; }
+}
+@keyframes p4-gone { 99% { visibility: visible; } 100% { visibility: hidden; } }
+
+/* while the plan loads: a tuning card with static */
+.p4-tuning {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 40vh;
+  margin: 1.5rem;
+  border: var(--edge);
+  border-radius: var(--r);
+  background: var(--card);
+  overflow: hidden;
+  font-family: var(--font-tag);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+.p4-tuning::before { content: ""; position: absolute; inset: 0; background-image: var(--static); opacity: 0.12; animation: p4-snow-loop 0.5s steps(4) infinite; }
+.p4-tuning > span { position: relative; padding: 0.2rem 0.6rem; background: var(--ink); color: var(--amber); }
+@keyframes p4-snow-loop {
+  0% { background-position: 0 0; }
+  25% { background-position: -37px 21px; }
+  50% { background-position: 19px -43px; }
+  75% { background-position: -11px 52px; }
+}
+
+/* click: a quick scanline flash over the control (the class is added by PrepPage on click) */
+.p4 button, .p4 .p4-hit { position: relative; }
+.p4 .p4-flash::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(0deg, rgb(255 240 122 / 0.7) 0 1px, transparent 1px 3px);
+  mix-blend-mode: screen;
+  animation: p4-flash 0.22s steps(3) forwards;
+}
+.p4 .p4-hit.p4-flash::after { inset: 8px; }
+@keyframes p4-flash { 0% { opacity: 1; transform: translateY(-2px); } 50% { opacity: 0.6; transform: translateY(1px); } 100% { opacity: 0; } }
+
+/* expand/collapse: a phase header flickers, and what opens tunes in from a thin line */
+.p4 .p4-phase { position: relative; }
+.p4 .p4-phase::before { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0; background-image: var(--static); }
+.p4 .p4-phase[aria-expanded="true"]::before { animation: p4-flick-on 0.3s steps(4); }
+.p4 .p4-phase[aria-expanded="false"]::before { animation: p4-flick-off 0.3s steps(4); }
+@keyframes p4-flick-on { 0% { opacity: 0.4; } 50% { opacity: 0.15; background-position: 31px -17px; } 100% { opacity: 0; } }
+@keyframes p4-flick-off { 0% { opacity: 0.4; } 50% { opacity: 0.15; background-position: -23px 41px; } 100% { opacity: 0; } }
+.p4 .p4-phase ~ div, .p4 .p4-block > .mt-2, .p4 .p4-row-more { transform-origin: top; animation: p4-tune 0.3s ease-out backwards; }
+@keyframes p4-tune {
+  0% { transform: scaleY(0.02); opacity: 1; filter: brightness(3); }
+  50% { transform: scaleY(1); filter: brightness(1.6); opacity: 0.7; }
+  100% { transform: none; filter: none; opacity: 1; }
+}
+
+/* progress bars fill once they first come into view (PrepPage adds p4-seen) */
+.p4 [role="progressbar"] > .bg-field { transform-origin: left; transition: transform 0.9s cubic-bezier(0.2, 0.7, 0.2, 1); }
+.p4 [role="progressbar"]:not(.p4-seen) > .bg-field { transform: scaleX(0); }
+
 @media (prefers-reduced-motion: reduce) {
-  .p4::before, .p4 .p4-ticker > span { animation: none; }
+  .p4::before, .p4 .p4-ticker > span, .p4-tuning::before, .p4 .p4-flash::after,
+  .p4 .p4-phase::before, .p4 .p4-phase ~ div, .p4 .p4-block > .mt-2, .p4 .p4-row-more { animation: none; }
+  .p4-power, .p4 .p4-flash::after { display: none; }
+  .p4 [role="progressbar"] > .bg-field { transition: none; }
+  .p4 [role="progressbar"]:not(.p4-seen) > .bg-field { transform: none; }
 }
