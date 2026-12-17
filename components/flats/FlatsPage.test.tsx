@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { errorLabel, problemLines, FlatsPage, LoadingScreen, Menu, moonPath, moonPhase } from "./FlatsPage";
@@ -263,6 +265,21 @@ describe("problemLines", () => {
 });
 
 describe("LoadingScreen", () => {
+  it("keeps the moon up, looping, in every running state (old hub, sites, reconnecting)", () => {
+    const states = [
+      { progress: ["Starting"], reconnecting: false },
+      { progress: [], reconnecting: false, sources: { nobroker: { state: "fetching" as const, area: "A", areas_done: 0, areas_total: 1, listings: 0 } } },
+      { progress: ["x"], reconnecting: true },
+    ];
+    for (const st of states) {
+      const { container, unmount } = render(<LoadingScreen {...st} />);
+      expect(container.querySelector(".p3r-moonload")).not.toBeNull();
+      unmount();
+    }
+    const css = readFileSync(path.join(__dirname, "flats.css"), "utf8");
+    expect(css).toMatch(/\.p3r-moonload[^{]*\{[^}]*animation: p3r-phase [^;]*infinite;/);
+  });
+
   it("shows the hub's progress lines when an older hub sends no sources", () => {
     render(<LoadingScreen progress={["Starting", "magicbricks: Bellandur page 1"]} reconnecting={false} />);
     expect(screen.getByText("magicbricks: Bellandur page 1")).toBeTruthy();

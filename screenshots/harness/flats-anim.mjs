@@ -49,12 +49,22 @@ const base = (pth, method) => {
   if (pth === "/api/flats/mem") return { mem: null, invites: [] };
   return {};
 };
-/** Freeze every CSS animation and transition at `ms` and shoot. */
-async function frames(p, name, times, clip) {
+/** Freeze every CSS animation and transition (or only those named in `only`) at `ms` and shoot. `clip` may be a locator. */
+async function frames(p, name, times, clip, only) {
   for (const ms of times) {
-    await p.evaluate((t) => document.getAnimations().forEach((a) => { a.pause(); a.currentTime = t; }), ms);
+    await p.evaluate(([t, names]) => document.getAnimations().forEach((a) => {
+      if (names && !names.includes(a.animationName)) return;
+      a.pause();
+      a.currentTime = t;
+    }), [ms, only ?? null]);
     await p.waitForTimeout(60);
-    await p.screenshot({ path: path.join(OUT, `${name}-${ms}.png`), clip });
+    let box = clip;
+    if (clip && typeof clip.boundingBox === "function") {
+      if (!(await clip.isVisible())) throw new Error(`${name}-${ms}: the thing being shot is not visible`);
+      const b = await clip.boundingBox();
+      box = { x: Math.max(0, b.x - 20), y: Math.max(0, b.y - 20), width: b.width + 40, height: b.height + 40 };
+    }
+    await p.screenshot({ path: path.join(OUT, `${name}-${ms}.png`), clip: box });
     console.log("frame", name, ms);
   }
 }
@@ -81,7 +91,9 @@ async function frames(p, name, times, clip) {
   await p.waitForTimeout(1200);
   await p.locator("button.p3r-go").click();
   await p.waitForTimeout(800);
-  await frames(p, "moon-loader", [0, 600, 1200, 1800], { x: 30, y: 280, width: 420, height: 110 });
+  // Only the moon's own loop is frozen (freezing the view's entrance at 0 blanked the panel), and it is clipped from
+  // where it really is; the search keeps answering "running", so the moon must stay up the whole time.
+  await frames(p, "moon-loader", [0, 600, 1200, 1800, 2400], p.locator(".p3r-loadhead"), ["p3r-phase"]);
   await frames(p, "drift", [0, 45000]);
   await ctx.close();
 }
