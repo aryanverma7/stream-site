@@ -271,7 +271,7 @@ describe("problemLines", () => {
 });
 
 describe("LoadingScreen", () => {
-  it("keeps the moon up, looping, in every running state (old hub, sites, reconnecting)", () => {
+  it("renders the moon in every running state (old hub, sites, reconnecting) and its CSS loop is infinite", () => {
     const states = [
       { progress: ["Starting"], reconnecting: false },
       { progress: [], reconnecting: false, sources: { nobroker: { state: "fetching" as const, area: "A", areas_done: 0, areas_total: 1, listings: 0 } } },
