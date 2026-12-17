@@ -46,6 +46,8 @@
   outline: 3px solid var(--red) !important;
   outline-offset: 2px !important;
 }
+/* Panels and cards are cut with clip-path, which would cut an outside ring on a control at their edge: there the ring sits inside. */
+.p3r :is(.p3r-panel, .p3r-frame):focus-visible, .p3r :is(.p3r-panel, .p3r-frame) :focus-visible { outline-offset: -3px !important; }
 .p3r a { color: inherit; }
 .p3r button { cursor: pointer; }
 .p3r button:disabled { cursor: progress; }
