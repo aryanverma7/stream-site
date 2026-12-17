@@ -3,7 +3,7 @@
 import { Backdrop, FootWord, TitleShards } from "./Backdrop";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import "./flats.css";
-import { siteName, useFlatImport } from "@/lib/flatImport";
+import { SITE_NAMES, siteName, useFlatImport } from "@/lib/flatImport";
 import {
   arrange,
   DEFAULT_QUERY,
@@ -44,6 +44,50 @@ export function errorLabel(k: string): string {
   const [site, ...rest] = k.split(":");
   const name = ERROR_NAMES[site] ?? siteName(site);
   return rest.length ? `${name} · ${rest.join(":")}` : name;
+}
+
+/** A hub error in plain words: never a Python type name or a raw HTTP message. */
+export function plainReason(v: string): string {
+  if (/timeout|timed out/i.test(v)) return "timed out";
+  if (/\b5\d\d\b/.test(v)) return "site error";
+  if (/block/i.test(v)) return "blocked by the site";
+  if (/page limit/i.test(v)) return "hourly page limit reached";
+  return "could not load";
+}
+
+/**
+ * The Problems box's lines. Site keys (`site` or `site:area`) are grouped per site: every area failed (or a bare
+ * `site` key) is one "all areas" line, some areas with one reason is one line naming them, mixed reasons one line per
+ * area. Any other key (nearby, commute, geocode:<area>, office ...) is shown as the hub sent it.
+ */
+export function problemLines(errors: Record<string, string>, sources?: Record<string, SourceStatus>): { label: string; reason: string }[] {
+  const out: { label: string; reason: string }[] = [];
+  const sites = new Map<string, { whole?: string; areas: [string, string][] }>();
+  for (const [k, v] of Object.entries(errors)) {
+    const [site, ...rest] = k.split(":");
+    if (!(site in SITE_NAMES) && !sources?.[site]) {
+      out.push({ label: errorLabel(k), reason: v });
+      continue;
+    }
+    const g = sites.get(site) ?? { areas: [] };
+    if (rest.length) g.areas.push([rest.join(":"), plainReason(v)]);
+    else g.whole = plainReason(v);
+    sites.set(site, g);
+  }
+  const lines: { label: string; reason: string }[] = [];
+  for (const [site, g] of sites) {
+    const name = siteName(site);
+    const reasons = [...new Set(g.areas.map(([, r]) => r))];
+    const total = sources?.[site]?.areas_total ?? 0;
+    if (g.whole || (total > 0 && g.areas.length >= total)) {
+      lines.push({ label: `${name} – all areas:`, reason: g.whole ?? (reasons.length === 1 ? reasons[0] : "could not load") });
+    } else if (reasons.length === 1) {
+      lines.push({ label: `${name} – ${g.areas.map(([a]) => a).join(", ")}`, reason: reasons[0] });
+    } else {
+      for (const [a, r] of g.areas) lines.push({ label: `${name} – ${a}:`, reason: r });
+    }
+  }
+  return [...lines, ...out];
 }
 
 type View = "search" | "results" | "detail" | "lists" | "household";
@@ -847,7 +891,7 @@ export function LoadingScreen({ progress, sources, reconnecting }: { progress: s
               <ul>
                 {bad.map(([k, s]) => (
                   <li key={k}>
-                    <b>{siteName(k)}</b> {s.error || STATE_WORD[s.state]}
+                    <b>{siteName(k)} – all areas:</b> {s.error || STATE_WORD[s.state]}
                   </li>
                 ))}
               </ul>
@@ -960,9 +1004,9 @@ function Results({
             <aside className="p3r-srcbad" aria-label="Problems">
               <p className="p3r-srcbad-h">Problems</p>
               <ul>
-                {Object.entries(r.errors).map(([k, v]) => (
-                  <li key={k}>
-                    <b>{errorLabel(k)}</b> {v}
+                {problemLines(r.errors, job.sources).map((p) => (
+                  <li key={p.label}>
+                    <b>{p.label}</b> {p.reason}
                   </li>
                 ))}
               </ul>

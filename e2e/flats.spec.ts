@@ -48,7 +48,12 @@ const flat = (p: Record<string, unknown>) => ({
 });
 const RESULT = {
   counts: { found: 86, in_areas: 41, shown: 3, by_source: { magicbricks: 38, nobroker: 30, squareyards: 18 } },
-  errors: { magicbricks: "blocked, stopped for this search: We'll be back soon!", commute: "route budget reached: 14 listings skipped" },
+  errors: {
+    magicbricks: "blocked, stopped for this search: We'll be back soon!",
+    "squareyards:Whitefield": "ClientResponseError: 404, message='Not Found'",
+    "squareyards:Bellandur": "ClientResponseError: 404, message='Not Found'",
+    commute: "route budget reached: 14 listings skipped",
+  },
   commute_areas: ["HSR Layout", "Koramangala", "Agara", "Ejipura"],
   offices: [{ label: "Me", lat: 12.93, lon: 77.68 }, { label: "Roommate", lat: 12.97, lon: 77.7 }],
   listings: [
@@ -110,6 +115,9 @@ for (const [name, size] of [["desktop", { width: 1440, height: 1000 }], ["phone"
     await expect(card).toBeVisible();
     await expect(page.getByText("Localities searched: HSR Layout, Koramangala, Agara, Ejipura")).toBeVisible();
     await expect(page.getByText(/Commute\s*route budget reached/)).toBeVisible();
+    const problems = page.getByRole("complementary", { name: "Problems" });
+    await expect(problems.getByText(/MagicBricks – all areas:\s*blocked by the site/)).toBeVisible();
+    await expect(problems.getByText(/SquareYards – Whitefield, Bellandur\s*could not load/)).toBeVisible();
     // one row per person (Google Routes only)
     await expect(card.getByRole("row").filter({ hasText: /^Me/ })).toHaveText("Me344138");
     await expect(card.getByRole("region", { name: "Photos (3)" })).toBeVisible();

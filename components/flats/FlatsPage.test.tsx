@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import { errorLabel, FlatsPage, LoadingScreen, Menu, moonPath, moonPhase } from "./FlatsPage";
+import { errorLabel, problemLines, FlatsPage, LoadingScreen, Menu, moonPath, moonPhase } from "./FlatsPage";
 import { FlatCard } from "./FlatCard";
 import type { Listing } from "@/lib/useFlatSearch";
 import { asFetchMock } from "@/lib/testUtils";
@@ -236,6 +236,32 @@ describe("errorLabel", () => {
   });
 });
 
+describe("problemLines", () => {
+  const src = (n: number) => ({ state: "done" as const, areas_total: n });
+  it("names the failed areas of a site that failed only in some", () => {
+    const e = { "magicbricks:Whitefield": "ClientResponseError: 404, message='Not Found'", "magicbricks:Bellandur": "ClientResponseError: 404" };
+    expect(problemLines(e, { magicbricks: src(3) })).toEqual([{ label: "MagicBricks – Whitefield, Bellandur", reason: "could not load" }]);
+  });
+  it("says all areas when every area failed", () => {
+    const e = { "nobroker:A": "TimeoutError", "nobroker:B": "asyncio.TimeoutError()" };
+    expect(problemLines(e, { nobroker: src(2) })).toEqual([{ label: "NoBroker – all areas:", reason: "timed out" }]);
+  });
+  it("gives one line per area when the reasons differ", () => {
+    const e = { "squareyards:A": "ClientResponseError: 503, message='Service Unavailable'", "squareyards:B": "TimeoutError" };
+    expect(problemLines(e, { squareyards: src(5) })).toEqual([
+      { label: "SquareYards – A:", reason: "site error" },
+      { label: "SquareYards – B:", reason: "timed out" },
+    ]);
+  });
+  it("reads a bare site key as all areas and keeps other keys as sent", () => {
+    const e = { nearby: "Overpass is not answering", magicbricks: "blocked, stopped for this search", "magicbricks:A": "TimeoutError" };
+    expect(problemLines(e)).toEqual([
+      { label: "MagicBricks – all areas:", reason: "blocked by the site" },
+      { label: "Nearby places", reason: "Overpass is not answering" },
+    ]);
+  });
+});
+
 describe("LoadingScreen", () => {
   it("shows the hub's progress lines when an older hub sends no sources", () => {
     render(<LoadingScreen progress={["Starting", "magicbricks: Bellandur page 1"]} reconnecting={false} />);
@@ -259,7 +285,7 @@ describe("LoadingScreen", () => {
     expect(within(sites).getAllByRole("listitem")).toHaveLength(1);
     expect(sites.textContent).not.toMatch(/NaN|of 0/);
     const bad = screen.getByRole("complementary", { name: "Sites not searched" });
-    expect(bad.textContent).toMatch(/NoBroker.*blocked by the site/);
+    expect(bad.textContent).toMatch(/NoBroker – all areas: blocked by the site/);
     expect(bad.textContent).toMatch(/SquareYards.*Hourly page limit reached/);
   });
 });
