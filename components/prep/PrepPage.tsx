@@ -251,52 +251,65 @@ function Stopwatch({ blocks, onLog }: { blocks: Block[]; onLog: (block: string, 
   );
 }
 
+/** Company tags shown on a problem row before "+N"; the full list is under Details. */
+const COMPANIES_SHOWN = 4;
+
+/** A checkbox inside a 44px label, so the touch target is big while the box stays small. */
+function Tick({ label, checked, onChange }: { label: string; checked: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <label className="p4-hit">
+      <input type="checkbox" aria-label={label} checked={checked} onChange={(e) => onChange(e.target.checked)} />
+    </label>
+  );
+}
+
 function ProblemRow({ p, it, onPatch }: { p: Problem; it: ItemState | undefined; onPatch: (patch: Partial<ItemState>) => void }) {
   const [open, setOpen] = useState(false);
   const status: Status = it?.status ?? (it?.done ? "solved" : "todo");
+  const more = p.companies.length - COMPANIES_SHOWN;
   return (
-    <li className="border-t border-seam py-1">
-      <div className="flex flex-wrap items-center gap-2">
-        <input
-          type="checkbox"
-          aria-label={`Solved ${p.title}`}
-          checked={status === "solved"}
-          onChange={(e) => onPatch(statusPatch(e.target.checked ? "solved" : "todo", Date.now(), it))}
-        />
-        <a href={lc(p)} target="_blank" rel="noreferrer" className={status === "solved" ? "text-dim line-through" : ""}>
-          {p.num}. {p.title}
-        </a>
-        {freeCopy(p)}
-        <span className={p.difficulty === "H" ? "text-rec" : p.difficulty === "M" ? "text-amber" : "text-signal"}>{DIFF[p.difficulty]}</span>
+    <li className="p4-row border-t border-seam py-1">
+      <Tick label={`Solved ${p.title}`} checked={status === "solved"} onChange={(on) => onPatch(statusPatch(on ? "solved" : "todo", Date.now(), it))} />
+      <div className="min-w-0">
+        <div className="flex flex-wrap items-baseline gap-x-2">
+          <a href={lc(p)} target="_blank" rel="noreferrer" className={status === "solved" ? "text-dim line-through" : ""}>
+            {p.num}. {p.title}
+          </a>
+          <span className={`text-xs ${p.difficulty === "H" ? "text-rec" : p.difficulty === "M" ? "text-amber" : "text-signal"}`}>{DIFF[p.difficulty]}</span>
+          {freeCopy(p)}
+        </div>
         {p.video?.url && (
-          <span className="text-xs">
+          <div className="text-xs">
             <a href={p.video.url} target="_blank" rel="noreferrer">
               Video: {p.video.title}
             </a>{" "}
             <span className="text-dim">({p.video.channel}) {videoNote(p.video)}</span>
-          </span>
+          </div>
         )}
-        {p.companies.map((c) => (
-          <span key={c} className="bg-bezel-2 px-1 text-xs text-dim">
-            {c}
-          </span>
-        ))}
-        <select
-          aria-label={`Status of ${p.title}`}
-          value={status}
-          onChange={(e) => onPatch(statusPatch(e.target.value as Status, Date.now(), it))}
-          className="ml-auto bg-bezel-2 p-1 text-xs"
-        >
+        {p.companies.length > 0 && (
+          <div className="p4-tags text-xs text-dim">
+            {p.companies.slice(0, COMPANIES_SHOWN).map((c) => (
+              <span key={c} className="bg-bezel-2">
+                {c}
+              </span>
+            ))}
+            {more > 0 && <span className="bg-bezel-2" aria-label={`and ${more} more companies (in Details)`}>+{more}</span>}
+          </div>
+        )}
+      </div>
+      <div className="p4-row-side">
+        <select aria-label={`Status of ${p.title}`} value={status} onChange={(e) => onPatch(statusPatch(e.target.value as Status, Date.now(), it))} className="bg-bezel-2 text-xs">
           <option value="todo">To do</option>
           <option value="solved">Solved</option>
           <option value="revisit">Revisit</option>
         </select>
-        <button data-nav className="text-xs text-dim underline" onClick={() => setOpen(!open)} aria-expanded={open}>
+        <button data-nav className="text-xs underline" onClick={() => setOpen(!open)} aria-expanded={open}>
           {open ? "Hide" : "Details"}
         </button>
       </div>
       {open && (
-        <div className="mt-1 grid gap-2 text-xs sm:grid-cols-2 lg:grid-cols-4">
+        <div className="p4-row-more mt-1 grid gap-2 text-xs sm:grid-cols-2 lg:grid-cols-4">
+          {more > 0 && <p className="text-dim sm:col-span-4">Asked at: {p.companies.join(", ")}</p>}
           <label>
             Attempts
             <input type="number" min={0} className="ml-1 w-14 bg-bezel-2" value={it?.attempts ?? 0} onChange={(e) => onPatch({ attempts: Math.max(0, Number(e.target.value) || 0) })} />
@@ -325,12 +338,7 @@ function BlockView({ block, items, filters, onPatch }: { block: Block; items: Re
   return (
     <section className="p4-block mb-3 border border-seam bg-bezel p-3">
       <div className="flex flex-wrap items-center gap-2">
-        <input
-          type="checkbox"
-          aria-label={`Finished ${block.title}`}
-          checked={isDone(items[block.id])}
-          onChange={(e) => onPatch(block.id, e.target.checked ? { done: Date.now(), status: "solved" } : { done: undefined, status: "todo" })}
-        />
+        <Tick label={`Finished ${block.title}`} checked={isDone(items[block.id])} onChange={(on) => onPatch(block.id, on ? { done: Date.now(), status: "solved" } : { done: undefined, status: "todo" })} />
         <h4 className="font-bold">{block.title}</h4>
         <span className="text-xs text-dim">
           {block.topic} · {h1(block.hours)} · {Math.round(frac * 100)}%
@@ -347,7 +355,7 @@ function BlockView({ block, items, filters, onPatch }: { block: Block; items: Re
             <ul className="mb-2 text-sm">
               {block.videos.map((v) => (
                 <li key={v.id} className="flex flex-wrap items-center gap-2">
-                  <input type="checkbox" aria-label={`Watched ${v.title}`} checked={isDone(items[v.id])} onChange={(e) => onPatch(v.id, e.target.checked ? { done: Date.now(), status: "solved" } : { done: undefined, status: "todo" })} />
+                  <Tick label={`Watched ${v.title}`} checked={isDone(items[v.id])} onChange={(on) => onPatch(v.id, on ? { done: Date.now(), status: "solved" } : { done: undefined, status: "todo" })} />
                   <a href={v.url} target="_blank" rel="noreferrer">
                     {v.channel}: {v.title}
                   </a>

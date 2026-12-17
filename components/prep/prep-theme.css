@@ -273,12 +273,36 @@
 .p4 .p4-block:hover, .p4 .p4-block:has(> .mt-2) { border-color: var(--amber); }
 .p4 .p4-block:hover h4 { color: var(--lemon); }
 /* done: the title struck through, the edge dimmed */
-.p4 .p4-block:has(> div:first-child > input:checked) { border-color: var(--seam); }
-.p4 .p4-block:has(> div:first-child > input:checked) h4 { color: var(--dim); text-decoration: line-through 2px var(--mustard); }
+.p4 .p4-block:has(> div:first-child > .p4-hit input:checked) { border-color: var(--seam); }
+.p4 .p4-block:has(> div:first-child > .p4-hit input:checked) h4 { color: var(--dim); text-decoration: line-through 2px var(--mustard); }
 
-/* problem rows inside an open block */
-.p4 li.border-t { border-color: var(--seam); transition: background-color 0.12s; }
-.p4 li.border-t:hover { background: rgb(255 194 26 / 0.06); }
+/* a checkbox's 44px touch target */
+.p4 .p4-hit { display: inline-grid; place-items: center; flex: none; width: 44px; height: 44px; margin: -6px 0; cursor: pointer; }
+.p4 .p4-hit:has(:disabled) { cursor: default; }
+
+/* problem rows: tick | title, video, tags | status and Details in a fixed right column */
+.p4 .p4-row {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 0.5rem;
+  border-color: var(--seam);
+  transition: background-color 0.12s;
+}
+.p4 .p4-row:hover { background: rgb(255 194 26 / 0.06); }
+.p4 .p4-row .p4-hit { margin: 0; }
+.p4 .p4-row-side { display: flex; align-items: center; gap: 0.6rem; }
+.p4 .p4-row-side select { width: 6.5rem; min-height: 2.25rem; }
+.p4 .p4-row-side button { min-width: 3.2rem; min-height: 2.25rem; text-align: left; }
+.p4 .p4-row-more { grid-column: 2 / -1; padding-bottom: 0.4rem; }
+/* company tags stay on one line */
+.p4 .p4-tags { display: flex; gap: 0.3rem; margin-top: 0.2rem; overflow: hidden; white-space: nowrap; }
+.p4 .p4-tags > span { flex: none; }
+@media (max-width: 639px) {
+  .p4 .p4-row-side { flex-direction: column; align-items: stretch; gap: 0.2rem; }
+  .p4 .p4-row-side select { width: 5.8rem; }
+  .p4 .p4-row-more { grid-column: 1 / -1; }
+}
 
 /* Today rows: plain lines with a thin rule */
 .p4 [aria-label="Today"] ul > li { padding: 0.3rem 0; border-bottom: 1px solid var(--seam); }

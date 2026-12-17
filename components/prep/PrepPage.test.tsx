@@ -46,6 +46,16 @@ describe("PrepPage", () => {
     expect(container.innerHTML).not.toMatch(/results\?search_query/);
   });
 
+  it("shows four company tags then +N, and the full list under Details", async () => {
+    render(<PrepPage />);
+    await screen.findByRole("heading", { name: /interview prep/i });
+    fireEvent.change(screen.getByLabelText("Search"), { target: { value: "two sum" } });
+    const row = (await screen.findAllByRole("checkbox", { name: /^solved two sum$/i }))[0].closest("li")!;
+    expect(row.querySelector(".p4-tags")!.textContent).toBe("GoogleAmazonMicrosoftUber+4");
+    fireEvent.click(row.querySelector("button[aria-expanded]")!);
+    expect(row.textContent).toContain("Asked at: Google, Amazon, Microsoft, Uber, Atlassian, Flipkart, Walmart, Adobe");
+  });
+
   it("only enables Reset after typing RESET", async () => {
     render(<PrepPage />);
     await screen.findByRole("heading", { name: /interview prep/i });
