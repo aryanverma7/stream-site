@@ -349,11 +349,14 @@ describe("Menu sliding bar", () => {
     const items: ["rent" | "buy", string][] = [["rent", "Rent"], ["buy", "Buy"]];
     const { container, rerender } = render(<Menu label="Mode" items={items} value="rent" onPick={() => {}} />);
     const bar = () => container.querySelector<HTMLElement>(".p3r-menu-bar")!;
+    const frame = () => act(() => new Promise((r) => requestAnimationFrame(() => r(undefined))));
+    await frame(); // the bar is placed from a frame callback
     expect(bar().style.transform).toBe("translate(0px, 0px) scaleX(0.8)");
     expect(bar().className).not.toContain("is-sliding"); // the first placement lands without a slide
-    await act(() => new Promise((r) => requestAnimationFrame(() => r(undefined))));
+    await frame();
     expect(bar().className).toContain("is-sliding");
     rerender(<Menu label="Mode" items={items} value="buy" onPick={() => {}} />);
+    await frame();
     expect(bar().style.transform).toBe("translate(100px, 0px) scaleX(0.8)");
   });
 });

@@ -467,13 +467,16 @@ export function Menu<T extends string>({ label, items, value, onPick, small = fa
       const b = el.querySelector<HTMLElement>('button[aria-pressed="true"], button[aria-selected="true"]');
       setBar(b && b.offsetWidth ? { x: b.offsetLeft, y: b.offsetTop, w: b.offsetWidth, h: b.offsetHeight } : null);
     };
-    place();
-    if (typeof ResizeObserver === "undefined") return;
+    // Placed from a frame callback, never in the effect body, so no state is set synchronously inside the effect.
+    const id = requestAnimationFrame(place);
     // The display face loads late and widens every button, and a resize can wrap the row: follow both.
-    const ro = new ResizeObserver(place);
-    ro.observe(el);
-    el.querySelectorAll("button").forEach((b) => ro.observe(b));
-    return () => ro.disconnect();
+    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(place);
+    ro?.observe(el);
+    el.querySelectorAll("button").forEach((b) => ro?.observe(b));
+    return () => {
+      cancelAnimationFrame(id);
+      ro?.disconnect();
+    };
   }, [value, key]);
   // The first placement lands without sliding; every later one slides.
   useEffect(() => {
