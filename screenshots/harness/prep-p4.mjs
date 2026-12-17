@@ -27,7 +27,8 @@ const server = createServer(async (req, res) => {
   }
   res.statusCode = 404;
   res.end();
-}).listen(0);
+});
+await new Promise((r) => server.listen(0, "127.0.0.1", r));
 const base = `http://127.0.0.1:${server.address().port}`;
 const file = (n) => `screenshots/prep-dark-${n}.png`;
 const DATA = { items: { "lc-1": { status: "solved", done: 1 }, "lc-217": { status: "revisit" } } };
