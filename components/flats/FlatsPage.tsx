@@ -1,7 +1,7 @@
 "use client";
 
 import { Backdrop, FootWord, TitleShards } from "./Backdrop";
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import "./flats.css";
 import { SITE_NAMES, siteName, useFlatImport } from "@/lib/flatImport";
 import {
@@ -107,20 +107,26 @@ const SECTIONS: [Section, string][] = [
 ];
 
 const TOUR_KEY = "flats.tour.done";
+const tourDue = () => {
+  try {
+    return localStorage.getItem(TOUR_KEY) !== "1";
+  } catch {
+    return false; // storage blocked: no tour
+  }
+};
+const onStorage = (cb: () => void) => {
+  window.addEventListener("storage", cb);
+  return () => window.removeEventListener("storage", cb);
+};
 
 /** First visit only: three short steps above the form, never in its way; closing it is remembered. */
 export function FirstVisit() {
-  const [show, setShow] = useState(false);
-  useEffect(() => {
-    try {
-      setShow(localStorage.getItem(TOUR_KEY) !== "1");
-    } catch {
-      /* storage blocked: no tour */
-    }
-  }, []);
-  if (!show) return null;
+  // The static render (server snapshot) never shows the tour; the browser reads the stored flag.
+  const due = useSyncExternalStore(onStorage, tourDue, () => false);
+  const [closed, setClosed] = useState(false);
+  if (!due || closed) return null;
   const close = () => {
-    setShow(false);
+    setClosed(true);
     try {
       localStorage.setItem(TOUR_KEY, "1");
     } catch {
