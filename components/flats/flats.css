@@ -239,7 +239,24 @@
 .p3r input:hover, .p3r select:hover { border-color: var(--blue); }
 .p3r input:focus, .p3r select:focus { border-color: var(--blue); background: #fff; }
 .p3r input::placeholder { color: #5a6690; }
-.p3r input[type="checkbox"], .p3r input[type="radio"], .p3r input[type="range"] { accent-color: var(--blue); }
+.p3r input[type="checkbox"], .p3r input[type="range"] { accent-color: var(--blue); }
+/* Drawn radios, one look on every browser: empty white ring, the chosen one a filled blue dot. */
+.p3r input[type="radio"] {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  min-height: 0;
+  margin: 0.1rem 0 0;
+  padding: 0;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: #fff;
+  cursor: pointer;
+}
+.p3r input[type="radio"]:checked { border-color: var(--blue); background: radial-gradient(circle, var(--blue) 0 45%, #fff 50%); }
+.p3r input[type="radio"]:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 .p3r input[type="range"] { width: 100%; }
 .p3r-check { display: flex; gap: 0.5rem; align-items: center; margin-top: 0.375rem; }
 .p3r-office > :first-child { flex: 0 0 8.5rem; }
