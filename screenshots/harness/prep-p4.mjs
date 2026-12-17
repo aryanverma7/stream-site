@@ -53,14 +53,14 @@ for (const [name, w, h] of [["desktop", 1440, 1000], ["phone", 390, 844]]) {
   await frame(page, w, h, (H - h) / 2, file(`owner-middle-${name}`));
   await frame(page, w, h, H - h, file(`owner-bottom-${name}`));
   // roadmap: a block with problems open (the first blocks have none), one problem's Details open, hover on a block
-  await page.getByLabel("Search").fill("two sum");
+  await page.getByLabel("Search", { exact: true }).fill("two sum");
   await page.getByRole("button", { name: "Details" }).first().click();
   if (name === "desktop") await page.locator(".p4-block").first().hover();
   await frame(page, w, h, await top(page, ".p4-block"), file(`roadmap-open-${name}`));
   await page.close();
 
   page = await open(w, h, { canEdit: false });
-  await page.getByLabel("Search").fill("two sum");
+  await page.getByLabel("Search", { exact: true }).fill("two sum");
   await page.getByRole("button", { name: "Details" }).first().waitFor();
   await frame(page, w, h, 0, file(`visitor-top-${name}`));
   await frame(page, w, h, await top(page, ".p4-block"), file(`visitor-roadmap-${name}`));
