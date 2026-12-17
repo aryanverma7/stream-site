@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import "./prep-theme.css";
 import { ROADMAP, videoNote, type Block, type Problem } from "@/lib/prepRoadmap";
 import {
@@ -35,6 +35,8 @@ const h1 = (n: number) => `${Math.round(n * 10) / 10}h`;
 const lc = (p: Problem) => p.url ?? `https://leetcode.com/problems/${p.slug}/`;
 const freeCopy = (p: Problem) => p.url && <span className="text-xs text-dim">(free copy: LeetCode&apos;s is Premium)</span>;
 const DIFF = { E: "Easy", M: "Medium", H: "Hard" } as const;
+/** Each phase's colour in the Persona 4 look (prep-theme.css reads it as --ph); black text reads on all of them. */
+const PHASE_COLORS = ["var(--red)", "var(--sky)", "var(--green)", "var(--violet)", "var(--orange)"];
 
 function BarView({ label, bar, text }: { label: string; bar: Bar; text?: string }) {
   return (
@@ -629,8 +631,8 @@ export function PrepPage() {
         </button>
       </section>
 
-      {ROADMAP.map((phase) => (
-        <section key={phase.id} className="mb-6">
+      {ROADMAP.map((phase, i) => (
+        <section key={phase.id} className="mb-6" style={{ "--ph": PHASE_COLORS[i % PHASE_COLORS.length] } as CSSProperties}>
           <button data-nav className="p4-phase mb-2 w-full text-left text-xl font-bold uppercase" aria-expanded={!collapsed[phase.id]} onClick={() => setCollapsed((c) => ({ ...c, [phase.id]: !c[phase.id] }))}>
             {collapsed[phase.id] ? "▸" : "▾"} {phase.title} <span className="text-sm font-normal text-dim">{dates[phase.id]}</span>
           </button>
