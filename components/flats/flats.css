@@ -724,7 +724,9 @@ a.p3r-badge { text-decoration: underline; text-underline-offset: 2px; }
 .p3r-src-state { color: var(--fg2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .p3r-src.is-fetching .p3r-src-state { color: var(--blue); }
 .p3r-src.is-done .p3r-src-state::before { content: "✓ "; color: var(--blue); }
-.p3r-src.is-waiting { opacity: 0.7; }
+/* Waiting rows are muted by colour, not opacity: 0.7 opacity left the small text at 4.18:1 on paper. */
+.p3r-src.is-waiting, .p3r-src.is-waiting .p3r-src-state, .p3r-src.is-waiting .p3r-src-num { color: #555f80; }
+.p3r-src.is-waiting .p3r-src-bar { opacity: 0.7; }
 .p3r-src-bar { height: 6px; background: var(--line); overflow: hidden; }
 .p3r-src-bar i { display: block; height: 100%; background: var(--blue); transition: width 300ms var(--ease); }
 .p3r-src-num { text-align: right; color: var(--fg2); font-size: 0.875rem; font-variant-numeric: tabular-nums; }
