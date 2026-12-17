@@ -106,7 +106,6 @@ const SECTIONS: [Section, string][] = [
   ["household", "Household"],
 ];
 
-/** The flat finder in its Persona 3 Reload-style look: sign-in, then search -> results -> one listing. */
 const TOUR_KEY = "flats.tour.done";
 
 /** First visit only: three short steps above the form, never in its way; closing it is remembered. */
@@ -142,6 +141,7 @@ export function FirstVisit() {
   );
 }
 
+/** The flat finder in its Persona 3 Reload-style look: sign-in, then search -> results -> one listing. */
 export function FlatsPage() {
   const me = useFlatMe();
   // The click effects (lib/sakuga) switch to their moonlight variants while <html> wears .p3r-on (not .p3r, or every .p3r rule would hit the root).
