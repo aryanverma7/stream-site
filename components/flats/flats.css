@@ -217,11 +217,18 @@ html.p3r-on, html.p3r-on body { background: #0019a8; }
 .p3r-panel {
   position: relative;
   padding: 1.4rem 1.25rem 1.25rem;
-  background: var(--paper);
-  border: 2px solid var(--black);
+  /* The black rule and the cut corner are painted, not clipped: a clip-path would also cut children that hang out of
+     the panel, such as an open type-ahead list on the lowest field. The 2px border is transparent and only keeps the box. */
+  border: 2px solid transparent;
+  background:
+    linear-gradient(var(--black) 0 0) top / 100% 2px no-repeat,
+    linear-gradient(var(--black) 0 0) left / 2px 100% no-repeat,
+    linear-gradient(var(--black) 0 0) right top / 2px calc(100% - 28px) no-repeat,
+    linear-gradient(var(--black) 0 0) left bottom / calc(100% - 28px) 2px no-repeat,
+    linear-gradient(to top left, transparent 19.8px, var(--paper) 0) no-repeat;
+  background-origin: border-box;
 }
 /* A black slanted tab on the top edge, and the bottom-right corner cut off at 45 degrees with a black rule along the cut. */
-.p3r-panel { clip-path: polygon(0 0, 100% 0, 100% calc(100% - 28px), calc(100% - 28px) 100%, 0 100%); }
 .p3r-panel::before { content: ""; position: absolute; left: -2px; top: -2px; width: 7rem; height: 7px; background: var(--black); clip-path: polygon(0 0, 100% 0, calc(100% - 7px) 100%, 0 100%); }
 .p3r-panel::after { content: ""; position: absolute; right: -2px; bottom: -2px; width: 28px; height: 28px; background: var(--black); clip-path: polygon(100% 0, 0 100%, 0 calc(100% - 3px), calc(100% - 3px) 0); pointer-events: none; }
 .p3r-h { margin: 0 0 0.75rem; font: 900 1.35rem / 1.05 var(--statement); text-transform: uppercase; letter-spacing: -0.01em; color: var(--fg); }
