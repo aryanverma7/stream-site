@@ -695,7 +695,7 @@ a.p3r-badge { text-decoration: underline; text-underline-offset: 2px; }
 .p3r-toast .p3r-small { font: 700 0.9375rem / 1.2 "Barlow", sans-serif; text-transform: none; }
 .p3r-x { color: inherit; font: 700 1.3rem / 1 "Barlow", sans-serif; padding: 0 0.3rem; }
 
-/* ---------------------------------------------------------------- the search in progress (step 2 restyles it further) */
+/* ---------------------------------------------------------------- the search in progress */
 .p3r-loading { display: grid; gap: 1.25rem; }
 .p3r-loadhead { display: flex; align-items: center; gap: 1rem; }
 .p3r-loadword { margin: 0; font: 900 1.4rem / 1.1 var(--statement); text-transform: uppercase; }
