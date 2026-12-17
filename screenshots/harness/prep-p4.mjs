@@ -8,10 +8,18 @@ import path from "node:path";
 
 const OUT = path.resolve("out");
 const server = createServer(async (req, res) => {
-  const p = decodeURIComponent(req.url.split("?")[0]);
+  let p;
+  try {
+    p = decodeURIComponent(req.url.split("?")[0]);
+  } catch {
+    res.statusCode = 400;
+    return res.end();
+  }
   for (const c of [p, p + ".html", p + "/index.html"]) {
+    const f = path.resolve(OUT, "." + c);
+    if (f !== OUT && !f.startsWith(OUT + path.sep)) break; // outside out/: 404
     try {
-      const b = await readFile(path.join(OUT, c));
+      const b = await readFile(f);
       const ext = path.extname(c);
       res.setHeader("content-type", { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".svg": "image/svg+xml" }[ext] || "application/octet-stream");
       return res.end(b);
