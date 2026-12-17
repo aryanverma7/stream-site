@@ -3,6 +3,8 @@
  *   npx next build && SHOT_PREFIX=flats node screenshots/harness/flats.mjs
  * Shots: empty form, results, a running search, Our lists, Household, a listing's detail, the signed-out gate, the
  * import panel, More filters open, the type-ahead open and the undo toast (desktop 1440 and phone 390).
+ * Long views (results, lists, household, more) also get <name>-top/-middle/-bottom viewport frames; the toast is a
+ * viewport shot.
  * SHOT_PREFIX may hold a folder (e.g. before-123/flats); it must exist.
  */
 import { firefox } from "@playwright/test";
@@ -114,6 +116,9 @@ const API = {
   "/api/flats/admin/google": null,
 };
 
+/** Views taller than the window: also shot as scrolled viewport frames. */
+const LONG = ["results", "lists", "household", "more"];
+
 const drive = await startDrive();
 const backend = await startBackend(path.join(ROOT, "out"), drive, []);
 const browser = await firefox.launch();
@@ -155,8 +160,17 @@ for (const [vw, vh, tag] of [[1440, 900, "desk"], [390, 844, "phone"]]) {
       await p.waitForTimeout(800);
     }
     if (view === "toast") {
-      await p.getByRole("button", { name: /^Like \(0\)/ }).first().click();
-      await p.waitForTimeout(500);
+      const like = p.getByRole("button", { name: /^Like \(0\)/ }).first();
+      await like.scrollIntoViewIfNeeded();
+      await like.click();
+      // The mark mock answers an undo token, so the toast must read "Liked" with Undo; fail the run if it does not.
+      await p.locator(".p3r-toast").getByRole("button", { name: "Undo" }).waitFor({ timeout: 5000 });
+      await p.waitForTimeout(300);
+      // The toast is fixed to the window: a viewport shot shows it where a person sees it, next to the card.
+      await p.screenshot({ path: path.join(SHOTS, `${name}.png`) });
+      console.log("shot", name);
+      await ctx.close();
+      continue;
     }
     if (view === "import") {
       await p.getByRole("button", { name: /Import a page/ }).click();
@@ -178,12 +192,16 @@ for (const [vw, vh, tag] of [[1440, 900, "desk"], [390, 844, "phone"]]) {
     await p.evaluate(() => new Promise((r) => { window.scrollTo(0, 0); requestAnimationFrame(() => requestAnimationFrame(r)); }));
     await p.screenshot({ path: path.join(SHOTS, `${name}.png`), fullPage: true });
     console.log("shot", name);
-    if (view === "results") {
-      // The sky is position:fixed; a full-page shot stretches only the first viewport. A real scroll keeps it.
-      await p.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-      await p.waitForTimeout(400);
-      await p.screenshot({ path: path.join(SHOTS, `${name}-bottom.png`) });
-      console.log("shot", `${name}-bottom`);
+    if (LONG.includes(view)) {
+      // The sky is position:fixed, so a full-page shot paints it only for the first screen. Viewport frames show what a
+      // person sees scrolled to the top, the middle and the bottom.
+      const max = await p.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+      for (const [where, y] of [["top", 0], ["middle", Math.round(max / 2)], ["bottom", max]]) {
+        await p.evaluate((t) => new Promise((r) => { window.scrollTo(0, t); requestAnimationFrame(() => requestAnimationFrame(r)); }), y);
+        await p.waitForTimeout(300);
+        await p.screenshot({ path: path.join(SHOTS, `${name}-${where}.png`) });
+        console.log("shot", `${name}-${where}`);
+      }
     }
     await ctx.close();
   }
