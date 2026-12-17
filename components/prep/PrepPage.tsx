@@ -323,7 +323,7 @@ function BlockView({ block, items, filters, onPatch }: { block: Block; items: Re
   const frac = blockFraction(block, items);
   const filtering = filters.topic || filters.difficulty || filters.company || filters.status || filters.q;
   return (
-    <section className="mb-3 border border-seam bg-bezel p-3">
+    <section className="p4-block mb-3 border border-seam bg-bezel p-3">
       <div className="flex flex-wrap items-center gap-2">
         <input
           type="checkbox"
@@ -475,22 +475,22 @@ export function PrepPage() {
       </div>
 
       <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="border border-seam bg-bezel p-3">
+        <div className="p4-stat border border-seam bg-bezel p-3">
           <div className="text-xs text-dim">Finish date</div>
           <div className="text-xl font-bold">{fc.finish}</div>
           <div className="text-xs text-dim">planned {fc.plannedFinish}</div>
         </div>
-        <div className="border border-seam bg-bezel p-3">
+        <div className="p4-stat border border-seam bg-bezel p-3">
           <div className="text-xs text-dim">Pace</div>
           <div className={`text-xl font-bold ${fc.behindDays > 0 ? "text-rec" : "text-signal"}`}>
             {fc.behindDays > 0 ? `Behind ${fc.behindDays} day${fc.behindDays === 1 ? "" : "s"}` : fc.behindDays < 0 ? `Ahead ${-fc.behindDays} day${fc.behindDays === -1 ? "" : "s"}` : "On track"}
           </div>
         </div>
-        <div className="border border-seam bg-bezel p-3">
+        <div className="p4-stat border border-seam bg-bezel p-3">
           <div className="text-xs text-dim">Streak</div>
           <div className="text-xl font-bold">{streak(data, today)} days</div>
         </div>
-        <div className="border border-seam bg-bezel p-3">
+        <div className="p4-stat border border-seam bg-bezel p-3">
           <div className="text-xs text-dim">Time logged</div>
           <div className="text-xl font-bold">{h1(fc.loggedHours)}</div>
         </div>
