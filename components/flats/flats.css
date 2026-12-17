@@ -60,6 +60,8 @@
   background: linear-gradient(180deg, #19c3ff 0%, #139df8 13%, #0b55e8 30%, #0b2fd8 52%, #0019a8 100%);
 }
 .p3r-sky > svg, .p3r-water { position: absolute; }
+/* A full-page capture (or an overscroll) paints the fixed sky only once; past it the page shows the sky's bottom colour. */
+html.p3r-on, html.p3r-on body { background: #0019a8; }
 .p3r-bands { inset: 0; width: 100%; height: 100%; }
 .p3r-bands .is-light { fill: #2556f0; }
 .p3r-bands .is-dark { fill: #0a1f9e; }
@@ -761,7 +763,7 @@ a.p3r-badge { text-decoration: underline; text-underline-offset: 2px; }
 
 /* ---------------------------------------------------------------- loaders (components/PageLoader, WidgetLoader) under .p3r */
 /* Page loader: a red jagged slash (white edge) cuts across behind the word, again and again. Flat, no glow. */
-.p3r .page-loader { background: var(--blue); }
+.p3r .page-loader { background: transparent; } /* the fixed Backdrop shows through */
 .p3r .page-loader::before, .p3r .page-loader::after {
   top: 50%;
   left: 0;
