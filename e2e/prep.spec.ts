@@ -55,13 +55,15 @@ for (const [name, size] of [["desktop", { width: 1440, height: 1000 }], ["phone"
     expect.soft(await contrastViolations(page), "dashboard").toEqual([]);
 
     // a block open with one problem's Details open, plus the save error a failed PUT shows
-    await page.getByRole("button", { name: "Open" }).first().click();
+    // (the first blocks have no problems; a search opens the block holding Two Sum)
+    await page.getByLabel("Search").fill("two sum");
     await page.getByRole("button", { name: "Details" }).first().click();
     await page.getByRole("checkbox").first().check();
     await expect(page.getByText("Not saved.")).toBeVisible();
     expect.soft(await contrastViolations(page), "roadmap open, save error").toEqual([]);
 
     // filtered to nothing done yet, and a phase collapsed
+    await page.getByLabel("Search").fill("");
     await page.getByLabel("Status", { exact: true }).selectOption("revisit");
     await page.locator(".p4-phase").first().click();
     expect.soft(await contrastViolations(page), "filtered, collapsed").toEqual([]);
@@ -77,8 +79,8 @@ for (const [name, size] of [["desktop", { width: 1440, height: 1000 }], ["phone"
     await expect(page.getByRole("button", { name: /reset progress/i })).toBeHidden();
     await expect(page.getByRole("button", { name: "Start" })).toBeHidden();
     await expect(page.getByRole("button", { name: "Export" })).toBeVisible();
-    await page.getByRole("button", { name: "Open" }).first().click();
-    await expect(page.getByRole("checkbox").first()).toBeDisabled();
+    await page.getByLabel("Search").fill("two sum");
+    await expect(page.getByRole("checkbox", { name: /solved two sum/i }).first()).toBeDisabled();
     expect.soft(await contrastViolations(page), "visitor").toEqual([]);
   });
 }
