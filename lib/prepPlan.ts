@@ -263,6 +263,12 @@ export function forecast(roadmap: Phase[], data: PrepData, today: string) {
   };
 }
 
+/** "1 day", "3 days" (the sign is dropped: callers say Behind/Ahead). */
+export function days(n: number): string {
+  const a = Math.abs(n);
+  return `${a} ${a === 1 ? "day" : "days"}`;
+}
+
 /** Days in a row with something ticked or logged, ending today (or yesterday, if today is still open). */
 export function streak(data: PrepData, today: string): number {
   const active = new Set<string>();

@@ -21,6 +21,7 @@ import {
   solvedByDifficulty,
   statusPatch,
   streak,
+  days,
   todayPlan,
   visibleProblems,
   type Bar,
@@ -58,7 +59,7 @@ function HoursInput({ value, onCommit }: { value: number; onCommit: (n: number) 
     if (text !== null && Number.isFinite(n) && n >= 0.25) onCommit(Math.min(24, n));
     setText(null);
   };
-  return <input type="number" min={0.25} max={24} step={0.25} className="ml-1 w-16 bg-bezel-2 p-1" value={text ?? value} onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === "Enter" && commit()} />;
+  return <input type="number" min={0.25} max={24} step={0.25} className="bg-bezel-2 p-1" value={text ?? value} onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === "Enter" && commit()} />;
 }
 
 /** Applications open on this day (the owner's plan). */
@@ -207,7 +208,7 @@ function Stopwatch({ blocks, onLog }: { blocks: Block[]; onLog: (block: string, 
   const logMinutes = pending ? Math.round(Number(pending.minutes)) : 0;
   if (pending)
     return (
-      <div className="flex flex-wrap items-center gap-2 text-sm">
+      <div className="p4-edit flex flex-wrap items-center gap-2 text-sm">
         <label>
           Minutes
           <input type="number" min={1} step={1} className="ml-1 w-20 bg-bezel-2 p-1" value={pending.minutes} onChange={(e) => setPending({ ...pending, minutes: e.target.value })} />
@@ -228,7 +229,7 @@ function Stopwatch({ blocks, onLog }: { blocks: Block[]; onLog: (block: string, 
       </div>
     );
   return (
-    <div className="flex flex-wrap items-center gap-2 text-sm">
+    <div className="p4-edit flex flex-wrap items-center gap-2 text-sm">
       <select aria-label="Block to time" value={target} onChange={(e) => setBlock(e.target.value)} disabled={from !== null} className="bg-bezel-2 p-1">
         {blocks.map((b) => (
           <option key={b.id} value={b.id}>
@@ -251,63 +252,76 @@ function Stopwatch({ blocks, onLog }: { blocks: Block[]; onLog: (block: string, 
   );
 }
 
+/** Company tags shown on a problem row before "+N"; the full list is under Details. */
+const COMPANIES_SHOWN = 4;
+
+/** A checkbox inside a 44px label, so the touch target is big while the box stays small. */
+function Tick({ label, checked, onChange }: { label: string; checked: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <label className="p4-hit">
+      <input type="checkbox" aria-label={label} checked={checked} onChange={(e) => onChange(e.target.checked)} />
+    </label>
+  );
+}
+
 function ProblemRow({ p, it, onPatch }: { p: Problem; it: ItemState | undefined; onPatch: (patch: Partial<ItemState>) => void }) {
   const [open, setOpen] = useState(false);
   const status: Status = it?.status ?? (it?.done ? "solved" : "todo");
+  const more = p.companies.length - COMPANIES_SHOWN;
   return (
-    <li className="border-t border-seam py-1">
-      <div className="flex flex-wrap items-center gap-2">
-        <input
-          type="checkbox"
-          aria-label={`Solved ${p.title}`}
-          checked={status === "solved"}
-          onChange={(e) => onPatch(statusPatch(e.target.checked ? "solved" : "todo", Date.now(), it))}
-        />
-        <a href={lc(p)} target="_blank" rel="noreferrer" className={status === "solved" ? "text-dim line-through" : ""}>
-          {p.num}. {p.title}
-        </a>
-        {freeCopy(p)}
-        <span className={p.difficulty === "H" ? "text-rec" : p.difficulty === "M" ? "text-amber" : "text-signal"}>{DIFF[p.difficulty]}</span>
+    <li className="p4-row border-t border-seam py-1">
+      <Tick label={`Solved ${p.title}`} checked={status === "solved"} onChange={(on) => onPatch(statusPatch(on ? "solved" : "todo", Date.now(), it))} />
+      <div className="min-w-0">
+        <div className="flex flex-wrap items-baseline gap-x-2">
+          <a href={lc(p)} target="_blank" rel="noreferrer" className={status === "solved" ? "text-dim line-through" : ""}>
+            {p.num}. {p.title}
+          </a>
+          <span className={`text-xs ${p.difficulty === "H" ? "text-rec" : p.difficulty === "M" ? "text-amber" : "text-signal"}`}>{DIFF[p.difficulty]}</span>
+          {freeCopy(p)}
+        </div>
         {p.video?.url && (
-          <span className="text-xs">
+          <div className="text-xs">
             <a href={p.video.url} target="_blank" rel="noreferrer">
               Video: {p.video.title}
             </a>{" "}
             <span className="text-dim">({p.video.channel}) {videoNote(p.video)}</span>
-          </span>
+          </div>
         )}
-        {p.companies.map((c) => (
-          <span key={c} className="bg-bezel-2 px-1 text-xs text-dim">
-            {c}
-          </span>
-        ))}
-        <select
-          aria-label={`Status of ${p.title}`}
-          value={status}
-          onChange={(e) => onPatch(statusPatch(e.target.value as Status, Date.now(), it))}
-          className="ml-auto bg-bezel-2 p-1 text-xs"
-        >
+        {p.companies.length > 0 && (
+          <div className="p4-tags text-xs text-dim">
+            {p.companies.slice(0, COMPANIES_SHOWN).map((c) => (
+              <span key={c} className="bg-bezel-2">
+                {c}
+              </span>
+            ))}
+            {more > 0 && <span className="bg-bezel-2" aria-label={`and ${more} more companies (in Details)`}>+{more}</span>}
+          </div>
+        )}
+      </div>
+      <div className="p4-row-side">
+        <select aria-label={`Status of ${p.title}`} value={status} onChange={(e) => onPatch(statusPatch(e.target.value as Status, Date.now(), it))} className="bg-bezel-2 text-xs">
           <option value="todo">To do</option>
           <option value="solved">Solved</option>
           <option value="revisit">Revisit</option>
         </select>
-        <button data-nav className="text-xs text-dim underline" onClick={() => setOpen(!open)} aria-expanded={open}>
+        <button data-nav className="text-xs underline" onClick={() => setOpen(!open)} aria-expanded={open}>
           {open ? "Hide" : "Details"}
         </button>
       </div>
       {open && (
-        <div className="mt-1 grid gap-2 text-xs sm:grid-cols-2 lg:grid-cols-4">
+        <div className="p4-row-more mt-1 grid gap-2 text-xs sm:grid-cols-2 lg:grid-cols-4">
+          {more > 0 && <p className="text-dim sm:col-span-4">Asked at: {p.companies.join(", ")}</p>}
           <label>
             Attempts
-            <input type="number" min={0} className="ml-1 w-14 bg-bezel-2" value={it?.attempts ?? 0} onChange={(e) => onPatch({ attempts: Math.max(0, Number(e.target.value) || 0) })} />
+            <input type="number" min={0} className="bg-bezel-2" value={it?.attempts ?? 0} onChange={(e) => onPatch({ attempts: Math.max(0, Number(e.target.value) || 0) })} />
           </label>
           <label>
             Minutes
-            <input type="number" min={0} className="ml-1 w-16 bg-bezel-2" value={it?.minutes ?? 0} onChange={(e) => onPatch({ minutes: Math.max(0, Number(e.target.value) || 0) })} />
+            <input type="number" min={0} className="bg-bezel-2" value={it?.minutes ?? 0} onChange={(e) => onPatch({ minutes: Math.max(0, Number(e.target.value) || 0) })} />
           </label>
           <label>
             Felt (1-5)
-            <input type="number" min={1} max={5} className="ml-1 w-12 bg-bezel-2" value={it?.feel ?? ""} onChange={(e) => onPatch({ feel: e.target.value === "" ? undefined : Math.min(5, Math.max(1, Number(e.target.value) || 1)) })} />
+            <input type="number" min={1} max={5} className="bg-bezel-2" value={it?.feel ?? ""} onChange={(e) => onPatch({ feel: e.target.value === "" ? undefined : Math.min(5, Math.max(1, Number(e.target.value) || 1)) })} />
           </label>
           <textarea aria-label={`Notes on ${p.title}`} className="bg-bezel-2 p-1 sm:col-span-4" rows={2} placeholder="What was the trick?" value={it?.note ?? ""} onChange={(e) => onPatch({ note: e.target.value })} />
         </div>
@@ -323,14 +337,9 @@ function BlockView({ block, items, filters, onPatch }: { block: Block; items: Re
   const frac = blockFraction(block, items);
   const filtering = filters.topic || filters.difficulty || filters.company || filters.status || filters.q;
   return (
-    <section className="mb-3 border border-seam bg-bezel p-3">
+    <section className="p4-block mb-3 border border-seam bg-bezel p-3">
       <div className="flex flex-wrap items-center gap-2">
-        <input
-          type="checkbox"
-          aria-label={`Finished ${block.title}`}
-          checked={isDone(items[block.id])}
-          onChange={(e) => onPatch(block.id, e.target.checked ? { done: Date.now(), status: "solved" } : { done: undefined, status: "todo" })}
-        />
+        <Tick label={`Finished ${block.title}`} checked={isDone(items[block.id])} onChange={(on) => onPatch(block.id, on ? { done: Date.now(), status: "solved" } : { done: undefined, status: "todo" })} />
         <h4 className="font-bold">{block.title}</h4>
         <span className="text-xs text-dim">
           {block.topic} · {h1(block.hours)} · {Math.round(frac * 100)}%
@@ -347,7 +356,7 @@ function BlockView({ block, items, filters, onPatch }: { block: Block; items: Re
             <ul className="mb-2 text-sm">
               {block.videos.map((v) => (
                 <li key={v.id} className="flex flex-wrap items-center gap-2">
-                  <input type="checkbox" aria-label={`Watched ${v.title}`} checked={isDone(items[v.id])} onChange={(e) => onPatch(v.id, e.target.checked ? { done: Date.now(), status: "solved" } : { done: undefined, status: "todo" })} />
+                  <Tick label={`Watched ${v.title}`} checked={isDone(items[v.id])} onChange={(on) => onPatch(v.id, on ? { done: Date.now(), status: "solved" } : { done: undefined, status: "todo" })} />
                   <a href={v.url} target="_blank" rel="noreferrer">
                     {v.channel}: {v.title}
                   </a>
@@ -436,10 +445,48 @@ export function PrepPage() {
     return () => watch.disconnect();
   });
 
-  if (loading) return <p className="p-6 text-dim">Loading the plan…</p>;
+  useEffect(() => {
+    const el = root.current;
+    if (loading || !el) return;
+    // Click: a scanline flash on the button or checkbox (CSS .p4-flash, hidden under reduced motion).
+    const flash = (e: MouseEvent) => {
+      const t = (e.target as Element).closest?.("button, .p4-hit");
+      if (!t) return;
+      t.classList.remove("p4-flash");
+      void (t as HTMLElement).offsetWidth; // restart the animation on a second click
+      t.classList.add("p4-flash"); // left on: the flash ends at opacity 0
+    };
+    el.addEventListener("click", flash);
+    // Progress bars fill the first time each comes into view.
+    const bars = el.querySelectorAll('[role="progressbar"]');
+    const seen = (b: Element) => b.classList.add("p4-seen");
+    let io: IntersectionObserver | undefined;
+    if (typeof IntersectionObserver === "undefined") bars.forEach(seen);
+    else {
+      io = new IntersectionObserver((es) => es.forEach((x) => x.isIntersecting && (seen(x.target), io?.unobserve(x.target))), { threshold: 0.5 });
+      bars.forEach((b) => io?.observe(b));
+    }
+    return () => {
+      el.removeEventListener("click", flash);
+      io?.disconnect();
+    };
+  }, [loading]);
+
+  if (loading)
+    return (
+      <div className="p4">
+        <p className="p4-tuning" role="status">
+          <span>Loading the plan…</span>
+        </p>
+      </div>
+    );
 
   return (
-    <div className="p4" ref={root}>
+    <div className={canEdit ? "p4" : "p4 p4-ro"} ref={root}>
+    <div className="p4-power" aria-hidden="true">
+      <i />
+      <b />
+    </div>
     <main className="mx-auto w-full max-w-[1800px] px-4 py-6 text-paper sm:px-8 xl:px-12">
       <header className="mb-4 flex flex-wrap items-end justify-between gap-2">
         <div>
@@ -475,22 +522,22 @@ export function PrepPage() {
       </div>
 
       <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="border border-seam bg-bezel p-3">
+        <div className="p4-stat border border-seam bg-bezel p-3">
           <div className="text-xs text-dim">Finish date</div>
           <div className="text-xl font-bold">{fc.finish}</div>
           <div className="text-xs text-dim">planned {fc.plannedFinish}</div>
         </div>
-        <div className="border border-seam bg-bezel p-3">
+        <div className="p4-stat border border-seam bg-bezel p-3">
           <div className="text-xs text-dim">Pace</div>
           <div className={`text-xl font-bold ${fc.behindDays > 0 ? "text-rec" : "text-signal"}`}>
-            {fc.behindDays > 0 ? `Behind ${fc.behindDays} day${fc.behindDays === 1 ? "" : "s"}` : fc.behindDays < 0 ? `Ahead ${-fc.behindDays} day${fc.behindDays === -1 ? "" : "s"}` : "On track"}
+            {fc.behindDays > 0 ? `Behind ${days(fc.behindDays)}` : fc.behindDays < 0 ? `Ahead ${days(fc.behindDays)}` : "On track"}
           </div>
         </div>
-        <div className="border border-seam bg-bezel p-3">
+        <div className="p4-stat border border-seam bg-bezel p-3">
           <div className="text-xs text-dim">Streak</div>
-          <div className="text-xl font-bold">{streak(data, today)} days</div>
+          <div className="text-xl font-bold">{days(streak(data, today))}</div>
         </div>
-        <div className="border border-seam bg-bezel p-3">
+        <div className="p4-stat border border-seam bg-bezel p-3">
           <div className="text-xs text-dim">Time logged</div>
           <div className="text-xl font-bold">{h1(fc.loggedHours)}</div>
         </div>
@@ -508,7 +555,7 @@ export function PrepPage() {
                     {p.num}. {p.title}
                   </a>
                   {freeCopy(p)}
-                  <button className="ml-auto bg-bezel-2 px-2" onClick={() => patch(p.id, revisedPatch(data.items[p.id], today))}>
+                  <button className="p4-edit ml-auto bg-bezel-2 px-2" onClick={() => patch(p.id, revisedPatch(data.items[p.id], today))}>
                     Revised
                   </button>
                 </li>
@@ -536,7 +583,7 @@ export function PrepPage() {
         )}
       </section>
 
-      <section className="mb-4 grid gap-4 border border-seam bg-bezel p-3 sm:grid-cols-3" aria-label="Progress">
+      <section className="mb-4 grid gap-4 border border-seam bg-bezel p-3 sm:grid-cols-2" aria-label="Progress">
         <div>
           <h2 className="mb-2 font-bold uppercase">Phases</h2>
           {prog.byPhase.map((b) => (
@@ -549,53 +596,67 @@ export function PrepPage() {
             <BarView key={d} label={DIFF[d]} bar={diff[d]} text={`${diff[d].done}/${diff[d].total}`} />
           ))}
         </div>
-        <div>
+        {/* a full-width row under the two short lists, in columns, so no tall column leaves a gap beside it */}
+        <div className="sm:col-span-2">
           <h2 className="mb-2 font-bold uppercase">Topics</h2>
-          {prog.byTopic.map((b) => (
-            <BarView key={b.key} label={b.key} bar={b} />
-          ))}
+          <div className="p4-topics gap-x-6 sm:columns-2 lg:columns-3">
+            {prog.byTopic.map((b) => (
+              <BarView key={b.key} label={b.key} bar={b} />
+            ))}
+          </div>
         </div>
       </section>
 
-      <section className="mb-4 flex flex-wrap items-end gap-3 border border-seam bg-bezel p-3 text-sm" aria-label="Settings">
-        <label>
-          Start
-          <input type="date" className="ml-1 bg-bezel-2 p-1" value={s.start} onChange={(e) => e.target.value && dispatch({ t: "settings", patch: { start: e.target.value } })} />
-        </label>
-        <label>
-          Hours/day
-          <HoursInput value={s.hoursPerDay} onCommit={(n) => dispatch({ t: "settings", patch: { hoursPerDay: n } })} />
-        </label>
-        <label>
-          Days off/week
-          <input type="number" min={0} max={6} className="ml-1 w-12 bg-bezel-2 p-1" value={s.daysOff} onChange={(e) => dispatch({ t: "settings", patch: { daysOff: Math.min(6, Math.max(0, Math.round(Number(e.target.value) || 0))) } })} />
-        </label>
-        <label>
-          Language
-          <input className="ml-1 w-24 bg-bezel-2 p-1" placeholder="Java / Python" value={s.language} onChange={(e) => dispatch({ t: "settings", patch: { language: e.target.value } })} />
-        </label>
-        <button data-nav className="bg-bezel-2 px-2 py-1" onClick={exportJson}>
-          Export
-        </button>
-        <button className="bg-bezel-2 px-2 py-1" onClick={() => fileRef.current?.click()}>
-          Import
-        </button>
-        <input ref={fileRef} type="file" accept="application/json" hidden aria-label="Import progress file" onChange={(e) => void importJson(e.target.files?.[0])} />
-        <label>
-          Reset: type RESET
-          <input className="ml-1 w-20 bg-bezel-2 p-1" value={resetText} onChange={(e) => setResetText(e.target.value)} />
-        </label>
-        <button
-          className="bg-rec px-2 py-1 text-ink disabled:opacity-40"
-          disabled={resetText !== "RESET"}
-          onClick={() => {
-            dispatch({ t: "replace", data: normalize({ settings: s }) });
-            setResetText("");
-          }}
-        >
-          Reset progress
-        </button>
-        {importError && <span className="text-rec">{importError}</span>}
+      <section className="mb-4 border border-seam bg-bezel p-3 text-sm" aria-label="Settings">
+        <h2 className="mb-2 font-bold uppercase">Settings</h2>
+        <div className="p4-set-fields p4-edit">
+          <label>
+            Start
+            <input type="date" className="bg-bezel-2 p-1" value={s.start} onChange={(e) => e.target.value && dispatch({ t: "settings", patch: { start: e.target.value } })} />
+          </label>
+          <label>
+            Hours/day
+            <HoursInput value={s.hoursPerDay} onCommit={(n) => dispatch({ t: "settings", patch: { hoursPerDay: n } })} />
+          </label>
+          <label>
+            Days off/week
+            <input type="number" min={0} max={6} className="bg-bezel-2 p-1" value={s.daysOff} onChange={(e) => dispatch({ t: "settings", patch: { daysOff: Math.min(6, Math.max(0, Math.round(Number(e.target.value) || 0))) } })} />
+          </label>
+          <label>
+            Language
+            <input className="bg-bezel-2 p-1" placeholder="Java / Python" value={s.language} onChange={(e) => dispatch({ t: "settings", patch: { language: e.target.value } })} />
+          </label>
+        </div>
+        <div className="p4-set-files">
+          <button data-nav className="bg-bezel-2 px-3 py-1" onClick={exportJson}>
+            Export
+          </button>
+          <button className="p4-edit bg-bezel-2 px-3 py-1" onClick={() => fileRef.current?.click()}>
+            Import
+          </button>
+          <input ref={fileRef} type="file" accept="application/json" hidden aria-label="Import progress file" onChange={(e) => void importJson(e.target.files?.[0])} />
+          {importError && <span className="text-rec">{importError}</span>}
+        </div>
+        <div className="p4-danger p4-edit">
+          <h3 className="mb-1 font-bold uppercase">Reset progress</h3>
+          <p className="mb-2 text-xs text-dim">Clears every tick, status and log entry. Settings stay.</p>
+          <div className="flex flex-wrap items-end gap-3">
+            <label>
+              Reset: type RESET
+              <input className="bg-bezel-2 p-1" value={resetText} onChange={(e) => setResetText(e.target.value)} />
+            </label>
+            <button
+              className="bg-rec px-3 py-1 text-ink disabled:opacity-40"
+              disabled={resetText !== "RESET"}
+              onClick={() => {
+                dispatch({ t: "replace", data: normalize({ settings: s }) });
+                setResetText("");
+              }}
+            >
+              Reset progress
+            </button>
+          </div>
+        </div>
       </section>
 
       <section className="mb-4 flex flex-wrap gap-2 text-sm" aria-label="Filters">

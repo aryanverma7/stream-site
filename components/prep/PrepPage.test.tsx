@@ -23,6 +23,8 @@ describe("PrepPage", () => {
     expect(screen.getByText(/finish date/i)).toBeTruthy();
     expect(screen.getByRole("region", { name: "Today" })).toBeTruthy();
     expect(screen.getAllByRole("progressbar").length).toBeGreaterThan(3);
+    // no IntersectionObserver here: every bar is filled at once rather than left empty
+    expect(screen.getAllByRole("progressbar").every((b) => b.classList.contains("p4-seen"))).toBe(true);
   });
 
   it("ticks a problem and saves it", async () => {
@@ -44,6 +46,16 @@ describe("PrepPage", () => {
     expect(link.target).toBe("_blank");
     expect(screen.getAllByText(/Solution video: only after 30 min stuck/).length).toBeGreaterThan(0);
     expect(container.innerHTML).not.toMatch(/results\?search_query/);
+  });
+
+  it("shows four company tags then +N, and the full list under Details", async () => {
+    render(<PrepPage />);
+    await screen.findByRole("heading", { name: /interview prep/i });
+    fireEvent.change(screen.getByLabelText("Search"), { target: { value: "two sum" } });
+    const row = (await screen.findAllByRole("checkbox", { name: /^solved two sum$/i }))[0].closest("li")!;
+    expect(row.querySelector(".p4-tags")!.textContent).toBe("GoogleAmazonMicrosoftUber+4");
+    fireEvent.click(row.querySelector("button[aria-expanded]")!);
+    expect(row.textContent).toContain("Asked at: Google, Amazon, Microsoft, Uber, Atlassian, Flipkart, Walmart, Adobe");
   });
 
   it("only enables Reset after typing RESET", async () => {
