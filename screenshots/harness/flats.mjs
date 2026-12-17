@@ -132,6 +132,7 @@ for (const [vw, vh, tag] of [[1440, 900, "desk"], [390, 844, "phone"]]) {
       if (u.pathname === "/api/flats/suggest") return route.fulfill({ json: { items: ["Whitefield", "Whitefield Main Road", "White Rose Layout"].map((v) => ({ value: v, label: `${v}, Bengaluru` })) } });
       if (u.pathname === "/api/flats/search" && route.request().method() === "POST") return route.fulfill({ status: 202, json: { id: "job1" } });
       if (u.pathname.startsWith("/api/flats/search/")) return route.fulfill({ json: view === "running" ? RUNNING : JOB });
+      if (u.pathname === "/api/flats/marks") return route.fulfill({ json: { ok: true, undo_token: "u1" } });
       const hh = view === "lists" || view === "household";
       if (hh && u.pathname === "/api/flats/mem") return route.fulfill({ json: { mem: MEM, invites: [] } });
       if (hh && u.pathname === "/api/flats/mem/sites") return route.fulfill({ json: { sites: SITES } });
@@ -173,6 +174,8 @@ for (const [vw, vh, tag] of [[1440, 900, "desk"], [390, 844, "phone"]]) {
       await p.getByRole("button", { name: view === "lists" ? "Our lists" : "Household", exact: true }).click();
       await p.waitForTimeout(1500);
     }
+    // A full-page shot taken mid-scroll draws the fixed backdrop shifted down by the scroll offset.
+    await p.evaluate(() => new Promise((r) => { window.scrollTo(0, 0); requestAnimationFrame(() => requestAnimationFrame(r)); }));
     await p.screenshot({ path: path.join(SHOTS, `${name}.png`), fullPage: true });
     console.log("shot", name);
     if (view === "results") {
