@@ -68,42 +68,26 @@ html.p3r-on, html.p3r-on body { background: #0019a8; }
 .p3r-bands .is-light { fill: #2556f0; }
 .p3r-bands .is-dark { fill: #0a1f9e; }
 .p3r-bands .is-line { fill: none; stroke: #6fd8ff; stroke-width: 5; }
-/* Ends above the window's bottom edge, so the fixed layer never shows a cut ring in a long page. */
-.p3r-clock { left: 4vw; top: 34vh; width: 60vmin; height: 60vmin; }
-.p3r-clock circle { fill: none; stroke: #0826c4; stroke-width: 1.6; }
-.p3r-clock text { fill: #0826c4; font: 600 13px/1 Georgia, "Times New Roman", serif; text-anchor: middle; dominant-baseline: middle; }
-.p3r-clock path, .p3r-clock .is-pin { fill: #0826c4; stroke: none; }
+/*
+ * One big clock face cropped by the left edge, ending above the window's bottom (the fixed layer never shows a cut
+ * ring in a long page). Pale strokes at low opacity; FLATS sits on the right edge so the two never overlap.
+ */
+.p3r-clock { left: -34vmin; top: calc(96vh - 84vmin); width: 84vmin; height: 84vmin; color: rgba(201, 245, 255, 0.34); }
+.p3r-clock circle, .p3r-clock line { fill: none; stroke: currentColor; stroke-width: 0.6; stroke-linecap: round; }
+.p3r-clock .is-five { stroke-width: 1.3; }
+.p3r-clock text { fill: currentColor; font: 400 11px/1 Georgia, "Times New Roman", serif; letter-spacing: 0.04em; text-anchor: middle; dominant-baseline: central; }
+.p3r-clock .is-hour line { stroke-width: 1.6; }
+.p3r-clock .is-minute line { stroke-width: 1; }
+.p3r-clock .is-second { color: rgba(255, 255, 255, 0.55); }
+.p3r-clock .is-pin { fill: currentColor; stroke: none; }
+.p3r-clock .is-hand { transform-box: view-box; transform-origin: 50% 50%; animation: p3r-turn linear infinite; }
+@keyframes p3r-turn { to { transform: rotate(360deg); } }
 /* The surface seen from below. The gradient is the static fallback (no WebGL) and the base the shader's light sits on. */
 .p3r-water {
   left: 0; top: 0; width: 100%; height: 45vh; min-height: 260px;
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.55) 0, rgba(201, 245, 255, 0.4) 28px, rgba(201, 245, 255, 0.12) 15%, rgba(201, 245, 255, 0) 60%);
 }
 .p3r-water canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-/* Soft god rays hanging from the surface, swaying a couple of degrees, slow and eased. Faint, so text keeps its contrast. */
-.p3r-rays { position: absolute; inset: 0; }
-.p3r-rays i {
-  position: absolute; top: -12vh; height: 95vh;
-  background: linear-gradient(180deg, rgba(201, 245, 255, 0.26), rgba(201, 245, 255, 0.1) 40%, rgba(201, 245, 255, 0) 85%);
-  filter: blur(12px); transform-origin: 50% 0; transform: rotate(var(--a)); will-change: transform;
-  animation: p3r-sway 20s ease-in-out infinite alternate;
-}
-@keyframes p3r-sway {
-  from { transform: rotate(calc(var(--a) - 2.5deg)); }
-  to { transform: rotate(calc(var(--a) + 2.5deg)); }
-}
-.p3r-depth { left: 0; top: 0; width: 100%; height: 80vh; }
-.p3r-depth .is-bubble {
-  fill: rgba(201, 245, 255, 0.12); stroke: rgba(201, 245, 255, 0.7); stroke-width: 1.5;
-  transform-box: fill-box; transform-origin: center; transform: scale(0);
-  animation: p3r-bubble 20s ease-in-out infinite;
-}
-@keyframes p3r-bubble {
-  0% { transform: translate(0, 0) scale(0); }
-  10% { transform: translate(6px, -60px) scale(1); }
-  50% { transform: translate(-8px, -320px) scale(1); }
-  90% { transform: translate(6px, -580px) scale(1); }
-  100% { transform: translate(0, -640px) scale(0); }
-}
 .p3r-shards { inset: 0; width: 100%; height: 100%; }
 .p3r-shards .is-pink { fill: var(--pink); }
 .p3r-shards .is-white { fill: #fff; }
@@ -115,13 +99,15 @@ html.p3r-on, html.p3r-on body { background: #0019a8; }
   white-space: nowrap;
   user-select: none;
 }
-/* Down the left edge, reading top to bottom, cropped by the edge; an outline only, so content over it stays readable. */
+/*
+ * Down the right edge (the clock has the left), reading top to bottom, cropped by the edge; an outline only, so content
+ * over it stays readable. Ends by ~70vh, above where HOME rises at the bottom of the page.
+ */
 .p3r-bigword.is-side {
-  left: -0.2em;
-  top: 50%;
-  font-size: 30vh;
+  right: -0.2em;
+  top: 6vh;
+  font-size: 21vh;
   writing-mode: vertical-rl;
-  translate: 0 -50%;
   /* readable but quiet: a faint ink fill under a pale outline, so it holds over the bands without shouting */
   color: rgba(5, 11, 46, 0.16);
   -webkit-text-stroke: 3px rgba(201, 245, 255, 0.62);
@@ -897,9 +883,10 @@ a.p3r-badge { text-decoration: underline; text-underline-offset: 2px; }
   .p3r-body { padding: 0.75rem 0.85rem 0.85rem 1.2rem; }
   .p3r-tag { font-size: 1.75rem; }
   .p3r-date { order: 2; margin-left: 0; }
-  .p3r-bigword.is-side { font-size: 22vh; -webkit-text-stroke-width: 2px; }
+  .p3r-bigword.is-side { font-size: 18vh; -webkit-text-stroke-width: 2px; }
   .p3r-bigword.is-foot { font-size: 22vh; }
-  .p3r-clock { left: auto; right: -40vmin; top: 52vh; width: 90vmin; height: 90vmin; }
+  /* Ends above HOME, which on a phone is in view at the bottom of short pages. */
+  .p3r-clock { left: -40vmin; top: 40vh; width: 80vmin; height: 80vmin; }
   .p3r-wallet { min-width: 0; flex: 1; }
   .p3r-hint { font-size: 1.05rem; }
   .p3r-hint span { padding-left: 2rem; }

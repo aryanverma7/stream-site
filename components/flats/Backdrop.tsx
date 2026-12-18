@@ -1,41 +1,122 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 /**
- * The flats page's fixed backdrop (original drawing, no game assets): the water surface seen from below (a WebGL
- * shader for the shimmering surface band and soft drifting caustics over a static CSS gradient, swaying god rays,
- * slow bubbles), big sweeping bands of lighter and darker blue, a clock face, a few pink and white shards, and two
- * huge cropped words (FLATS down the left edge, HOME at the bottom).
+ * The flats page's fixed backdrop (original drawing, no game assets): the water surface seen from below (a ray-cast
+ * WebGL scene: waves, Snell's window, caustics, light shafts, marine snow), big sweeping bands of lighter and darker
+ * blue, a clock face cropped by the left edge showing the real time, a few pink and white shards, and two huge cropped
+ * words (FLATS down the right edge, HOME at the bottom).
  */
 
 /*
- * The shader works in CSS pixels (y down from the top), so ripples keep their size at every width: nothing stretches.
- * Output is premultiplied pale/white light over transparent, fading out by about 30vh.
+ * A real 3D scene, ray-cast per pixel. The camera sits DEPTH units under a water surface (y = 0), tilted up by PITCH.
+ * The surface is a height field (5 slow directional waves plus fine fbm whose detail fades with distance, so the far
+ * surface never shimmers). Each view ray is refracted out through the surface normal: inside Snell's window it sees the
+ * bright sky, outside it is totally reflected back into the deep blue; fresnel blends the two. Caustics play on the
+ * underside, a 6-step march adds soft light shafts, distance fog pulls far rays to the page's deep blue, and three
+ * layers of marine snow drift down at different speeds (parallax). Rays are built in CSS pixels from a fixed point
+ * near the top, so nothing stretches: a taller canvas only shows more depth. Output is premultiplied, fading to
+ * transparent over the lower half.
  */
-const FRAG = `precision mediump float;
+const FRAG = `#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
 uniform vec2 uRes;
 uniform float uPx;
 uniform float uT;
-float net(vec2 q, float t) {
+const float DEPTH = 5.0;
+const float PITCH = 1.2;
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float noise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+float height(vec2 p, float t, float detail) {
+  float h = 0.22 * sin(dot(p, vec2(0.38, 0.12)) + t * 0.55)
+    + 0.16 * sin(dot(p, vec2(-0.21, 0.47)) + t * 0.47)
+    + 0.10 * sin(dot(p, vec2(0.71, -0.33)) + t * 0.71)
+    + 0.07 * sin(dot(p, vec2(-0.93, -0.58)) + t * 0.83)
+    + 0.045 * sin(dot(p, vec2(1.31, 0.77)) + t * 1.02);
+  float a = 0.035 * detail;
+  vec2 q = p * 1.7 + vec2(t * 0.12, -t * 0.09);
+  for (int i = 0; i < 3; i++) {
+    h += a * (noise(q) - 0.5);
+    q = mat2(1.6, 1.2, -1.2, 1.6) * q;
+    a *= 0.5;
+  }
+  return h;
+}
+float caustic(vec2 q, float t) {
   for (int k = 0; k < 3; k++) {
     float f = float(k);
     q += 0.55 * vec2(sin(q.y * 1.7 + t * 0.35 + f * 1.3), cos(q.x * 1.5 - t * 0.3 + f * 2.1));
   }
-  return pow(1.0 - abs(sin(q.x * 2.2) * sin(q.y * 2.2)), 9.0);
+  return pow(1.0 - abs(sin(q.x * 2.2) * sin(q.y * 2.2)), 8.0);
 }
 void main() {
   vec2 p = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y) * uPx;
-  float y = p.y / (uRes.y * uPx);
+  float H = uRes.y * uPx;
+  float y = p.y / H;
   float t = uT;
-  float line = 30.0 + 9.0 * sin(p.x / 170.0 + t * 0.25) + 5.0 * sin(p.x / 63.0 - t * 0.4) + 2.5 * sin(p.x / 29.0 + t * 0.6);
-  float above = 1.0 - smoothstep(line - 7.0, line + 7.0, p.y);
-  float band = above * (0.5 + 0.35 * net(p / 55.0, t * 1.4));
-  float rim = exp(-pow((p.y - line) / 3.5, 2.0)) * 0.55;
-  float c = net(p / 140.0, t) * 0.7 + net(p / 85.0 + 3.7, t * 1.2) * 0.35;
-  float fade = pow(1.0 - y, 2.2) * smoothstep(line - 2.0, line + 40.0, p.y);
-  float a = clamp(band * 0.8 + rim + c * 0.34 * fade, 0.0, 1.0);
-  vec3 col = mix(vec3(0.79, 0.96, 1.0), vec3(1.0), clamp(band + rim, 0.0, 1.0));
+  vec2 uv = vec2(p.x - uRes.x * uPx * 0.5, 230.0 - p.y) / 700.0;
+  vec3 fw = vec3(0.0, sin(PITCH), cos(PITCH));
+  vec3 up = vec3(0.0, cos(PITCH), -sin(PITCH));
+  vec3 rd = normalize(fw + uv.x * vec3(1.0, 0.0, 0.0) + uv.y * up);
+  vec3 ro = vec3(0.0, -DEPTH, t * 0.12);
+  vec3 deep = vec3(0.0, 0.098, 0.659);
+  vec3 fogCol = mix(vec3(0.05, 0.36, 0.91), deep, smoothstep(0.2, 1.0, y));
+  vec3 col = fogCol;
+  float dist = 40.0;
+  if (rd.y > 0.03) {
+    float tt = DEPTH / rd.y;
+    float det = 1.0 / (1.0 + tt * 0.12);
+    vec3 hp = ro + rd * tt;
+    tt = (DEPTH + height(hp.xz, t, det)) / rd.y;
+    hp = ro + rd * tt;
+    dist = tt;
+    float e = 0.06;
+    float h0 = height(hp.xz, t, det);
+    vec2 g = vec2(height(hp.xz + vec2(e, 0.0), t, det) - h0, height(hp.xz + vec2(0.0, e), t, det) - h0) / e;
+    vec3 n = normalize(vec3(-g.x, 1.0, -g.y));
+    vec3 tr = refract(rd, -n, 1.33);
+    float c = clamp(dot(rd, n), 0.0, 1.0);
+    // Schlick on the air side: the transmitted ray grazes as the critical angle nears, so the window's rim fades
+    // smoothly into total internal reflection instead of cutting off.
+    float ct = clamp(dot(tr, n), 0.0, 1.0);
+    float T = dot(tr, tr) > 0.0 ? (1.0 - (0.02 + 0.98 * pow(1.0 - ct, 5.0))) * smoothstep(0.0, 0.3, ct) : 0.0;
+    vec3 sky = mix(vec3(0.55, 0.86, 1.0), vec3(0.97, 1.0, 1.0), smoothstep(0.5, 0.97, tr.y));
+    vec3 refl = vec3(0.03, 0.3, 0.84) + vec3(0.05, 0.12, 0.1) * (1.0 - c);
+    col = mix(refl, sky, T * 0.9);
+    col += vec3(0.75, 0.95, 1.0) * caustic(hp.xz * 0.9, t * 0.8) * 0.12 * det;
+  }
+  col = mix(col, fogCol, 1.0 - exp(-dist * 0.045));
+  vec3 L = normalize(vec3(0.25, 1.0, 0.15));
+  float span = min(dist, 16.0), sh = 0.0;
+  for (int i = 0; i < 6; i++) {
+    vec3 q = ro + rd * ((float(i) + 0.5) / 6.0 * span);
+    vec2 sp = q.xz - L.xz * q.y / L.y;
+    sh += smoothstep(0.55, 0.95, noise(sp * 0.45 + vec2(t * 0.05, 0.0))) * exp(q.y * 0.3);
+  }
+  col += vec3(0.6, 0.88, 1.0) * sh / 6.0 * 0.3;
+  float snow = 0.0;
+  for (int l = 0; l < 3; l++) {
+    float fl = float(l);
+    float sz = 46.0 + fl * 34.0;
+    vec2 sp = p - vec2(sin(t * 0.1 + fl) * 18.0, t * (4.0 + fl * 5.0));
+    vec2 cell = floor(sp / sz);
+    if (hash(cell + fl * 17.0) > 0.6) {
+      vec2 cc = vec2(hash(cell + 3.1), hash(cell + 7.7)) * 0.7 + 0.15;
+      float d = length((fract(sp / sz) - cc) * sz);
+      float rad = 1.2 + fl * 0.7;
+      snow += (1.0 - smoothstep(rad * 0.4, rad + 1.2, d)) * (0.18 + 0.14 * fl);
+    }
+  }
+  col += vec3(0.8, 0.95, 1.0) * snow;
+  float a = 1.0 - smoothstep(0.45, 1.0, y);
   gl_FragColor = vec4(col * a, a);
 }`;
 const VERT = "attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}";
@@ -116,13 +197,49 @@ function WaterCanvas() {
   return <canvas ref={ref} />;
 }
 
-// God rays: [left %, width px, angle deg, sway seconds]. Fixed pixel widths, so they never stretch with the window.
-const RAYS: number[][] = [[22, 90, 14, 17], [38, 60, 11, 21], [55, 130, 8, 19], [71, 70, 5, 23], [86, 110, 2, 25]];
-// Bubbles in a 1440x800 box (xMidYMin slice): [x, start y, radius, seconds, delay]
-const BUBBLES: number[][] = [
-  [560, 760, 5, 19, 0], [700, 720, 3, 16, 6], [820, 780, 7, 24, 11], [960, 740, 4, 18, 3], [1180, 770, 5, 21, 14], [380, 750, 4, 22, 8],
-];
 const NUMERALS = ["XII", "I", "II", "III", "IIII", "V", "VI", "VII", "VIII", "IX", "X", "XI"];
+const TICKS = Array.from({ length: 60 }, (_, i) => i);
+const HANDS = [["hour", 43200, -46, 8], ["minute", 3600, -66, 10], ["second", 60, -82, 16]] as const;
+
+/** Hand angles in degrees, clockwise from 12, for a local time. */
+export function handAngles(d: Date) {
+  const s = d.getSeconds() + d.getMilliseconds() / 1000;
+  const m = d.getMinutes() + s / 60;
+  return { hour: ((d.getHours() % 12) + m / 60) * 30, minute: m * 6, second: s * 6 };
+}
+
+/*
+ * The hands start at the time read on mount (client only, so the static export never bakes one in) through the
+ * `rotate` property, and a linear CSS animation on `transform` turns them a full circle per 12 h / 60 min / 60 s from
+ * there, so they keep real time with no JS loop. Reduced motion drops the animation and leaves them still at that time.
+ */
+function Clock() {
+  const [at, setAt] = useState<ReturnType<typeof handAngles> | null>(null);
+  useEffect(() => setAt(handAngles(new Date())), []);
+  return (
+    <svg className="p3r-clock" viewBox="-100 -100 200 200">
+      <circle r="97" />
+      {TICKS.map((i) => (
+        <line key={i} y1={-97} y2={i % 5 ? -92 : -86} className={i % 5 ? undefined : "is-five"} transform={`rotate(${i * 6})`} />
+      ))}
+      {NUMERALS.map((n, i) => {
+        const a = (i / 12) * Math.PI * 2;
+        return (
+          <text key={n} x={(Math.sin(a) * 74).toFixed(1)} y={(-Math.cos(a) * 74).toFixed(1)}>
+            {n}
+          </text>
+        );
+      })}
+      {at &&
+        HANDS.map(([k, period, tip, tail]) => (
+          <g key={k} className={`is-hand is-${k}`} style={{ rotate: `${at[k].toFixed(2)}deg`, animationDuration: `${period}s` }}>
+            <line y1={tail} y2={tip} />
+          </g>
+        ))}
+      <circle className="is-pin" r="2.5" />
+    </svg>
+  );
+}
 
 export function Backdrop() {
   return (
@@ -133,31 +250,7 @@ export function Backdrop() {
         <path className="is-dark" d="M-200 900 C 200 760 600 700 1640 620 L 1640 740 C 700 790 300 840 -200 960 Z" />
         <path className="is-line" d="M-200 640 C 260 360 780 300 1640 120" vectorEffect="non-scaling-stroke" />
       </svg>
-      <svg className="p3r-clock" viewBox="-100 -100 200 200">
-        <circle r="92" />
-        <circle r="72" />
-        {NUMERALS.map((n, i) => {
-          const a = (i / 12) * Math.PI * 2;
-          return (
-            <text key={n} x={(Math.sin(a) * 82).toFixed(1)} y={(-Math.cos(a) * 82).toFixed(1)} transform={`rotate(${i * 30} ${(Math.sin(a) * 82).toFixed(1)} ${(-Math.cos(a) * 82).toFixed(1)})`}>
-              {n}
-            </text>
-          );
-        })}
-        <path d="M0 6 L-3 0 L0 -48 L3 0 Z" transform="rotate(38)" />
-        <path d="M0 8 L-2 0 L0 -66 L2 0 Z" transform="rotate(-62)" />
-        <circle className="is-pin" r="4" />
-      </svg>
-      <div className="p3r-rays">
-        {RAYS.map(([x, w, a, t]) => (
-          <i key={x} style={{ left: `${x}%`, width: w, ["--a" as string]: `${a}deg`, animationDuration: `${t}s` }} />
-        ))}
-      </div>
-      <svg className="p3r-depth" viewBox="0 0 1440 800" preserveAspectRatio="xMidYMin slice">
-        {BUBBLES.map(([x, y, r, t, d]) => (
-          <circle key={x} className="is-bubble" cx={x} cy={y} r={r} style={{ animationDuration: `${t}s`, animationDelay: `-${d}s` }} />
-        ))}
-      </svg>
+      <Clock />
       <div className="p3r-water">
         <WaterCanvas />
       </div>
