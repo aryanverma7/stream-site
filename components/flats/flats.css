@@ -824,6 +824,14 @@ a.p3r-badge { text-decoration: underline; text-underline-offset: 2px; }
   .p3r-moonload, .p3r .loader-star { box-shadow: inset calc(var(--m) * 0.4) 0 0 0 var(--ink); }
 }
 
+/* ---------------------------------------------------------------- wide screens */
+/* A 27" at 2560: the page grows to 2400px, cards get 4 columns, the form keeps a readable width. Below 1800px nothing changes. */
+@media (min-width: 1800px) {
+  .p3r-main { max-width: 2400px; }
+  .p3r-cards { grid-template-columns: repeat(auto-fill, minmax(400px, 1fr)); }
+  .p3r-form { max-width: 72rem; }
+}
+
 /* ---------------------------------------------------------------- type-ahead */
 .p3r-suggest { position: relative; flex: 1; min-width: 0; }
 .p3r-suggest ul {

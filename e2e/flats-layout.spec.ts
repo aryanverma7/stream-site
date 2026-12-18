@@ -51,6 +51,10 @@ for (const width of [390, 1440, 1920, 2560]) {
     test.skip(browserName !== "chromium", "layout screenshots: one browser is enough");
     await open(page, backend.origin, width);
     await page.screenshot({ path: shot(`${width}`) });
+    // The page uses a wide screen, but the form never stretches past a readable width.
+    const form = await page.getByRole("form", { name: "Search" }).boundingBox();
+    expect(form!.width).toBeLessThanOrEqual(72 * 16 + 1);
+    if (width === 2560) expect(await page.locator(".p3r-main").evaluate((el) => el.getBoundingClientRect().width)).toBeGreaterThan(2000);
   });
 }
 
