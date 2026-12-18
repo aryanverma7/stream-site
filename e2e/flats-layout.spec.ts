@@ -21,13 +21,14 @@ const shot = (name: string) => path.join(__dirname, "..", "screenshots", `flats-
 const OPTIONS = { amenities: [], furnishing: [], scraped: ["magicbricks", "nobroker", "squareyards"], society: ["strict", "likely", "any"], tenant: [], posted_by: [] };
 const HINTS = ["Baner, Pune", "Balewadi, Pune", "Bavdhan, Pune", "Aundh, Pune", "Pashan, Pune"];
 
-async function open(page: Page, origin: string, width: number, motion = false) {
+async function open(page: Page, origin: string, width: number, motion = false, routes?: () => Promise<void>) {
   await page.setViewportSize({ width, height: 1000 });
   await page.emulateMedia({ reducedMotion: motion ? "no-preference" : "reduce" });
   await page.route("**/api/**", (r) => r.fulfill({ status: 404, json: {} }));
   await page.route("**/api/flats/me", (r) => r.fulfill({ json: { username: "aryan", role: "admin" } }));
   await page.route("**/api/flats/options", (r) => r.fulfill({ json: OPTIONS }));
   await page.route("**/api/flats/suggest?**", (r) => r.fulfill({ json: { items: HINTS.map((h) => ({ value: h.split(",")[0], label: h })) } }));
+  await routes?.(); // after the catch-all 404 above, so these win
   await page.goto(origin + "/flats");
   await expect(page.getByRole("form", { name: "Search" })).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
@@ -73,4 +74,37 @@ test("flats layout: an office address pick-list shows", async ({ page, backend }
   await page.getByLabel("Office 1 address").fill("Ba");
   await expectOnTop(page.getByRole("listbox", { name: "Office 1 address suggestions" }));
   await page.screenshot({ path: shot("suggest-office") });
+});
+
+test("flats layout: at 2560 the listing detail and the household keep a readable width", async ({ page, backend, browserName }) => {
+  test.skip(browserName !== "chromium", "layout: one browser is enough");
+  const flat = {
+    source: "nobroker", id: "1", url: "https://www.nobroker.in/x", mode: "rent", price: 42000, bhk: 2, title: "", society_name: "Riverview Towers",
+    locality: "HSR Layout", area: "HSR Layout", posted_by: "owner", images: [], image: null, offers: [], also_on: [], unverified: [],
+    society_reasons: [], first_seen: "2026-12-01", commute: null, nearby: null,
+  };
+  const result = { counts: { found: 1, in_areas: 1, shown: 1, by_source: { nobroker: 1 } }, errors: {}, listings: [flat] };
+  const members = [{ username: "aryan", role: "owner" }, { username: "kim", role: "contributor" }];
+  const mem = { id: 1, name: "Our hunt", owner: "aryan", my_role: "owner", max_members: 4, members, invites: [] };
+  await open(page, backend.origin, 2560, false, async () => {
+    await page.route("**/api/flats/search", (r) => r.fulfill({ status: 202, json: { job: "j1" } }));
+    await page.route("**/api/flats/search/j1", (r) => r.fulfill({ json: { status: "done", progress: [], result, error: null } }));
+    await page.route("**/api/flats/mem", (r) => r.fulfill({ json: { mem, invites: [] } }));
+    await page.route("**/api/flats/mem/sites", (r) => r.fulfill({ json: { sites: [] } }));
+    await page.route("**/api/flats/contacts", (r) => r.fulfill({ json: { contacts: [], pending_votes: [] } }));
+  });
+
+  await page.getByRole("combobox", { name: "City" }).fill("Bangalore");
+  await page.getByLabel("Add an area").fill("HSR Layout");
+  await page.getByLabel("Add an area").press("Enter");
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await page.getByRole("article", { name: "Riverview Towers" }).getByRole("button", { name: /Details/ }).click();
+  const detail = await page.locator(".p3r-frame.is-detail").boundingBox();
+  expect(detail!.width).toBeLessThanOrEqual(72 * 16 + 1);
+
+  await page.getByRole("button", { name: "Household", exact: true }).click();
+  const panel = await page.getByRole("region", { name: "Household" }).boundingBox();
+  const book = await page.getByRole("region", { name: "Contact book" }).boundingBox();
+  expect(panel!.width).toBeLessThanOrEqual(60 * 16 + 1);
+  expect(book!.x).toBeGreaterThan(panel!.x + panel!.width); // beside it, not below
 });

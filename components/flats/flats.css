@@ -829,7 +829,9 @@ a.p3r-badge { text-decoration: underline; text-underline-offset: 2px; }
 @media (min-width: 1800px) {
   .p3r-main { max-width: 2400px; }
   .p3r-cards { grid-template-columns: repeat(auto-fill, minmax(400px, 1fr)); }
-  .p3r-form { max-width: 72rem; }
+  .p3r-form, .p3r-frame.is-detail { max-width: 72rem; }
+  /* Household: "Our hunt" stays a readable 60rem, the Contact book beside it. */
+  .p3r-grid { grid-template-columns: minmax(0, 60rem) minmax(420px, 40rem); }
 }
 
 /* ---------------------------------------------------------------- type-ahead */
