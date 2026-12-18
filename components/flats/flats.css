@@ -825,7 +825,7 @@ a.p3r-badge { text-decoration: underline; text-underline-offset: 2px; }
 }
 
 /* ---------------------------------------------------------------- wide screens */
-/* A 27" at 2560: the page grows to 2400px, cards get 4 columns, the form keeps a readable width. Below 1800px nothing changes. */
+/* A 27" at 2560: the page grows to 2400px, cards fill the main column (4 at 2560, beside the nav), the form keeps a readable width. Below 1800px nothing changes. */
 @media (min-width: 1800px) {
   .p3r-main { max-width: 2400px; }
   .p3r-cards { grid-template-columns: repeat(auto-fill, minmax(400px, 1fr)); }
