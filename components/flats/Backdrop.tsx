@@ -4,28 +4,36 @@
  * a few pink and white shards, and two huge cropped words (FLATS down the left edge, HOME at the bottom).
  */
 
-/** A jagged flat blob: n points round an ellipse, each radius jittered by a small seeded generator (same shape every render). */
-function blob(cx: number, cy: number, rx: number, ry: number, seed: number, n = 11): string {
+/** A calm faceted blob: n points round an ellipse, each radius jittered a little by a seeded generator (same shape every render). */
+function blob(cx: number, cy: number, rx: number, ry: number, seed: number, n = 9): string {
   let s = seed;
   const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
   const pts: string[] = [];
   for (let i = 0; i < n; i++) {
     const a = (i / n) * Math.PI * 2;
-    const k = 0.55 + rnd() * 0.6;
+    const k = 0.82 + rnd() * 0.26;
     pts.push(`${(cx + Math.cos(a) * rx * k).toFixed(0)},${(cy + Math.sin(a) * ry * k).toFixed(0)}`);
   }
   return pts.join(" ");
 }
 
-// [cx, cy, rx, ry, seed]: wide flat ripples near the surface, smaller and sparser further down.
+/*
+ * The water lives in a 2880x400 box drawn with `xMidYMin slice`: it scales evenly (never stretched) and the middle of
+ * it is what shows, about 2240 wide at 1440 and 2490 at 2560, the whole 400 tall at both.
+ */
+// The surface: one flat band along the top with a gently stepped lower edge.
+const SURFACE = (() => {
+  const pts = ["-20,0", "2900,0"];
+  for (let i = 0, x = 2900; x >= -20; i++, x -= 160) pts.push(`${x},${36 + [0, 14, 6, 18][i % 4]}`);
+  return pts.join(" ");
+})();
+// [cx, cy, rx, ry, seed]: a row of big flat ripples under the surface, a smaller sparser row, then a few at the bottom.
 const LIGHT: number[][] = [
-  [120, 40, 150, 34, 3], [420, 30, 190, 30, 7], [760, 52, 150, 36, 11], [1080, 28, 210, 30, 5], [1360, 60, 130, 40, 9],
-  [260, 120, 120, 28, 13], [620, 140, 140, 26, 17], [960, 120, 120, 30, 19], [1260, 150, 150, 26, 23],
-  [80, 210, 70, 20, 29], [470, 230, 90, 18, 31], [820, 220, 70, 20, 37], [1150, 250, 90, 18, 41],
+  [140, 100, 230, 34, 3], [620, 116, 260, 36, 7], [1120, 96, 240, 32, 11], [1620, 118, 260, 36, 5], [2120, 98, 240, 34, 9], [2620, 114, 250, 34, 13],
+  [380, 214, 170, 24, 17], [940, 228, 180, 24, 19], [1500, 210, 170, 22, 23], [2060, 226, 180, 24, 29], [2600, 212, 160, 22, 31],
+  [660, 320, 110, 16, 37], [1780, 326, 120, 16, 41], [2380, 330, 100, 14, 43],
 ];
-const PALE: number[][] = [
-  [300, 18, 90, 16, 43], [880, 20, 110, 18, 47], [1220, 100, 70, 16, 53], [540, 96, 60, 14, 59], [60, 120, 50, 14, 61],
-];
+const PALE: number[][] = [[600, 110, 120, 14, 47], [1640, 114, 130, 14, 53], [2120, 94, 100, 12, 59], [1120, 92, 90, 12, 61]];
 const NUMERALS = ["XII", "I", "II", "III", "IIII", "V", "VI", "VII", "VIII", "IX", "X", "XI"];
 
 export function Backdrop() {
@@ -53,12 +61,13 @@ export function Backdrop() {
         <circle className="is-pin" r="4" />
       </svg>
       <div className="p3r-water">
-        <svg viewBox="0 0 1440 300" preserveAspectRatio="xMidYMin slice">
+        <svg viewBox="0 0 2880 400" preserveAspectRatio="xMidYMin slice">
+          <polygon className="is-light" points={SURFACE} />
           {LIGHT.map(([x, y, rx, ry, s]) => (
             <polygon key={s} className="is-light" points={blob(x, y, rx, ry, s)} />
           ))}
           {PALE.map(([x, y, rx, ry, s]) => (
-            <polygon key={s} className="is-pale" points={blob(x, y, rx, ry, s, 9)} />
+            <polygon key={s} className="is-pale" points={blob(x, y, rx, ry, s, 7)} />
           ))}
         </svg>
       </div>

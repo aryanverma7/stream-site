@@ -2,7 +2,7 @@
  * Screenshots of the flats page with canned /api/flats answers.
  *   npx next build && SHOT_PREFIX=flats node screenshots/harness/flats.mjs
  * Shots: empty form, results, a running search, Our lists, Household, a listing's detail, the signed-out gate, the
- * import panel, More filters open, the type-ahead open and the undo toast (desktop 1440 and phone 390).
+ * import panel, More filters open, the type-ahead open and the undo toast (wide 2560, desktop 1440 and phone 390).
  * Long views (results, lists, household, more) also get <name>-top/-middle/-bottom viewport frames; the toast is a
  * viewport shot.
  * SHOT_PREFIX may hold a folder (e.g. before-123/flats); it must exist.
@@ -124,7 +124,7 @@ const backend = await startBackend(path.join(ROOT, "out"), drive, []);
 const browser = await firefox.launch();
 const only = process.argv[2] ?? "";
 
-for (const [vw, vh, tag] of [[1440, 900, "desk"], [390, 844, "phone"]]) {
+for (const [vw, vh, tag] of [[2560, 1440, "wide"], [1440, 900, "desk"], [390, 844, "phone"]]) {
   for (const view of ["form", "results", "running", "lists", "household", "detail", "gate", "import", "more", "suggest", "toast"]) {
     const name = `${PREFIX}-${view}-${tag}`;
     if (only && !name.includes(only)) continue;
