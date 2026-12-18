@@ -73,28 +73,36 @@ html.p3r-on, html.p3r-on body { background: #0019a8; }
 .p3r-clock circle { fill: none; stroke: #0826c4; stroke-width: 1.6; }
 .p3r-clock text { fill: #0826c4; font: 600 13px/1 Georgia, "Times New Roman", serif; text-anchor: middle; dominant-baseline: middle; }
 .p3r-clock path, .p3r-clock .is-pin { fill: #0826c4; stroke: none; }
-.p3r-water { left: 0; top: 0; width: 100%; height: 32vh; min-height: 200px; }
-.p3r-water svg { width: 100%; height: 100%; display: block; }
-/* Each wave band slides left by exactly its own period (--p), so the loop has no seam; three speeds. */
-.p3r-water .is-w1 { fill: #66deff; animation: p3r-wave 26s linear infinite; }
-.p3r-water .is-w2 { fill: var(--pale); animation: p3r-wave 17s linear infinite reverse; }
-.p3r-water .is-w3 { fill: #fff; animation: p3r-wave 11s linear infinite; }
-@keyframes p3r-wave { to { transform: translateX(var(--p)); } }
-.p3r-water .is-caustic { fill: none; stroke: var(--pale); stroke-linejoin: round; animation: p3r-caustic 20s ease-in-out infinite alternate; }
-@keyframes p3r-caustic { from { transform: translate(-50px, -4px); } to { transform: translate(50px, 6px); } }
-/* Shafts and bubbles sit behind the surface; shafts are faint so white text over them keeps its contrast. */
+/* The surface seen from below. The gradient is the static fallback (no WebGL) and the base the shader's light sits on. */
+.p3r-water {
+  left: 0; top: 0; width: 100%; height: 45vh; min-height: 260px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.55) 0, rgba(201, 245, 255, 0.4) 28px, rgba(201, 245, 255, 0.12) 15%, rgba(201, 245, 255, 0) 60%);
+}
+.p3r-water canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+/* Soft god rays hanging from the surface, swaying a couple of degrees, slow and eased. Faint, so text keeps its contrast. */
+.p3r-rays { position: absolute; inset: 0; }
+.p3r-rays i {
+  position: absolute; top: -12vh; height: 95vh;
+  background: linear-gradient(180deg, rgba(201, 245, 255, 0.26), rgba(201, 245, 255, 0.1) 40%, rgba(201, 245, 255, 0) 85%);
+  filter: blur(12px); transform-origin: 50% 0; transform: rotate(var(--a)); will-change: transform;
+  animation: p3r-sway 20s ease-in-out infinite alternate;
+}
+@keyframes p3r-sway {
+  from { transform: rotate(calc(var(--a) - 2.5deg)); }
+  to { transform: rotate(calc(var(--a) + 2.5deg)); }
+}
 .p3r-depth { left: 0; top: 0; width: 100%; height: 80vh; }
-.p3r-depth .is-shaft { fill: var(--pale); opacity: 0.1; }
 .p3r-depth .is-bubble {
-  fill: none; stroke: var(--pale); stroke-width: 2;
+  fill: rgba(201, 245, 255, 0.12); stroke: rgba(201, 245, 255, 0.7); stroke-width: 1.5;
   transform-box: fill-box; transform-origin: center; transform: scale(0);
-  animation: p3r-bubble 12s linear infinite;
+  animation: p3r-bubble 20s ease-in-out infinite;
 }
 @keyframes p3r-bubble {
-  0% { transform: translateY(0) scale(0); }
-  8% { transform: translateY(-50px) scale(1); }
-  92% { transform: translateY(-600px) scale(1); }
-  100% { transform: translateY(-650px) scale(0); }
+  0% { transform: translate(0, 0) scale(0); }
+  10% { transform: translate(6px, -60px) scale(1); }
+  50% { transform: translate(-8px, -320px) scale(1); }
+  90% { transform: translate(6px, -580px) scale(1); }
+  100% { transform: translate(0, -640px) scale(0); }
 }
 .p3r-shards { inset: 0; width: 100%; height: 100%; }
 .p3r-shards .is-pink { fill: var(--pink); }

@@ -348,6 +348,8 @@ test("flats: reduced motion has no rising or ripples, only a fade", async ({ pag
   await expect(page.getByRole("article", { name: "Riverview Towers" })).toBeVisible();
   expect(await page.locator(".p3r-view").evaluate((el) => getComputedStyle(el).animationName)).toBe("p3r-fade");
   expect(await page.locator(".p3r-frame").first().evaluate((el) => getComputedStyle(el).animationName)).toBe("none");
-  for (const sel of [".p3r-water .is-w1", ".p3r-water .is-caustic", ".p3r-depth .is-bubble"])
+  for (const sel of [".p3r-rays i", ".p3r-depth .is-bubble"])
     expect(await page.locator(sel).first().evaluate((el) => getComputedStyle(el).animationName)).toBe("none");
+  // The water shader draws one still frame (or none, without WebGL), never its loop.
+  expect(await page.locator(".p3r-water canvas").getAttribute("data-motion")).not.toBe("loop");
 });

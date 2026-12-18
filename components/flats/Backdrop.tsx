@@ -1,60 +1,126 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+
 /**
- * The flats page's fixed backdrop, all flat cel-shaded SVG (original drawing, no game assets): the surface seen from
- * underwater (sliding wave bands, a drifting caustic net, light shafts, rising bubbles), big sweeping bands of lighter and darker blue, a clock face,
- * a few pink and white shards, and two huge cropped words (FLATS down the left edge, HOME at the bottom).
+ * The flats page's fixed backdrop (original drawing, no game assets): the water surface seen from below (a WebGL
+ * shader for the shimmering surface band and soft drifting caustics over a static CSS gradient, swaying god rays,
+ * slow bubbles), big sweeping bands of lighter and darker blue, a clock face, a few pink and white shards, and two
+ * huge cropped words (FLATS down the left edge, HOME at the bottom).
  */
 
 /*
- * The water lives in a 2880x400 box drawn with `xMidYMin slice`: it scales evenly (never stretched) and the middle of
- * it is what shows. Everything is drawn wider than the box, so a sideways drift never shows an edge.
+ * The shader works in CSS pixels (y down from the top), so ripples keep their size at every width: nothing stretches.
+ * Output is premultiplied pale/white light over transparent, fading out by about 30vh.
  */
-const W = 2880;
-
-/** A wave band filled from the top down to a sine line at `y`; it repeats every `period`, so sliding it by one period loops seamlessly. */
-function wave(y: number, amp: number, period: number): string {
-  const pts = [`${-period},-10`];
-  for (let x = -period; x <= W + period; x += 24) pts.push(`${x},${(y + Math.sin((x / period) * Math.PI * 2) * amp).toFixed(1)}`);
-  pts.push(`${W + period},-10`);
-  return pts.join(" ");
+const FRAG = `precision mediump float;
+uniform vec2 uRes;
+uniform float uPx;
+uniform float uT;
+float net(vec2 q, float t) {
+  for (int k = 0; k < 3; k++) {
+    float f = float(k);
+    q += 0.55 * vec2(sin(q.y * 1.7 + t * 0.35 + f * 1.3), cos(q.x * 1.5 - t * 0.3 + f * 2.1));
+  }
+  return pow(1.0 - abs(sin(q.x * 2.2) * sin(q.y * 2.2)), 9.0);
 }
-// [y, amplitude, period, class]: back to front; each layer slides by its own period at its own speed (flats.css).
-const WAVES: [number, number, number, string][] = [
-  [70, 10, 600, "is-w1"],
-  [46, 8, 420, "is-w2"],
-  [20, 5, 300, "is-w3"],
-];
+void main() {
+  vec2 p = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y) * uPx;
+  float y = p.y / (uRes.y * uPx);
+  float t = uT;
+  float line = 30.0 + 9.0 * sin(p.x / 170.0 + t * 0.25) + 5.0 * sin(p.x / 63.0 - t * 0.4) + 2.5 * sin(p.x / 29.0 + t * 0.6);
+  float above = 1.0 - smoothstep(line - 7.0, line + 7.0, p.y);
+  float band = above * (0.5 + 0.35 * net(p / 55.0, t * 1.4));
+  float rim = exp(-pow((p.y - line) / 3.5, 2.0)) * 0.55;
+  float c = net(p / 140.0, t) * 0.7 + net(p / 85.0 + 3.7, t * 1.2) * 0.35;
+  float fade = pow(1.0 - y, 2.2) * smoothstep(line - 2.0, line + 40.0, p.y);
+  float a = clamp(band * 0.8 + rim + c * 0.34 * fade, 0.0, 1.0);
+  vec3 col = mix(vec3(0.79, 0.96, 1.0), vec3(1.0), clamp(band + rim, 0.0, 1.0));
+  gl_FragColor = vec4(col * a, a);
+}`;
+const VERT = "attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}";
+/** Canvas pixels per CSS pixel: half resolution (the light is soft anyway), never above a device pixel ratio of 1. */
+const RES = 0.5;
 
-/*
- * The caustic net: a jittered honeycomb (brick-wall topology: every horizontal edge, every other vertical, so each node
- * joins three lines, which reads as Voronoi cells). One path per row, each row fainter and thinner than the one above,
- * stepped rather than blended (cel style), gone by y 380 (about 30vh).
+/**
+ * One rAF loop at ~30 fps, paused while the tab is hidden; under reduced motion one still frame. Without WebGL the
+ * canvas stays empty and the CSS surface gradient under it is the static fallback. `data-motion` says which ran.
  */
-const CAUSTIC_ROWS = (() => {
-  let s = 11;
-  const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647) * 2 - 1;
-  const cols = 38, rows = 8, dx = 84, dy = 44;
-  const p = Array.from({ length: rows }, (_, r) =>
-    Array.from({ length: cols }, (_, c) => [-160 + c * dx + (r % 2) * (dx / 2) + rnd() * 22, 74 + r * dy + rnd() * 12]),
-  );
-  const pt = ([x, y]: number[]) => `${x.toFixed(0)} ${y.toFixed(0)}`;
-  return p.slice(0, rows - 1).map((row, r) => {
-    let d = "";
-    for (let c = 0; c < cols - 1; c++) d += `M${pt(row[c])}L${pt(row[c + 1])}`;
-    for (let c = (r % 2); c < cols; c += 2) d += `M${pt(row[c])}L${pt(p[r + 1][c])}`;
-    return d;
-  });
-})();
-
-// Light shafts in a 1440x800 box (xMidYMin slice): slanted, widening downward, fanning from a point up-left of the surface.
-const SHAFTS: [number, number][] = [[430, 34], [640, 26], [860, 44], [1080, 22]]; // [top x, top width]
-function shaft(x: number, w: number, y0: number, y1: number): string {
-  // Each edge leans right in proportion to its distance from x 200, so the shafts lean and spread apart going down.
-  const at = (ex: number, y: number) => ex + ((ex - 200) / 400) * y * 0.32;
-  return `${at(x, y0)},${y0} ${at(x + w, y0)},${y0} ${at(x + w, y1)},${y1} ${at(x, y1)},${y1}`;
+function WaterCanvas() {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const cv = ref.current;
+    if (!cv || typeof WebGLRenderingContext === "undefined") return;
+    const gl = cv.getContext("webgl", { alpha: true, premultipliedAlpha: true, antialias: false });
+    if (!gl) return;
+    const prog = gl.createProgram()!;
+    for (const [type, src] of [[gl.VERTEX_SHADER, VERT], [gl.FRAGMENT_SHADER, FRAG]] as const) {
+      const sh = gl.createShader(type)!;
+      gl.shaderSource(sh, src);
+      gl.compileShader(sh);
+      gl.attachShader(prog, sh);
+    }
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return;
+    gl.useProgram(prog);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    const uRes = gl.getUniformLocation(prog, "uRes"), uPx = gl.getUniformLocation(prog, "uPx"), uT = gl.getUniformLocation(prog, "uT");
+    const scale = Math.min(window.devicePixelRatio || 1, 1) * RES;
+    const size = () => {
+      cv.width = Math.max(1, Math.ceil(cv.clientWidth * scale));
+      cv.height = Math.max(1, Math.ceil(cv.clientHeight * scale));
+      gl.viewport(0, 0, cv.width, cv.height);
+      gl.uniform2f(uRes, cv.width, cv.height);
+      gl.uniform1f(uPx, 1 / scale);
+    };
+    let raf = 0, last = 0, t = 20;
+    const draw = () => {
+      gl.uniform1f(uT, t);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    };
+    const tick = (now: number) => {
+      raf = requestAnimationFrame(tick);
+      if (now - last < 33) return;
+      t += (Math.min(now - last, 100) / 1000) * 0.6; // slow: 0.6 shader seconds per second
+      last = now;
+      draw();
+    };
+    const onVis = () => {
+      cancelAnimationFrame(raf);
+      if (!document.hidden) {
+        last = performance.now();
+        raf = requestAnimationFrame(tick);
+      }
+    };
+    const onResize = () => {
+      size();
+      draw();
+    };
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    onResize();
+    cv.dataset.motion = still ? "still" : "loop";
+    window.addEventListener("resize", onResize);
+    if (!still) {
+      document.addEventListener("visibilitychange", onVis);
+      onVis();
+    }
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("resize", onResize);
+      document.removeEventListener("visibilitychange", onVis);
+    };
+  }, []);
+  return <canvas ref={ref} />;
 }
-// [x, start y, radius, seconds, delay]
+
+// God rays: [left %, width px, angle deg, sway seconds]. Fixed pixel widths, so they never stretch with the window.
+const RAYS: number[][] = [[22, 90, 14, 17], [38, 60, 11, 21], [55, 130, 8, 19], [71, 70, 5, 23], [86, 110, 2, 25]];
+// Bubbles in a 1440x800 box (xMidYMin slice): [x, start y, radius, seconds, delay]
 const BUBBLES: number[][] = [
-  [560, 760, 5, 11, 0], [700, 720, 3, 9, 4], [820, 780, 7, 14, 7], [960, 740, 4, 10, 2], [1180, 770, 5, 12, 9], [380, 750, 4, 13, 6],
+  [560, 760, 5, 19, 0], [700, 720, 3, 16, 6], [820, 780, 7, 24, 11], [960, 740, 4, 18, 3], [1180, 770, 5, 21, 14], [380, 750, 4, 22, 8],
 ];
 const NUMERALS = ["XII", "I", "II", "III", "IIII", "V", "VI", "VII", "VIII", "IX", "X", "XI"];
 
@@ -82,29 +148,18 @@ export function Backdrop() {
         <path d="M0 8 L-2 0 L0 -66 L2 0 Z" transform="rotate(-62)" />
         <circle className="is-pin" r="4" />
       </svg>
-      <svg className="p3r-depth" viewBox="0 0 1440 800" preserveAspectRatio="xMidYMin slice">
-        {SHAFTS.map(([x, w]) => (
-          <g key={x} className="is-shaft">
-            <polygon points={shaft(x, w, 0, 260)} />
-            <polygon points={shaft(x, w, 260, 520)} opacity="0.55" />
-            <polygon points={shaft(x, w, 520, 800)} opacity="0.25" />
-          </g>
+      <div className="p3r-rays">
+        {RAYS.map(([x, w, a, t]) => (
+          <i key={x} style={{ left: `${x}%`, width: w, ["--a" as string]: `${a}deg`, animationDuration: `${t}s` }} />
         ))}
+      </div>
+      <svg className="p3r-depth" viewBox="0 0 1440 800" preserveAspectRatio="xMidYMin slice">
         {BUBBLES.map(([x, y, r, t, d]) => (
           <circle key={x} className="is-bubble" cx={x} cy={y} r={r} style={{ animationDuration: `${t}s`, animationDelay: `-${d}s` }} />
         ))}
       </svg>
       <div className="p3r-water">
-        <svg viewBox={`0 0 ${W} 400`} preserveAspectRatio="xMidYMin slice">
-          <g className="is-caustic">
-            {CAUSTIC_ROWS.map((d, r) => (
-              <path key={r} d={d} opacity={(0.6 * (1 - r / 7)).toFixed(2)} strokeWidth={2.6 - r * 0.28} />
-            ))}
-          </g>
-          {WAVES.map(([y, a, p, c]) => (
-            <polygon key={c} className={c} points={wave(y, a, p)} style={{ ["--p" as string]: `${-p}px` }} />
-          ))}
-        </svg>
+        <WaterCanvas />
       </div>
       <svg className="p3r-shards" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
         <polygon className="is-pink" points="1190,210 1214,200 1206,232" />
