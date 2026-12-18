@@ -4,20 +4,18 @@ import { useEffect, useRef, useState } from "react";
 
 /**
  * The flats page's fixed backdrop (original drawing, no game assets): the water surface seen from below (a ray-cast
- * WebGL scene: waves, Snell's window, caustics, light shafts, marine snow), big sweeping bands of lighter and darker
- * blue, a clock face cropped by the left edge showing the real time, a few pink and white shards, and two huge cropped
+ * WebGL scene: waves, Snell's window, caustics, light shafts, marine snow), a clock face cropped by the left edge showing the real time, a few pink and white shards, and two huge cropped
  * words (FLATS down the right edge, HOME at the bottom).
  */
 
 /*
- * A real 3D scene, ray-cast per pixel. The camera sits DEPTH units under a water surface (y = 0), tilted up by PITCH.
- * The surface is a height field (5 slow directional waves plus fine fbm whose detail fades with distance, so the far
- * surface never shimmers). Each view ray is refracted out through the surface normal: inside Snell's window it sees the
- * bright sky, outside it is totally reflected back into the deep blue; fresnel blends the two. Caustics play on the
- * underside, a 6-step march adds soft light shafts, distance fog pulls far rays to the page's deep blue, and three
- * layers of marine snow drift down at different speeds (parallax). Rays are built in CSS pixels from a fixed point
- * near the top, so nothing stretches: a taller canvas only shows more depth. Output is premultiplied, fading to
- * transparent over the lower half.
+ * A real 3D scene, ray-cast per pixel: the camera floats DEPTH units under a water surface (y = 0), looking ahead and
+ * a little up (PITCH), so the surface stretches away overhead to a hazy horizon. Waves are a height field (directional
+ * swells plus ripples whose detail fades with distance, so the far surface never shimmers). Each view ray is refracted
+ * out through the surface normal: where waves tilt towards it, the bright sky shows through (Snell's window, sparkling
+ * along the crests); elsewhere it is totally reflected and mirrors the deep blue below. Caustics play on the underside,
+ * soft light shafts fan down from the surface, distance fog pulls everything to the water's blue, and fine particles
+ * drift. Rays are built in CSS pixels from a fixed horizon line, so nothing stretches: a taller window shows more depth.
  */
 const FRAG = `#ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
@@ -27,97 +25,104 @@ precision mediump float;
 uniform vec2 uRes;
 uniform float uPx;
 uniform float uT;
-const float DEPTH = 5.0;
-const float PITCH = 1.2;
+const float DEPTH = 3.2;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float noise(vec2 p) {
   vec2 i = floor(p), f = fract(p);
   f = f * f * (3.0 - 2.0 * f);
   return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
 }
-float height(vec2 p, float t, float detail) {
-  float h = 0.22 * sin(dot(p, vec2(0.38, 0.12)) + t * 0.55)
-    + 0.16 * sin(dot(p, vec2(-0.21, 0.47)) + t * 0.47)
-    + 0.10 * sin(dot(p, vec2(0.71, -0.33)) + t * 0.71)
-    + 0.07 * sin(dot(p, vec2(-0.93, -0.58)) + t * 0.83)
-    + 0.045 * sin(dot(p, vec2(1.31, 0.77)) + t * 1.02);
-  float a = 0.035 * detail;
-  vec2 q = p * 1.7 + vec2(t * 0.12, -t * 0.09);
-  for (int i = 0; i < 3; i++) {
+float height(vec2 p, float t, float det) {
+  float h = 0.16 * sin(dot(p, vec2(0.42, 0.18)) + t * 0.62)
+    + 0.12 * sin(dot(p, vec2(-0.27, 0.55)) + t * 0.51)
+    + 0.08 * sin(dot(p, vec2(0.83, -0.39)) + t * 0.77)
+    + 0.05 * sin(dot(p, vec2(-1.1, -0.7)) + t * 0.95) * det
+    + 0.035 * sin(dot(p, vec2(1.6, 1.05)) + t * 1.2) * det;
+  vec2 q = p * 2.1 + vec2(t * 0.16, -t * 0.11);
+  float a = 0.075 * det;
+  for (int i = 0; i < 4; i++) {
     h += a * (noise(q) - 0.5);
     q = mat2(1.6, 1.2, -1.2, 1.6) * q;
     a *= 0.5;
   }
   return h;
 }
-float caustic(vec2 q, float t) {
-  for (int k = 0; k < 3; k++) {
-    float f = float(k);
-    q += 0.55 * vec2(sin(q.y * 1.7 + t * 0.35 + f * 1.3), cos(q.x * 1.5 - t * 0.3 + f * 2.1));
+// Dave Hoskins-style tileless caustic net: thin bright lines that wander slowly.
+float caustic(vec2 p, float t) {
+  vec2 i = p;
+  float c = 1.0, inten = 0.005;
+  for (int n = 0; n < 4; n++) {
+    float tt = t * (1.0 - (3.5 / float(n + 1)));
+    i = p + vec2(cos(tt - i.x) + sin(tt + i.y), sin(tt - i.y) + cos(tt + i.x));
+    c += 1.0 / length(vec2(p.x / (sin(i.x + tt) / inten), p.y / (cos(i.y + tt) / inten)));
   }
-  return pow(1.0 - abs(sin(q.x * 2.2) * sin(q.y * 2.2)), 8.0);
+  c /= 4.0;
+  c = 1.17 - pow(c, 1.4);
+  return pow(clamp(c, 0.0, 1.0), 8.0);
 }
 void main() {
   vec2 p = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y) * uPx;
-  float H = uRes.y * uPx;
-  float y = p.y / H;
+  float W = uRes.x * uPx, H = uRes.y * uPx;
   float t = uT;
-  vec2 uv = vec2(p.x - uRes.x * uPx * 0.5, 230.0 - p.y) / 700.0;
-  vec3 fw = vec3(0.0, sin(PITCH), cos(PITCH));
-  vec3 up = vec3(0.0, cos(PITCH), -sin(PITCH));
-  vec3 rd = normalize(fw + uv.x * vec3(1.0, 0.0, 0.0) + uv.y * up);
-  vec3 ro = vec3(0.0, -DEPTH, t * 0.12);
-  vec3 deep = vec3(0.0, 0.098, 0.659);
-  vec3 fogCol = mix(vec3(0.05, 0.36, 0.91), deep, smoothstep(0.2, 1.0, y));
-  vec3 col = fogCol;
-  float dist = 40.0;
-  if (rd.y > 0.03) {
+  // The horizon sits at 300 css px down (never scaled), so the surface band keeps its size at every window.
+  vec2 uv = vec2(p.x - W * 0.5, 300.0 - p.y) / 620.0;
+  vec3 rd = normalize(vec3(uv.x, uv.y * 1.7 + 0.26, 1.0));
+  vec3 ro = vec3(0.0, -DEPTH, t * 0.35);
+  vec3 deep = vec3(0.0, 0.07, 0.52);
+  vec3 haze = vec3(0.06, 0.42, 0.86);
+  // Under the horizon: the open water, from the haze down to the deep blue (continuous with the fogged surface).
+  vec3 col = mix(haze, deep, pow(clamp(-rd.y * 2.2, 0.0, 1.0), 0.7));
+  float dist = 60.0;
+  if (rd.y > 0.002) {
     float tt = DEPTH / rd.y;
-    float det = 1.0 / (1.0 + tt * 0.12);
+    float det = clamp(1.6 / (1.0 + tt * 0.06) - 0.4, 0.0, 1.0);
     vec3 hp = ro + rd * tt;
     tt = (DEPTH + height(hp.xz, t, det)) / rd.y;
     hp = ro + rd * tt;
     dist = tt;
-    float e = 0.06;
+    float e = 0.04 + tt * 0.004;
     float h0 = height(hp.xz, t, det);
     vec2 g = vec2(height(hp.xz + vec2(e, 0.0), t, det) - h0, height(hp.xz + vec2(0.0, e), t, det) - h0) / e;
     vec3 n = normalize(vec3(-g.x, 1.0, -g.y));
     vec3 tr = refract(rd, -n, 1.33);
-    float c = clamp(dot(rd, n), 0.0, 1.0);
-    // Schlick on the air side: the transmitted ray grazes as the critical angle nears, so the window's rim fades
-    // smoothly into total internal reflection instead of cutting off.
     float ct = clamp(dot(tr, n), 0.0, 1.0);
-    float T = dot(tr, tr) > 0.0 ? (1.0 - (0.02 + 0.98 * pow(1.0 - ct, 5.0))) * smoothstep(0.0, 0.3, ct) : 0.0;
-    vec3 sky = mix(vec3(0.55, 0.86, 1.0), vec3(0.97, 1.0, 1.0), smoothstep(0.5, 0.97, tr.y));
-    vec3 refl = vec3(0.03, 0.3, 0.84) + vec3(0.05, 0.12, 0.1) * (1.0 - c);
-    col = mix(refl, sky, T * 0.9);
-    col += vec3(0.75, 0.95, 1.0) * caustic(hp.xz * 0.9, t * 0.8) * 0.12 * det;
+    float T = dot(tr, tr) > 0.0 ? (1.0 - pow(1.0 - ct, 5.0)) * smoothstep(0.0, 0.55, ct) : 0.0;
+    vec3 sky = mix(vec3(0.45, 0.82, 1.0), vec3(0.95, 1.0, 1.0), smoothstep(0.3, 0.95, tr.y));
+    vec3 sun = normalize(vec3(-0.2, 0.75, 0.6));
+    sky += vec3(1.0, 0.98, 0.9) * pow(max(dot(tr, sun), 0.0), 60.0) * 1.6;
+    // Totally reflected rays mirror the water below: darker straight down, lighter towards the haze.
+    vec3 rf = reflect(rd, -n);
+    vec3 mirror = mix(haze * 0.95, deep * 1.2, clamp(-rf.y * 2.0, 0.0, 1.0));
+    col = mix(mirror, sky, T);
+    col += vec3(0.7, 0.95, 1.0) * caustic(hp.xz * 0.55 + vec2(3.0, 7.0), t * 0.45) * 0.35 * det;
+    col = mix(col, haze, 1.0 - exp(-dist * 0.028));
   }
-  col = mix(col, fogCol, 1.0 - exp(-dist * 0.045));
-  vec3 L = normalize(vec3(0.25, 1.0, 0.15));
-  float span = min(dist, 16.0), sh = 0.0;
-  for (int i = 0; i < 6; i++) {
-    vec3 q = ro + rd * ((float(i) + 0.5) / 6.0 * span);
-    vec2 sp = q.xz - L.xz * q.y / L.y;
-    sh += smoothstep(0.55, 0.95, noise(sp * 0.45 + vec2(t * 0.05, 0.0))) * exp(q.y * 0.3);
-  }
-  col += vec3(0.6, 0.88, 1.0) * sh / 6.0 * 0.3;
+  // Light shafts: soft fans from a point above the top edge, drifting slowly, fading with depth.
+  vec2 src = vec2(W * 0.62, -260.0);
+  vec2 d = p - src;
+  float ang = atan(d.x, d.y);
+  float shaft = noise(vec2(ang * 9.0 + t * 0.04, t * 0.03)) * noise(vec2(ang * 23.0 - t * 0.05, 4.0));
+  shaft = smoothstep(0.18, 0.6, shaft);
+  float fall = smoothstep(260.0, 520.0, length(d)) * (1.0 - smoothstep(0.15, 0.95, p.y / H));
+  col += vec3(0.55, 0.85, 1.0) * shaft * fall * 0.22;
+  // Fine particles drifting in the water (two depths, parallax).
   float snow = 0.0;
-  for (int l = 0; l < 3; l++) {
+  for (int l = 0; l < 2; l++) {
     float fl = float(l);
-    float sz = 46.0 + fl * 34.0;
-    vec2 sp = p - vec2(sin(t * 0.1 + fl) * 18.0, t * (4.0 + fl * 5.0));
+    float sz = 70.0 + fl * 60.0;
+    vec2 sp = p - vec2(sin(t * 0.08 + fl * 2.0) * 24.0, -t * (3.0 + fl * 4.0));
     vec2 cell = floor(sp / sz);
-    if (hash(cell + fl * 17.0) > 0.6) {
+    if (hash(cell + fl * 13.0) > 0.55 && p.y > 260.0) {
       vec2 cc = vec2(hash(cell + 3.1), hash(cell + 7.7)) * 0.7 + 0.15;
-      float d = length((fract(sp / sz) - cc) * sz);
-      float rad = 1.2 + fl * 0.7;
-      snow += (1.0 - smoothstep(rad * 0.4, rad + 1.2, d)) * (0.18 + 0.14 * fl);
+      float r = length((fract(sp / sz) - cc) * sz);
+      snow += (1.0 - smoothstep(0.6 + fl * 0.6, 2.2 + fl, r)) * (0.12 + 0.1 * fl);
     }
   }
-  col += vec3(0.8, 0.95, 1.0) * snow;
-  float a = 1.0 - smoothstep(0.45, 1.0, y);
-  gl_FragColor = vec4(col * a, a);
+  col += vec3(0.75, 0.92, 1.0) * snow;
+  // A gentle vignette towards the bottom corners, and a soft tone curve so highlights roll off instead of clipping.
+  col *= 1.0 - 0.25 * pow(abs(p.x / W - 0.5) * 2.0, 3.0) * smoothstep(0.4, 1.0, p.y / H);
+  col = 1.0 - exp(-col * 1.35);
+  gl_FragColor = vec4(col, 1.0);
 }`;
 const VERT = "attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}";
 /** Canvas pixels per CSS pixel: half resolution (the light is soft anyway), never above a device pixel ratio of 1. */
@@ -244,16 +249,10 @@ function Clock() {
 export function Backdrop() {
   return (
     <div className="p3r-sky" aria-hidden="true">
-      <svg className="p3r-bands" viewBox="0 0 1440 1000" preserveAspectRatio="none">
-        {/* Both bands leave by the side edges, never the bottom, so the fixed layer ends on the page's own colour. */}
-        <path className="is-light" d="M-200 860 C 200 620 620 540 1640 380 L 1640 500 C 760 640 360 740 -200 960 Z" />
-        <path className="is-dark" d="M-200 900 C 200 760 600 700 1640 620 L 1640 740 C 700 790 300 840 -200 960 Z" />
-        <path className="is-line" d="M-200 640 C 260 360 780 300 1640 120" vectorEffect="non-scaling-stroke" />
-      </svg>
-      <Clock />
       <div className="p3r-water">
         <WaterCanvas />
       </div>
+      <Clock />
       <svg className="p3r-shards" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
         <polygon className="is-pink" points="1190,210 1214,200 1206,232" />
         <polygon className="is-pink" points="1250,300 1262,290 1268,312" />
