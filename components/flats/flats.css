@@ -73,11 +73,29 @@ html.p3r-on, html.p3r-on body { background: #0019a8; }
 .p3r-clock circle { fill: none; stroke: #0826c4; stroke-width: 1.6; }
 .p3r-clock text { fill: #0826c4; font: 600 13px/1 Georgia, "Times New Roman", serif; text-anchor: middle; dominant-baseline: middle; }
 .p3r-clock path, .p3r-clock .is-pin { fill: #0826c4; stroke: none; }
-.p3r-water { left: -6%; top: 0; width: 112%; height: 32vh; min-height: 200px; animation: p3r-water 16s ease-in-out infinite alternate; }
+.p3r-water { left: 0; top: 0; width: 100%; height: 32vh; min-height: 200px; }
 .p3r-water svg { width: 100%; height: 100%; display: block; }
-.p3r-water .is-light { fill: #66deff; }
-.p3r-water .is-pale { fill: var(--pale); }
-@keyframes p3r-water { to { transform: translate3d(4%, 6px, 0); } }
+/* Each wave band slides left by exactly its own period (--p), so the loop has no seam; three speeds. */
+.p3r-water .is-w1 { fill: #66deff; animation: p3r-wave 26s linear infinite; }
+.p3r-water .is-w2 { fill: var(--pale); animation: p3r-wave 17s linear infinite reverse; }
+.p3r-water .is-w3 { fill: #fff; animation: p3r-wave 11s linear infinite; }
+@keyframes p3r-wave { to { transform: translateX(var(--p)); } }
+.p3r-water .is-caustic { fill: none; stroke: var(--pale); stroke-linejoin: round; animation: p3r-caustic 20s ease-in-out infinite alternate; }
+@keyframes p3r-caustic { from { transform: translate(-50px, -4px); } to { transform: translate(50px, 6px); } }
+/* Shafts and bubbles sit behind the surface; shafts are faint so white text over them keeps its contrast. */
+.p3r-depth { left: 0; top: 0; width: 100%; height: 80vh; }
+.p3r-depth .is-shaft { fill: var(--pale); opacity: 0.1; }
+.p3r-depth .is-bubble {
+  fill: none; stroke: var(--pale); stroke-width: 2;
+  transform-box: fill-box; transform-origin: center; transform: scale(0);
+  animation: p3r-bubble 12s linear infinite;
+}
+@keyframes p3r-bubble {
+  0% { transform: translateY(0) scale(0); }
+  8% { transform: translateY(-50px) scale(1); }
+  92% { transform: translateY(-600px) scale(1); }
+  100% { transform: translateY(-650px) scale(0); }
+}
 .p3r-shards { inset: 0; width: 100%; height: 100%; }
 .p3r-shards .is-pink { fill: var(--pink); }
 .p3r-shards .is-white { fill: #fff; }
@@ -200,7 +218,7 @@ html.p3r-on, html.p3r-on body { background: #0019a8; }
   text-transform: uppercase;
   letter-spacing: -0.03em;
   color: #fff;
-  /* A hard ink offset (no blur), so the pale water blobs behind never run into the letters. */
+  /* A hard ink offset (no blur), so the pale water surface behind never run into the letters. */
   text-shadow: 0.06em 0.06em 0 var(--black);
 }
 .p3r-viewname::after { content: ""; display: inline-block; width: 0.32em; height: 0.18em; margin-left: 0.08em; background: var(--red); clip-path: polygon(30% 0, 100% 0, 70% 100%, 0 100%); }
