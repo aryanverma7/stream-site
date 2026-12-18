@@ -76,7 +76,7 @@ html.p3r-on, html.p3r-on body { background: #0019a8; }
 .p3r-clock .is-minute line { stroke-width: 1; }
 .p3r-clock .is-second { color: rgba(255, 255, 255, 0.55); }
 .p3r-clock .is-pin { fill: currentColor; stroke: none; }
-.p3r-clock .is-hand { transform-box: view-box; transform-origin: 50% 50%; animation: p3r-turn linear infinite; }
+.p3r-clock .is-hand { transform-box: view-box; transform-origin: 0 0; /* the viewBox is centred on 0,0 */ animation: p3r-turn linear infinite; }
 @keyframes p3r-turn { to { transform: rotate(360deg); } }
 /* The surface seen from below. The gradient is the static fallback (no WebGL) and the base the shader's light sits on. */
 .p3r-water {
