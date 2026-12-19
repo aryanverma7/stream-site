@@ -2,7 +2,9 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import { errorLabel, problemLines, FlatsPage, LoadingScreen, Menu, moonPath, moonPhase } from "./FlatsPage";
+import { errorLabel, problemLines, FlatsPage, LoadingScreen, Menu, moonPath, moonPhase, Results } from "./FlatsPage";
+import type { FlatJob } from "@/lib/useFlatSearch";
+import type { FlatMarks } from "@/lib/useHousehold";
 import { FlatCard } from "./FlatCard";
 import type { Listing } from "@/lib/useFlatSearch";
 import { asFetchMock } from "@/lib/testUtils";
@@ -274,6 +276,36 @@ describe("problemLines", () => {
       { label: "toString · Whitefield", reason: "odd" },
     ]);
     expect(errorLabel("hasOwnProperty")).toBe("hasOwnProperty");
+  });
+});
+
+describe("Results after a failed poll", () => {
+  const job = { status: "failed", progress: [], result: RESULT, error: null } as unknown as FlatJob;
+  const show = (p: { error: string; sessionExpired?: boolean; restarted?: boolean }) =>
+    render(
+      <Results job={job} error={p.error} sessionExpired={!!p.sessionExpired} restarted={p.restarted} reconnecting={false} mode="rent"
+        sort={null} setSort={() => {}} text="" setText={() => {}} showHidden={false} setShowHidden={() => {}} withHidden={false}
+        marks={{ view: (l: Listing) => l } as unknown as FlatMarks} extra={() => null} onOpen={() => {}} onSearch={() => {}} />,
+    );
+
+  it("a session that expired with a result already in shows the error and the log-in link, not the results", () => {
+    show({ error: "Your session expired. Log in again.", sessionExpired: true });
+    expect(screen.getByRole("alert").textContent).toContain("Your session expired");
+    expect(screen.getByRole("link", { name: "Log in" }).getAttribute("href")).toBe("/auth/login?next=/flats");
+    expect(screen.queryByRole("article", { name: "Riverview Towers" })).toBeNull();
+  });
+
+  it("a 4xx with a result already in shows the error panel, not the results", () => {
+    show({ error: "The hub refused the search (status 400). Search again." });
+    expect(screen.getByRole("alert").textContent).toContain("refused the search");
+    expect(screen.getByRole("button", { name: "Back to the search" })).toBeTruthy();
+    expect(screen.queryByRole("article", { name: "Riverview Towers" })).toBeNull();
+  });
+
+  it("a hub restart keeps the results under its banner", () => {
+    show({ error: "The hub restarted during this search.", restarted: true });
+    expect(screen.getByRole("article", { name: "Riverview Towers" })).toBeTruthy();
+    expect(screen.getByRole("alert").textContent).toContain("hub restarted");
   });
 });
 

@@ -150,7 +150,7 @@ for (const [name, size] of [["1440", { width: 1440, height: 1000 }], ["390", { w
     await page.getByRole("region", { name: "Results" }).evaluate((el) => el.scrollIntoView({ block: "start" }));
     await page.evaluate(() => document.fonts.ready);
     await page.waitForTimeout(700); // past the view wipe
-    await page.screenshot({ path: shot(`restarted-${name}`) });
+    await page.screenshot({ path: test.info().outputPath(`flats-restarted-${name}.png`) });
   });
 }
 

@@ -226,7 +226,28 @@ describe("useFlatSearch", () => {
     expect(result.current.error).toBe(RESTARTED);
     expect(result.current.running).toBe(false);
     keptAfterRestart(result.current.job);
+    expect(result.current.restarted).toBe(true);
     expect(polls()).toBe(2);
+  });
+
+  it.each([
+    [401, "Your session expired. Log in again.", true],
+    [400, "The hub refused the search (status 400). Search again.", false],
+  ])("a %i after earlier results ends the search with its own error, not the restart banner", async (code, message, expired) => {
+    let n = 0;
+    pollWith(() =>
+      ++n === 1
+        ? Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(PARTIAL) })
+        : Promise.resolve({ ok: false, status: code, json: notJson }),
+    );
+    const { result } = renderHook(() => useFlatSearch({ pollMs: 2 }));
+    await act(async () => {
+      await result.current.search();
+    });
+    await waitFor(() => expect(result.current.job?.status).toBe("failed"));
+    expect(result.current.error).toBe(message);
+    expect(result.current.sessionExpired).toBe(expired);
+    expect(result.current.restarted).toBe(false);
   });
 
   it("after MAX_POLL_FAILS failures with earlier results, keeps them and says the hub restarted", async () => {
@@ -244,6 +265,7 @@ describe("useFlatSearch", () => {
       expect(result.current.job?.status).toBe("failed");
       expect(result.current.error).toBe(RESTARTED);
       expect(result.current.reconnecting).toBe(false);
+      expect(result.current.restarted).toBe(true);
       keptAfterRestart(result.current.job);
     } finally {
       vi.useRealTimers();

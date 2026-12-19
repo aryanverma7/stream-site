@@ -363,6 +363,7 @@ export function useFlatSearch({ pollMs = 2000, storage = safeStorage() }: { poll
   const [starting, setStarting] = useState(false);
   const [reconnecting, setReconnecting] = useState(false);
   const [sessionExpired, setSessionExpired] = useState(false);
+  const [restarted, setRestarted] = useState(false); // the hub lost the job; `job` holds what it had sent
   const [keysMissing, setKeysMissing] = useState(false);
   const [withHidden, setWithHidden] = useState(false); // the running or last search asked for the hidden flats
   const last = useRef<FlatQuery | null>(null); // the query of the search the hub last took
@@ -408,6 +409,7 @@ export function useFlatSearch({ pollMs = 2000, storage = safeStorage() }: { poll
         setReconnecting(false);
         setSessionExpired(false);
         setError(RESTARTED);
+        setRestarted(true);
         setJob(kept);
       };
       let fails = 0;
@@ -451,6 +453,7 @@ export function useFlatSearch({ pollMs = 2000, storage = safeStorage() }: { poll
     setStarting(true);
     setError(null);
     setSessionExpired(false);
+    setRestarted(false);
     setKeysMissing(false);
     if (!again) {
       try {
@@ -492,7 +495,7 @@ export function useFlatSearch({ pollMs = 2000, storage = safeStorage() }: { poll
   }, [query, storage, poll]);
 
   const running = starting || job?.status === "running";
-  return { options, query, setQuery, job, error, sessionExpired, keysMissing, running, reconnecting, search, withHidden, lastMode };
+  return { options, query, setQuery, job, error, sessionExpired, restarted, keysMissing, running, reconnecting, search, withHidden, lastMode };
 }
 
 export interface FlatMe {
