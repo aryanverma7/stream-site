@@ -3,7 +3,7 @@
 import { BusyButton } from "@/components/BusyButton";
 import { WidgetLoader } from "@/components/WidgetLoader";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { withToken } from "@/lib/googleToken";
+import { dropToken, withToken } from "@/lib/googleToken";
 import { routeHash } from "@/lib/useHashRoute";
 import { formatTime } from "@/lib/timecode";
 import {
@@ -175,11 +175,14 @@ function FilePlayer({ r, onChange }: { r: Ref; onChange: (r: Ref) => void }) {
     refApi
       .mediaLink(r.id)
       .then((l) => withToken(l))
-      .then((l) =>
-        fetch(l.url, {
+      .then(async (l) => {
+        const res = await fetch(l.url, {
           headers: { Authorization: `Bearer ${l.access_token}` },
-        }),
-      )
+        });
+        if (res.status === 401 && l.auth === "own_google")
+          dropToken(l.access_token!); // a stale sign-in: ask again
+        return res;
+      })
       .then((res) => {
         if (!res.ok) throw new Error(`Google refused the file (${res.status})`);
         return res.blob();
@@ -290,6 +293,8 @@ function InstagramPlayer({
 
 function Player({ r, onChange }: { r: Ref; onChange: (r: Ref) => void }) {
   if (r.drive_file_id) return <FilePlayer r={r} onChange={onChange} />;
+  if (r.kind === "file" || !r.url)
+    return <p className="text-sm text-dim">This upload never finished.</p>;
   if (r.kind === "youtube") return <YouTubePlayer r={r} onChange={onChange} />;
   return <InstagramPlayer r={r} onChange={onChange} />;
 }
@@ -528,7 +533,7 @@ function AddRef({ games, onAdded }: { games: string[]; onAdded: () => void }) {
               name="ref-mode"
               value={m}
               checked={mode === m}
-              onChange={() => setMode(m)}
+              onChange={() => (setMode(m), setLength(""), setNeedLength(false))}
               className="sr-only"
             />
             {m === "link" ? "Instagram or YouTube link" : "Upload a file"}
