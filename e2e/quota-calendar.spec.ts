@@ -45,11 +45,18 @@ for (const width of [1440, 390]) {
     await page.goto(backend.origin + "/editor#/quota");
     const cal = page.getByRole("region", { name: "Quota calendar" });
     await expect(cal.getByText("December 2026")).toBeVisible();
+    // Let the click spark finish before each shot, with the pointer off the grid (a hover outline otherwise).
+    const settle = async () => {
+      await page.mouse.move(0, 0);
+      await page.waitForTimeout(1500);
+    };
     await cal.getByRole("button", { name: /^17 Dec/ }).click();
+    await settle();
     await cal.screenshot({ path: test.info().outputPath(`quota-calendar-dec-${width}.png`) });
     await cal.getByRole("button", { name: "Previous month" }).click();
     await expect(cal.getByText("November 2026")).toBeVisible();
     await cal.getByRole("button", { name: /^10 Nov/ }).click();
+    await settle();
     await cal.screenshot({ path: test.info().outputPath(`quota-calendar-nov-${width}.png`) });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   });

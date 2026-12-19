@@ -61,6 +61,15 @@ export function monthGrid(weeks: QuotaWeek[], month: string, now: string): CalRo
   return rows;
 }
 
+/** "Weeks: 3 met · 1 missed · 1 excused" over the rows' weeks (in progress and zero counts left out); "" when none. */
+export function monthTally(rows: CalRow[]): string {
+  const parts = (["met", "missed", "excused"] as const)
+    .map((s) => [rows.filter((r) => r.status === s).length, s] as const)
+    .filter(([n]) => n > 0)
+    .map(([n, s]) => `${n} ${s}`);
+  return parts.length ? `Weeks: ${parts.join(" · ")}` : "";
+}
+
 const LABEL: Record<DayStatus, string> = { met: "Met", missed: "Missed", excused: "Excused", in_progress: "In progress", none: "No result" };
 const DOT: Record<DayStatus, string> = {
   met: "bg-signal",
@@ -79,7 +88,7 @@ export function dayText(d: CalDay): string {
 }
 
 function Dot({ status }: { status: DayStatus }) {
-  return <span aria-hidden className={`inline-block h-4 w-4 shrink-0 rounded-full ${DOT[status]}`} />;
+  return <span aria-hidden className={`inline-block h-4 w-4 shrink-0 rounded-full md:h-5 md:w-5 ${DOT[status]}`} />;
 }
 
 const navBtn = "label h-11 min-w-11 border-2 border-phosphor bg-ink px-3 text-phosphor hover:bg-phosphor hover:text-ink disabled:opacity-30 disabled:hover:bg-ink disabled:hover:text-phosphor";
@@ -91,6 +100,7 @@ export function QuotaCalendar({ weeks, startWeek, now = today() }: { weeks: Quot
   const [month, setMonth] = useState(last);
   const [picked, setPicked] = useState<CalDay | null>(null);
   const rows = monthGrid(weeks, month, now);
+  const tally = monthTally(rows);
   const go = (n: number) => {
     setMonth(addMonths(month, n));
     setPicked(null);
@@ -103,15 +113,16 @@ export function QuotaCalendar({ weeks, startWeek, now = today() }: { weeks: Quot
         <button type="button" className={navBtn} onClick={() => go(-1)} disabled={month <= firstMonth} aria-label="Previous month">
           ‹
         </button>
-        <h3 className="label text-sm" aria-live="polite">
-          {title}
-        </h3>
+        <div className="text-center" aria-live="polite">
+          <h3 className="label text-sm">{title}</h3>
+          {tally && <p className="text-xs text-dim">{tally}</p>}
+        </div>
         <button type="button" className={navBtn} onClick={() => go(1)} disabled={month >= last} aria-label="Next month">
           ›
         </button>
       </div>
-      <div className="mx-auto max-w-md space-y-1">
-        <div aria-hidden className="label grid grid-cols-7 gap-1 text-center text-xs text-dim">
+      <div className="mx-auto max-w-md space-y-1 md:max-w-[640px]">
+        <div aria-hidden className="label grid grid-cols-7 gap-1 text-center text-xs text-dim md:text-sm">
           {["M", "T", "W", "T", "F", "S", "S"].map((d, i) => (
             <span key={i}>{d}</span>
           ))}
@@ -127,18 +138,16 @@ export function QuotaCalendar({ weeks, startWeek, now = today() }: { weeks: Quot
                   aria-label={dayText(d)}
                   aria-pressed={picked?.date === d.date}
                   onClick={() => setPicked(picked?.date === d.date ? null : d)}
-                  className={`relative flex h-11 min-w-11 flex-col items-center justify-center gap-0.5 border ${picked?.date === d.date ? "border-phosphor" : "border-transparent"} ${d.date === now ? "bg-bezel-2" : ""} hover:border-seam`}
+                  className={`relative flex h-11 min-w-11 flex-col items-center justify-center gap-0.5 border ${picked?.date === d.date ? "border-phosphor" : "border-transparent"} ${d.date === now ? "bg-bezel-2" : ""} hover:border-seam md:h-16 md:gap-1`}
                 >
-                  <span className="text-[0.65rem] leading-none text-dim">{Number(d.date.slice(8))}</span>
+                  <span aria-hidden className="text-[0.65rem] leading-none text-dim md:text-sm">
+                    {Number(d.date.slice(8))}
+                    {d.leave && <span className="ml-0.5 font-bold text-amber">L</span>}
+                  </span>
                   <Dot status={d.status} />
                   {d.uploads.length > 0 && (
-                    <span aria-hidden className="absolute right-0.5 bottom-0.5 min-w-4 bg-phosphor px-0.5 text-center text-[0.6rem] leading-4 font-bold text-ink">
+                    <span aria-hidden className="absolute right-0.5 bottom-0.5 min-w-4 md:right-auto md:bottom-1.5 md:left-[calc(50%+0.75rem)] bg-phosphor px-0.5 text-center text-[0.6rem] leading-4 font-bold text-ink md:text-xs md:leading-5">
                       {d.uploads.length}
-                    </span>
-                  )}
-                  {d.leave && (
-                    <span aria-hidden className="absolute top-0.5 left-0.5 text-[0.6rem] leading-4 font-bold text-amber">
-                      L
                     </span>
                   )}
                 </button>

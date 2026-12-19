@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { QuotaCalendar, addMonths, dayText, monthGrid } from "./QuotaCalendar";
+import { QuotaCalendar, addMonths, dayText, monthGrid, monthTally } from "./QuotaCalendar";
 import type { QuotaEdit, QuotaWeek } from "@/lib/useQuota";
 
 const local = (y: number, m: number, d: number, h: number, min: number) => new Date(y, m - 1, d, h, min).getTime() / 1000;
@@ -50,6 +50,13 @@ describe("monthGrid", () => {
     expect(day("2026-11-23").leave).toBe(false);
     expect(dayText(day("2026-11-24"))).toBe("24 Nov: In progress. Leave.");
     expect(dayText(day("2026-11-10"))).toBe("10 Nov: Met. 2 Finals: A, B.");
+  });
+
+  it("tallies the weeks touching the month, leaving out in progress and zero counts", () => {
+    const tallyWeeks = [...weeks, week("2026-11-30", "excused"), week("2026-11-02", "missed"), week("2026-10-26", "met")];
+    expect(monthTally(monthGrid(tallyWeeks, "2026-11", "2026-12-02"))).toBe("Weeks: 2 met · 2 missed · 1 excused");
+    expect(monthTally(monthGrid(weeks, "2026-11", NOW))).toBe("Weeks: 1 met · 1 missed");
+    expect(monthTally(monthGrid([], "2026-11", NOW))).toBe("");
   });
 
   it("steps months across a year", () => {
