@@ -1,7 +1,7 @@
 /**
  * The flats page (Persona 3 Reload look) against canned answers: signed out, a two-office commute result with both
  * route providers, the photo gallery, the per-site offers, the loading screen and reduced motion.
- * Screenshots land in screenshots/flats-p3r-*.png.
+ * Screenshots go to each test's output folder (test-results/), never into the repo.
  */
 import path from "node:path";
 import { test as base, expect, type Page } from "@playwright/test";
@@ -18,7 +18,7 @@ const test = base.extend<{ backend: Backend }>({
   },
 });
 
-const shot = (name: string) => path.join(__dirname, "..", "screenshots", `flats-p3r-${name}.png`);
+const shot = (name: string) => test.info().outputPath(`flats-p3r-${name}.png`);
 const today = new Date().toLocaleDateString("en-CA");
 const times = (login_min: number, logout_min: number) => ({ login_min, logout_min, ttt_min: Math.round((login_min + logout_min) / 2) });
 const person = (label: string, g: [number, number]) => ({ label, ...times(...g), by_provider: { google: times(...g) } });
@@ -128,6 +128,32 @@ for (const [name, size] of [["desktop", { width: 1440, height: 1000 }], ["phone"
   });
 }
 
+for (const [name, size] of [["1440", { width: 1440, height: 1000 }], ["390", { width: 390, height: 844 }]] as const) {
+  test(`flats: a hub restart mid-search keeps what was found, ${name}`, async ({ page, backend }) => {
+    await page.setViewportSize(size);
+    const sources = {
+      nobroker: { state: "done", areas_done: 4, areas_total: 4, listings: 6 },
+      magicbricks: { state: "failed", error: "blocked by the site", areas_total: 4 },
+      squareyards: { state: "fetching", area: "Agara", areas_done: 2, areas_total: 4, listings: 3 },
+    };
+    await signedIn(page);
+    let polls = 0;
+    await page.route("**/api/flats/search/j1", (r) =>
+      ++polls === 1 ? r.fulfill({ json: { status: "running", progress: [], sources, result: RESULT, error: null } }) : r.fulfill({ status: 404, json: { error: "Not found" } }),
+    );
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto(backend.origin + "/flats");
+    await commuteSearch(page);
+    await expect(page.getByText("The hub restarted during this search.")).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByRole("article", { name: "Riverview Towers" })).toBeVisible();
+    await expect(page.getByRole("complementary", { name: "Problems" }).getByText(/SquareYards – all areas:\s*stopped: the hub restarted/)).toBeVisible();
+    await page.getByRole("region", { name: "Results" }).evaluate((el) => el.scrollIntoView({ block: "start" }));
+    await page.evaluate(() => document.fonts.ready);
+    await page.waitForTimeout(700); // past the view wipe
+    await page.screenshot({ path: test.info().outputPath(`flats-restarted-${name}.png`) });
+  });
+}
+
 test("flats: the listing detail has the gallery and the price per site, cheapest first", async ({ page, backend }) => {
   await page.setViewportSize({ width: 1200, height: 1000 });
   await signedIn(page);
@@ -196,7 +222,7 @@ async function household(page: Page) {
     return r.fulfill({ json: { listings: pick } });
   });
 }
-const report = (name: string) => path.join(__dirname, "..", ".duo", "reports", "070", `${name}.png`);
+const report = (name: string) => test.info().outputPath(`${name}.png`);
 
 for (const [name, size] of [["desktop", { width: 1440, height: 1000 }], ["phone", { width: 390, height: 844 }]] as const) {
   test(`flats: household, counters, lists and undo, ${name}`, async ({ page, backend }) => {

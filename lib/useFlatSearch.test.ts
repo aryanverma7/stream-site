@@ -7,6 +7,8 @@ import {
   formatPrice,
   isNew,
   MAX_POLL_FAILS,
+  RESTARTED,
+  RESTARTED_EMPTY,
   pollDelay,
   retryText,
   safeStorage,
@@ -189,6 +191,105 @@ describe("useFlatSearch", () => {
     expect(result.current.error).toMatch(/Lost the search/);
     expect(result.current.sessionExpired).toBe(false);
     expect(polls()).toBe(1);
+  });
+
+  const PARTIAL = {
+    status: "running",
+    progress: [],
+    sources: {
+      nobroker: { state: "done", areas_done: 2, areas_total: 2, listings: 3 },
+      magicbricks: { state: "fetching", area: "Baner", areas_done: 1, areas_total: 2, listings: 4 },
+      squareyards: { state: "waiting" },
+    },
+    result: RESULT,
+    error: null,
+  };
+  const keptAfterRestart = (job: ReturnType<typeof useFlatSearch>["job"]) => {
+    expect(job?.result?.counts).toEqual(RESULT.counts);
+    expect(job?.sources?.nobroker.state).toBe("done");
+    expect(job?.sources?.magicbricks).toMatchObject({ state: "failed", error: "stopped: the hub restarted", listings: 4 });
+    expect(job?.sources?.squareyards).toMatchObject({ state: "failed", error: "stopped: the hub restarted" });
+    expect(job?.result?.errors).toEqual({ magicbricks: "stopped: the hub restarted", squareyards: "stopped: the hub restarted" });
+  };
+
+  it("on a 404 after earlier results, keeps them and says the hub restarted", async () => {
+    let n = 0;
+    const polls = pollWith(() =>
+      ++n === 1
+        ? Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(PARTIAL) })
+        : Promise.resolve({ ok: false, status: 404, json: notJson }),
+    );
+    const { result } = renderHook(() => useFlatSearch({ pollMs: 2 }));
+    await act(async () => {
+      await result.current.search();
+    });
+    await waitFor(() => expect(result.current.job?.status).toBe("failed"));
+    expect(result.current.error).toBe(RESTARTED);
+    expect(result.current.running).toBe(false);
+    keptAfterRestart(result.current.job);
+    expect(result.current.restarted).toBe(true);
+    expect(polls()).toBe(2);
+  });
+
+  it("on a 404 after only per-site progress (no result yet), keeps the site list but promises no flats", async () => {
+    let n = 0;
+    pollWith(() =>
+      ++n === 1
+        ? Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ ...PARTIAL, result: null }) })
+        : Promise.resolve({ ok: false, status: 404, json: notJson }),
+    );
+    const { result } = renderHook(() => useFlatSearch({ pollMs: 2 }));
+    await act(async () => {
+      await result.current.search();
+    });
+    await waitFor(() => expect(result.current.job?.status).toBe("failed"));
+    expect(result.current.error).toBe(RESTARTED_EMPTY);
+    expect(result.current.restarted).toBe(false);
+    expect(result.current.job?.result).toBeNull();
+    expect(result.current.job?.sources?.magicbricks).toMatchObject({ state: "failed", error: "stopped: the hub restarted" });
+    expect(result.current.job?.sources?.nobroker.state).toBe("done");
+  });
+
+  it.each([
+    [401, "Your session expired. Log in again.", true],
+    [400, "The hub refused the search (status 400). Search again.", false],
+  ])("a %i after earlier results ends the search with its own error, not the restart banner", async (code, message, expired) => {
+    let n = 0;
+    pollWith(() =>
+      ++n === 1
+        ? Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(PARTIAL) })
+        : Promise.resolve({ ok: false, status: code, json: notJson }),
+    );
+    const { result } = renderHook(() => useFlatSearch({ pollMs: 2 }));
+    await act(async () => {
+      await result.current.search();
+    });
+    await waitFor(() => expect(result.current.job?.status).toBe("failed"));
+    expect(result.current.error).toBe(message);
+    expect(result.current.sessionExpired).toBe(expired);
+    expect(result.current.restarted).toBe(false);
+  });
+
+  it("after MAX_POLL_FAILS failures with earlier results, keeps them and says the hub restarted", async () => {
+    vi.useFakeTimers();
+    try {
+      let n = 0;
+      pollWith(() =>
+        ++n === 1 ? Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(PARTIAL) }) : Promise.reject(new TypeError("Failed to fetch")),
+      );
+      const { result } = renderHook(() => useFlatSearch({ pollMs: 2 }));
+      await act(async () => {
+        await result.current.search();
+      });
+      await act(() => vi.advanceTimersByTimeAsync((MAX_POLL_FAILS + 1) * 15_000));
+      expect(result.current.job?.status).toBe("failed");
+      expect(result.current.error).toBe(RESTARTED);
+      expect(result.current.reconnecting).toBe(false);
+      expect(result.current.restarted).toBe(true);
+      keptAfterRestart(result.current.job);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("gives up after MAX_POLL_FAILS failures in a row", async () => {

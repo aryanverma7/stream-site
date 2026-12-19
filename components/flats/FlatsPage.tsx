@@ -48,6 +48,7 @@ export function errorLabel(k: string): string {
 
 /** A hub error in plain words: never a Python type name or a raw HTTP message. */
 export function plainReason(v: string): string {
+  if (/hub restarted/i.test(v)) return "stopped: the hub restarted";
   if (/timeout|timed out/i.test(v)) return "timed out";
   if (/\b5\d\d\b/.test(v)) return "site error";
   if (/block/i.test(v)) return "blocked by the site";
@@ -313,6 +314,7 @@ function Finder({ me }: { me: FlatMe }) {
               job={s.job}
               error={s.error}
               sessionExpired={s.sessionExpired}
+              restarted={s.restarted}
               reconnecting={s.reconnecting}
               mode={s.lastMode ?? s.query.mode}
               sort={sort}
@@ -842,7 +844,7 @@ function SourceRow({ name, s }: { name: string; s: SourceStatus }) {
     <li className={`p3r-src is-${s.state}`}>
       <span className="p3r-src-name">{siteName(name)}</span>
       <span className="p3r-src-state">
-        {STATE_WORD[s.state] ?? s.state}
+        {s.state === "failed" && s.error ? plainReason(s.error) : (STATE_WORD[s.state] ?? s.state)}
         {s.state === "fetching" && s.area ? ` ${s.area}` : ""}
       </span>
       <span className="p3r-src-bar" aria-hidden="true">
@@ -921,10 +923,11 @@ export function LoadingScreen({ progress, sources, reconnecting }: { progress: s
   );
 }
 
-function Results({
+export function Results({
   job,
   error,
   sessionExpired,
+  restarted,
   reconnecting,
   mode,
   sort,
@@ -942,6 +945,7 @@ function Results({
   job: FlatJob | null;
   error: string | null;
   sessionExpired: boolean;
+  restarted?: boolean;
   reconnecting: boolean;
   mode: FlatQuery["mode"];
   sort: SortKey | null;
@@ -959,7 +963,8 @@ function Results({
   const commute = !!job?.result?.offices?.length;
   if (!job) return <Empty text="No search yet." line="Set the city, areas and budget, then Search." action="Start a search" onAction={onSearch} />;
   if (job.status === "running") return <LoadingScreen progress={job.progress} sources={job.sources} reconnecting={reconnecting} />;
-  if (job.status === "failed" || !job.result) {
+  // A failed job shows its error, except the hub restart, which keeps what was found (with the banner below).
+  if ((job.status === "failed" && !restarted) || !job.result) {
     return (
       <section className="p3r-panel p3r-in" aria-label="Results">
         <p className="p3r-error" role="alert">
@@ -971,6 +976,13 @@ function Results({
             </>
           )}
         </p>
+        {job.status === "failed" && job.sources && (
+          <ul className="p3r-srcs" aria-label="Sites" style={{ marginTop: "0.75rem" }}>
+            {Object.entries(job.sources).map(([k, s]) => (
+              <SourceRow key={k} name={k} s={s} />
+            ))}
+          </ul>
+        )}
         {!sessionExpired && (
           <>
             <p className="p3r-note">Nothing was lost: change the search or run it again.</p>
