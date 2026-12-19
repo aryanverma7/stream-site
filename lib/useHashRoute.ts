@@ -9,18 +9,26 @@ import { useCallback, useMemo, useSyncExternalStore } from "react";
  */
 export type Route =
   | { view: "projects" | "home" | "fixes" | "storage" | "todo" | "quota" | "leave" }
+  /** `refId`: that reference reel opened (a search hit). */
+  | { view: "recommended"; refId?: number }
   | { view: "project"; projectId: number }
   | { view: "edit"; projectId: number; editId: number }
   /** `vsId`: side-by-side compare with that version on the right. */
   | { view: "iteration"; projectId: number; editId: number; iterationId: number; seekS?: number; vsId?: number };
 
 const TOP = { "": "projects", home: "home", fixes: "fixes", storage: "storage", todo: "todo", quota: "quota", leave: "leave" } as const;
+const RECOMMENDED = /^#\/recommended(?:\/(\d+))?$/;
 const NESTED = /^#\/p\/(\d+)(?:\/t\/(\d+)(?:\/v\/(\d+)(?:\/vs\/(\d+))?(?:@(\d+(?:\.\d+)?))?)?)?$/;
 
 /** Anything unrecognised is the projects list, never an error page. */
 export function parseHash(hash: string): Route {
   const top = hash.match(/^#?\/?(\w*)$/);
   if (top && Object.hasOwn(TOP, top[1])) return { view: TOP[top[1] as keyof typeof TOP] };
+  const rec = hash.match(RECOMMENDED);
+  if (rec) {
+    const refId = Number(rec[1]);
+    return rec[1] !== undefined && Number.isSafeInteger(refId) && refId > 0 ? { view: "recommended", refId } : { view: "recommended" };
+  }
   const m = hash.match(NESTED);
   if (!m) return { view: "projects" };
   const [projectId, editId, iterationId] = [m[1], m[2], m[3]].map(Number);
@@ -50,6 +58,8 @@ export function routeHash(route: Route): string {
       return `#/p/${route.projectId}/t/${route.editId}`;
     case "iteration":
       return `#/p/${route.projectId}/t/${route.editId}/v/${route.iterationId}${route.vsId ? `/vs/${route.vsId}` : ""}${route.seekS !== undefined ? `@${seconds(route.seekS)}` : ""}`;
+    case "recommended":
+      return route.refId ? `#/recommended/${route.refId}` : "#/recommended";
     default:
       return `#/${route.view}`;
   }

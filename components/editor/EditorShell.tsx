@@ -24,6 +24,7 @@ import { TodoView } from "./TodoView";
 import { StorageView } from "./StorageView";
 import { QuotaView } from "./QuotaView";
 import { LeaveView } from "./LeaveView";
+import { RecommendedView } from "./RecommendedView";
 import { Ransom } from "../Hero";
 import "./sec-theme.css";
 
@@ -53,6 +54,8 @@ function RouteView({ route, me }: { route: Route; me: EditorMe }) {
       return <QuotaView role={me.role} />;
     case "leave":
       return <LeaveView role={me.role} username={me.username} />;
+    case "recommended":
+      return <RecommendedView role={me.role} refId={route.refId} />;
     case "storage":
       return me.role === "admin" ? (
         <StorageView username={me.username} />
@@ -160,6 +163,7 @@ export function EditorShell({ transfers }: { transfers?: ReactNode }) {
     { label: "To-do", to: { view: "todo" } },
     { label: "Quota", to: { view: "quota" } },
     { label: "Leave", to: { view: "leave" } },
+    { label: "Recommended", to: { view: "recommended" } },
     ...(me?.role === "admin" ? [{ label: "Storage", to: { view: "storage" } as Route }] : []),
   ];
   const inProjects = ["projects", "project", "edit", "iteration"].includes(route.view);
