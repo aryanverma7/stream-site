@@ -48,9 +48,10 @@ describe("quota", () => {
     const { findByText, getAllByRole, getByText } = render(<QuotaView role="editor" />);
     expect(await findByText("16 Nov - 22 Nov")).toBeTruthy();
     expect(getAllByRole("row").filter((r) => r.querySelector("td.font-bold")).map((r) => r.textContent)).toEqual([
-      "23 Nov - 29 Nov1/24/10This week1 video, 6 reels & clips short",
-      "16 Nov - 22 Nov2/27/10Missed3 reels & clips short",
-      "9 Nov - 15 Nov3/210/10Met+1 video",
+      // The Videos / Reels & clips labels show only in the phone (stacked) layout.
+      "23 Nov - 29 NovVideos1/2Reels & clips4/10This week1 video, 6 reels & clips short",
+      "16 Nov - 22 NovVideos2/2Reels & clips7/10Missed3 reels & clips short",
+      "9 Nov - 15 NovVideos3/2Reels & clips10/10Met+1 video",
     ]);
     expect(getByText("Ace clutch").getAttribute("href")).toBe("#/p/3/t/5");
     expect(getByText(/1 of 2 past weeks missed/)).toBeTruthy();
