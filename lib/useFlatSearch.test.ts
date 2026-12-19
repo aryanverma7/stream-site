@@ -8,6 +8,7 @@ import {
   isNew,
   MAX_POLL_FAILS,
   RESTARTED,
+  RESTARTED_EMPTY,
   pollDelay,
   retryText,
   safeStorage,
@@ -228,6 +229,25 @@ describe("useFlatSearch", () => {
     keptAfterRestart(result.current.job);
     expect(result.current.restarted).toBe(true);
     expect(polls()).toBe(2);
+  });
+
+  it("on a 404 after only per-site progress (no result yet), keeps the site list but promises no flats", async () => {
+    let n = 0;
+    pollWith(() =>
+      ++n === 1
+        ? Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ ...PARTIAL, result: null }) })
+        : Promise.resolve({ ok: false, status: 404, json: notJson }),
+    );
+    const { result } = renderHook(() => useFlatSearch({ pollMs: 2 }));
+    await act(async () => {
+      await result.current.search();
+    });
+    await waitFor(() => expect(result.current.job?.status).toBe("failed"));
+    expect(result.current.error).toBe(RESTARTED_EMPTY);
+    expect(result.current.restarted).toBe(false);
+    expect(result.current.job?.result).toBeNull();
+    expect(result.current.job?.sources?.magicbricks).toMatchObject({ state: "failed", error: "stopped: the hub restarted" });
+    expect(result.current.job?.sources?.nobroker.state).toBe("done");
   });
 
   it.each([

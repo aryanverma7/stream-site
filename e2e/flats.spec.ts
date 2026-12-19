@@ -1,7 +1,7 @@
 /**
  * The flats page (Persona 3 Reload look) against canned answers: signed out, a two-office commute result with both
  * route providers, the photo gallery, the per-site offers, the loading screen and reduced motion.
- * Screenshots land in screenshots/flats-p3r-*.png.
+ * Screenshots go to each test's output folder (test-results/), never into the repo.
  */
 import path from "node:path";
 import { test as base, expect, type Page } from "@playwright/test";
@@ -18,7 +18,7 @@ const test = base.extend<{ backend: Backend }>({
   },
 });
 
-const shot = (name: string) => path.join(__dirname, "..", "screenshots", `flats-p3r-${name}.png`);
+const shot = (name: string) => test.info().outputPath(`flats-p3r-${name}.png`);
 const today = new Date().toLocaleDateString("en-CA");
 const times = (login_min: number, logout_min: number) => ({ login_min, logout_min, ttt_min: Math.round((login_min + logout_min) / 2) });
 const person = (label: string, g: [number, number]) => ({ label, ...times(...g), by_provider: { google: times(...g) } });
@@ -222,7 +222,7 @@ async function household(page: Page) {
     return r.fulfill({ json: { listings: pick } });
   });
 }
-const report = (name: string) => path.join(__dirname, "..", ".duo", "reports", "070", `${name}.png`);
+const report = (name: string) => test.info().outputPath(`${name}.png`);
 
 for (const [name, size] of [["desktop", { width: 1440, height: 1000 }], ["phone", { width: 390, height: 844 }]] as const) {
   test(`flats: household, counters, lists and undo, ${name}`, async ({ page, backend }) => {

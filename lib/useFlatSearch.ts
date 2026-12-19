@@ -290,6 +290,7 @@ export const MAX_POLL_FAILS = 20;
 
 export const RESTARTED =
   "The hub restarted during this search. These are the flats found before it stopped; search again for the rest.";
+export const RESTARTED_EMPTY = "The hub restarted before any flats came in. Search again.";
 const STOPPED = "stopped: the hub restarted";
 
 /**
@@ -408,8 +409,8 @@ export function useFlatSearch({ pollMs = 2000, storage = safeStorage() }: { poll
         if (!kept) return end(message);
         setReconnecting(false);
         setSessionExpired(false);
-        setError(RESTARTED);
-        setRestarted(true);
+        setError(kept.result ? RESTARTED : RESTARTED_EMPTY);
+        setRestarted(!!kept.result);
         setJob(kept);
       };
       let fails = 0;
