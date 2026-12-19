@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState, type KeyboardEvent } from "react";
 import { addDays, dayLabel, today, type QuotaWeek } from "@/lib/useQuota";
 
 type DayStatus = QuotaWeek["status"] | "none";
@@ -99,11 +99,24 @@ export function QuotaCalendar({ weeks, startWeek, now = today() }: { weeks: Quot
   const firstMonth = startWeek.slice(0, 7) < last ? startWeek.slice(0, 7) : last;
   const [month, setMonth] = useState(last);
   const [picked, setPicked] = useState<CalDay | null>(null);
+  const [focus, setFocus] = useState(now);
+  const grid = useRef<HTMLDivElement>(null);
   const rows = monthGrid(weeks, month, now);
   const tally = monthTally(rows);
   const go = (n: number) => {
     setMonth(addMonths(month, n));
     setPicked(null);
+  };
+  // Roving tabindex: the grid is one Tab stop; arrows move a day (left/right) or a week (up/down) within the month.
+  const lastDay = addDays(`${addMonths(month, 1)}-01`, -1);
+  const active = focus.slice(0, 7) === month ? focus : now.slice(0, 7) === month ? now : `${month}-01`;
+  const onKey = (e: KeyboardEvent) => {
+    const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    const next = addDays(active, step);
+    const to = next < `${month}-01` ? `${month}-01` : next > lastDay ? lastDay : next;
+    grid.current?.querySelector<HTMLButtonElement>(`[data-date="${to}"]`)?.focus();
   };
   const title = new Date(`${month}-01T00:00:00Z`).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
 
@@ -121,7 +134,7 @@ export function QuotaCalendar({ weeks, startWeek, now = today() }: { weeks: Quot
           ›
         </button>
       </div>
-      <div className="mx-auto max-w-md space-y-1 md:max-w-[640px]">
+      <div ref={grid} onKeyDown={onKey} className="mx-auto max-w-md space-y-1 md:max-w-[640px]">
         <div aria-hidden className="label grid grid-cols-7 gap-1 text-center text-xs text-dim md:text-sm">
           {["M", "T", "W", "T", "F", "S", "S"].map((d, i) => (
             <span key={i}>{d}</span>
@@ -134,6 +147,9 @@ export function QuotaCalendar({ weeks, startWeek, now = today() }: { weeks: Quot
                 <button
                   key={d.date}
                   type="button"
+                  data-date={d.date}
+                  tabIndex={d.date === active ? 0 : -1}
+                  onFocus={() => setFocus(d.date)}
                   title={dayText(d)}
                   aria-label={dayText(d)}
                   aria-pressed={picked?.date === d.date}
@@ -160,7 +176,7 @@ export function QuotaCalendar({ weeks, startWeek, now = today() }: { weeks: Quot
         ))}
       </div>
       <p className="min-h-5 text-sm" aria-live="polite">
-        {picked ? dayText(picked) : <span className="text-dim">Tap a day to see what was uploaded.</span>}
+        {picked ? dayText(picked) : <span className="text-dim">Tap a day to see what was uploaded (arrow keys move between days).</span>}
       </p>
       <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-dim" aria-label="Legend">
         {(["met", "missed", "excused", "in_progress", "none"] as const).map((s) => (
@@ -171,6 +187,9 @@ export function QuotaCalendar({ weeks, startWeek, now = today() }: { weeks: Quot
         ))}
         <li className="flex items-center gap-1.5">
           <span className="min-w-4 bg-phosphor px-0.5 text-center leading-4 font-bold text-ink">2</span>Finals uploaded
+        </li>
+        <li className="flex items-center gap-1.5">
+          <span aria-hidden className="inline-block h-4 w-4 bg-bezel-2" />Today
         </li>
         <li className="flex items-center gap-1.5">
           <span className="font-bold text-amber">L</span>Leave

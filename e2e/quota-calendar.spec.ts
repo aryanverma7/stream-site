@@ -59,5 +59,13 @@ for (const width of [1440, 390]) {
     await settle();
     await cal.screenshot({ path: test.info().outputPath(`quota-calendar-nov-${width}.png`) });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    // Every week's status chip sits fully on screen (stacked rows on a phone, the table on a desk), and the week list never scrolls sideways.
+    for (const chip of await page.locator("tbody tr:first-child td:nth-child(4) span").all()) {
+      const box = (await chip.boundingBox())!;
+      expect(box.x + box.width).toBeLessThanOrEqual(width);
+    }
+    const table = page.locator("table");
+    expect(await table.evaluate((t) => t.parentElement!.scrollWidth <= t.parentElement!.clientWidth)).toBe(true);
+    if (width === 390) await page.screenshot({ path: test.info().outputPath("quota-page-390-full.png"), fullPage: true });
   });
 }

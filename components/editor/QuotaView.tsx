@@ -454,9 +454,10 @@ export function QuotaView({ role }: { role: "admin" | "editor" }) {
           )}
 
           <QuotaCalendar weeks={quota.weeks} startWeek={quota.start_week} />
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[34rem] text-left text-sm">
-              <thead className="label text-xs text-dim">
+          {/* Below 640px each week stacks (dates + status, then counts) so nothing scrolls sideways. */}
+          <div className="sm:overflow-x-auto">
+            <table className="block w-full text-left text-sm sm:table sm:min-w-[34rem]">
+              <thead className="label hidden text-xs text-dim sm:table-header-group">
                 <tr>
                   <th className="px-2 py-2">Week</th>
                   <th className="px-2 py-2">Videos</th>
@@ -466,9 +467,9 @@ export function QuotaView({ role }: { role: "admin" | "editor" }) {
                 </tr>
               </thead>
               {quota.weeks.map((w) => (
-                <tbody key={w.week} className="border-t-2 border-seam">
-                  <tr>
-                    <td className="px-2 py-2 font-bold">
+                <tbody key={w.week} className="block border-t-2 border-seam sm:table-row-group">
+                  <tr className="grid grid-cols-2 items-center sm:table-row">
+                    <td className="order-1 px-2 py-2 font-bold">
                       {weekLabel(w.week)}
                       {!!w.leave_days && (
                         <span className="block text-xs font-normal text-dim">
@@ -476,21 +477,23 @@ export function QuotaView({ role }: { role: "admin" | "editor" }) {
                         </span>
                       )}
                     </td>
-                    <td className="px-2 py-2 osd text-lg">
+                    <td className="order-3 px-2 py-1 osd text-lg sm:py-2">
+                      <span className="label mr-1 text-xs text-dim sm:hidden">Videos</span>
                       {w.done.videos}/{w.target.videos}
                     </td>
-                    <td className="px-2 py-2 osd text-lg">
+                    <td className="order-3 px-2 py-1 osd text-lg sm:py-2">
+                      <span className="label mr-1 text-xs text-dim sm:hidden">Reels & clips</span>
                       {w.done.reels}/{w.target.reels}
                     </td>
-                    <td className="px-2 py-2">
+                    <td className="order-2 justify-self-end px-2 py-2">
                       <StatusChip status={w.status} />
                     </td>
-                    <td className={`px-2 py-2 ${w.status === "missed" ? "text-rec" : "text-dim"}`}>
+                    <td className={`order-3 col-span-2 px-2 py-1 sm:py-2 ${w.status === "missed" ? "text-rec" : "text-dim"}`}>
                       {w.status === "excused" && w.note ? w.note : gap(w)}
                     </td>
                   </tr>
-                  <tr>
-                    <td colSpan={5} className="px-2 pb-3">
+                  <tr className="block sm:table-row">
+                    <td colSpan={5} className="block px-2 pb-3 sm:table-cell">
                       {w.segments?.map((s, n) => (
                         <p key={n} className="text-xs">
                           {w.segments!.length > 1 && <span className="text-dim">{s.name} ({s.days} days): </span>}

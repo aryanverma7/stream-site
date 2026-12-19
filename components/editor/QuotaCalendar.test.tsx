@@ -83,4 +83,30 @@ describe("QuotaCalendar", () => {
     expect(screen.getAllByText("10 Nov: Met. 2 Finals: A, B.").length).toBe(1);
     expect(screen.getByText("Week of 16 Nov: Missed")).toBeTruthy();
   });
+
+  it("is one Tab stop; arrows move a day or a week, clamped to the month", () => {
+    const { container } = render(<QuotaCalendar weeks={weeks} startWeek="2026-11-09" now={NOW} />);
+    const stops = () => [...container.querySelectorAll<HTMLButtonElement>("[data-date]")].filter((b) => b.tabIndex === 0).map((b) => b.dataset.date);
+    expect(stops()).toEqual([NOW]);
+    const key = (k: string) => fireEvent.keyDown(document.activeElement!, { key: k });
+    (container.querySelector(`[data-date="${NOW}"]`) as HTMLButtonElement).focus();
+    key("ArrowRight");
+    expect((document.activeElement as HTMLElement).dataset.date).toBe("2026-11-26");
+    key("ArrowUp");
+    expect((document.activeElement as HTMLElement).dataset.date).toBe("2026-11-19");
+    key("ArrowLeft");
+    expect((document.activeElement as HTMLElement).dataset.date).toBe("2026-11-18");
+    expect(stops()).toEqual(["2026-11-18"]);
+    key("ArrowUp");
+    key("ArrowUp");
+    key("ArrowUp");
+    expect((document.activeElement as HTMLElement).dataset.date).toBe("2026-11-01");
+    key("ArrowDown");
+    expect((document.activeElement as HTMLElement).dataset.date).toBe("2026-11-08");
+  });
+
+  it("explains today's shading in the legend", () => {
+    render(<QuotaCalendar weeks={weeks} startWeek="2026-11-09" now={NOW} />);
+    expect(screen.getByRole("list", { name: "Legend" }).textContent).toContain("Today");
+  });
 });
