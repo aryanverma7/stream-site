@@ -288,6 +288,25 @@ function loadQuery(storage: Storage | undefined): FlatQuery {
 /** Failed polls in a row (network errors, 5xx) after which the job is given up. */
 export const MAX_POLL_FAILS = 20;
 
+export const RESTARTED =
+  "The hub restarted during this search. These are the flats found before it stopped; search again for the rest.";
+const STOPPED = "stopped: the hub restarted";
+
+/**
+ * A job the hub lost mid-search (restart, or out of reach for good), kept as far as it got: unfinished sources are
+ * marked stopped (in `sources` and, when there is a result, in its `errors`). Null when it had nothing to keep.
+ */
+export function stoppedJob(j: FlatJob | null): FlatJob | null {
+  if (!j || (!j.result && !j.sources)) return null;
+  const open = (s: SourceStatus) => s.state === "waiting" || s.state === "fetching";
+  const sources = j.sources && Object.fromEntries(
+    Object.entries(j.sources).map(([k, s]) => [k, open(s) ? { ...s, state: "failed" as const, error: STOPPED } : s]),
+  );
+  const stopped = Object.keys(j.sources ?? {}).filter((k) => open(j.sources![k]));
+  const result = j.result && { ...j.result, errors: { ...j.result.errors, ...Object.fromEntries(stopped.map((k) => [k, STOPPED])) } };
+  return { ...j, status: "failed", sources, result };
+}
+
 /** Wait before the next poll after `fails` failed polls in a row: doubling, at most 15 s. */
 export const pollDelay = (pollMs: number, fails: number) => Math.min(pollMs * 2 ** fails, 15_000);
 
@@ -375,11 +394,21 @@ export function useFlatSearch({ pollMs = 2000, storage = safeStorage() }: { poll
   const poll = useCallback(
     async (id: string, me: number) => {
       const stale = () => !alive.current || gen.current !== me;
+      let got: FlatJob | null = null; // the last job this poll received
       const end = (message: string, expired = false) => {
         setReconnecting(false);
         setSessionExpired(expired);
         setError(message);
         setJob((j) => (j ? { ...j, status: "failed" } : j));
+      };
+      /** The hub lost the job: keep what it had sent, or say so plainly when it sent nothing yet. */
+      const lost = (message: string) => {
+        const kept = stoppedJob(got);
+        if (!kept) return end(message);
+        setReconnecting(false);
+        setSessionExpired(false);
+        setError(RESTARTED);
+        setJob(kept);
       };
       let fails = 0;
       for (;;) {
@@ -396,15 +425,16 @@ export function useFlatSearch({ pollMs = 2000, storage = safeStorage() }: { poll
         if (stale()) return;
         const status = res?.status ?? 0;
         if (status === 401 || status === 403 || res?.redirected) return end("Your session expired. Log in again.", true);
-        if (status === 404) return end("Lost the search (the server no longer knows it). Search again.");
+        if (status === 404) return lost("Lost the search (the server no longer knows it). Search again.");
         if (status >= 400 && status < 500) return end(`The hub refused the search (status ${status}). Search again.`);
         if (!res?.ok || !body || typeof body.status !== "string") {
-          if (++fails >= MAX_POLL_FAILS) return end("Lost touch with the hub for too long. Search again.");
+          if (++fails >= MAX_POLL_FAILS) return lost("Lost touch with the hub for too long. Search again.");
           setReconnecting(true);
           continue;
         }
         fails = 0;
         setReconnecting(false);
+        got = body;
         setJob(body);
         if (body.status !== "running") return;
       }
