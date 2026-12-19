@@ -59,6 +59,8 @@ export interface QuotaWeek {
   done_minutes?: number;
   /** Editor leave days that week (targets scaled by (7 - n)/7). */
   leave_days?: number;
+  /** The leave days themselves, local YYYY-MM-DD (stream-backend task 138; older backends leave it out). */
+  leave_dates?: string[];
 }
 
 /** GET /quota, as editor_quota.summary returns it: weeks newest first, from the start week. */

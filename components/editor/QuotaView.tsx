@@ -22,6 +22,7 @@ import {
   type QuotaWeek,
 } from "@/lib/useQuota";
 import { useAsk } from "./AskDialog";
+import { QuotaCalendar } from "./QuotaCalendar";
 
 const btn = "menu-pop label border-2 border-phosphor bg-ink px-3 py-1.5 text-xs text-phosphor hover:bg-phosphor hover:text-ink disabled:opacity-40";
 const field = "border-2 border-seam bg-ink px-2 py-1 text-sm focus:border-phosphor focus:outline-none";
@@ -452,6 +453,7 @@ export function QuotaView({ role }: { role: "admin" | "editor" }) {
             />
           )}
 
+          <QuotaCalendar weeks={quota.weeks} startWeek={quota.start_week} />
           <div className="overflow-x-auto">
             <table className="w-full min-w-[34rem] text-left text-sm">
               <thead className="label text-xs text-dim">
