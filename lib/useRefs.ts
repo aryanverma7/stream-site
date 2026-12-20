@@ -24,6 +24,7 @@ export type Ref = {
   added_by: string;
   created_at: number;
   status: "live" | "archived" | "deleting";
+  folder?: string | null;
   watched_at: number | null;
   watched_pct: number;
   last_played_at: number | null;
@@ -31,7 +32,10 @@ export type Ref = {
   visible_s?: number;
 };
 
-export type RefFilter = { q: string; game: string; tag: string; status: "live" | "archived" };
+/** `folder` "" is every folder; the backend matches a folder name case-insensitively. */
+export type RefFilter = { q: string; game: string; tag: string; status: "live" | "archived"; folder: string };
+export type RefFolder = { name: string; count: number };
+export const FOLDER_MAX = 40;
 
 /** The backend refuses an Instagram link with no length when it cannot read one itself. */
 export const TYPE_LENGTH = "Could not read this reel's length: type it in seconds";
@@ -80,22 +84,34 @@ export function useRefs(filter: RefFilter) {
   const [error, setError] = useState<string | null>(null);
   const [nonce, setNonce] = useState(0);
   const reload = useCallback(() => setNonce((n) => n + 1), []);
-  const { q, game, tag, status } = filter;
+  const [folders, setFolders] = useState<RefFolder[]>([]);
+  const { q, game, tag, status, folder } = filter;
 
   useEffect(() => {
     let live = true;
-    const qs = new URLSearchParams({ q, game, tag, status });
+    const qs = new URLSearchParams({ q, game, tag, status, folder });
     editorApi<{ refs: Ref[] }>(`/refs?${qs}`)
       .then((d) => live && (setRefs(d.refs), setError(null)))
       .catch((e: Error) => live && setError(e.message));
     return () => {
       live = false;
     };
-  }, [q, game, tag, status, nonce]);
+  }, [q, game, tag, status, folder, nonce]);
+
+  // counts change on a move, archive or delete, all of which reload; an older backend has no route, so no folders
+  useEffect(() => {
+    let live = true;
+    editorApi<{ folders: RefFolder[] }>("/refs/folders")
+      .then((d) => live && setFolders(d.folders))
+      .catch(() => live && setFolders([]));
+    return () => {
+      live = false;
+    };
+  }, [nonce]);
 
   /** A changed ref replaces its row in place, so a report never reorders or refetches the list. */
   const put = useCallback((r: Ref) => setRefs((list) => list?.map((x) => (x.id === r.id ? r : x)) ?? list), []);
-  return { refs, error, reload, put };
+  return { refs, folders, error, reload, put };
 }
 
 export const refApi = {
@@ -114,6 +130,9 @@ export const refApi = {
   view: (id: number, play_pressed: boolean, visible_s: number) =>
     editorApi<Ref>(`/refs/${id}/view`, { method: "POST", body: { play_pressed, visible_s } }),
   archive: (id: number, on: boolean) => editorApi<Ref>(`/refs/${id}/${on ? "archive" : "unarchive"}`, { method: "POST" }),
+  /** `null` takes it out of its folder. */
+  setFolder: (id: number, folder: string | null) =>
+    editorApi<Ref>(`/refs/${id}/folder`, { method: "POST", body: { folder } }),
   remove: (id: number) => editorApi(`/refs/${id}`, { method: "DELETE" }),
   mediaLink: (id: number) => editorApi<{ url: string; auth?: "backend" | "own_google"; access_token?: string }>(`/refs/${id}/media-link`),
 };

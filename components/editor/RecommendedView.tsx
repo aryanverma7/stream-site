@@ -12,6 +12,7 @@ import {
   playedStep,
   refApi,
   REF_MAX_BYTES,
+  FOLDER_MAX,
   TYPE_LENGTH,
   useRefs,
   watchText,
@@ -306,6 +307,7 @@ function RefCard({
   onOpen,
   onChange,
   onGone,
+  onMoved,
   onTag,
 }: {
   r: Ref;
@@ -314,6 +316,7 @@ function RefCard({
   onOpen: (open: boolean) => void;
   onChange: (r: Ref) => void;
   onGone: () => void;
+  onMoved: () => void;
   onTag: (t: string) => void;
 }) {
   const ask = useAsk();
@@ -328,6 +331,14 @@ function RefCard({
       setError((e as Error).message);
     }
   };
+  const [moving, setMoving] = useState(false);
+  const [folder, setFolder] = useState("");
+  const move = (to: string | null) =>
+    act(async () => {
+      onChange(await refApi.setFolder(r.id, to));
+      setMoving(false);
+      onMoved();
+    });
   const link = r.kind === "file" ? null : (r.source_url ?? r.url);
   return (
     <li
@@ -347,6 +358,12 @@ function RefCard({
         {r.duration_s ? (
           <span className="text-xs text-dim">{formatTime(r.duration_s)}</span>
         ) : null}
+        {r.folder && (
+          <span className="label border border-phosphor px-2 py-0.5 text-[10px] text-phosphor">
+            <span className="sr-only">Folder: </span>
+            {r.folder}
+          </span>
+        )}
         <span
           className={`ml-auto text-sm font-bold ${r.watched_at ? "text-phosphor" : "text-rec"}`}
         >
@@ -404,30 +421,75 @@ function RefCard({
           >
             {archived ? "Unarchive" : "Archive"}
           </BusyButton>
-          <BusyButton
+          <button
+            type="button"
             disabled={locked}
             aria-describedby={locked ? `ref-${r.id}-lock` : undefined}
-            onClick={() =>
-              act(async () => {
-                if (
-                  !(await ask.confirm({
-                    title: `Delete "${r.title}"?`,
-                    message: "It is gone for good, file included.",
-                    confirmLabel: "Delete",
-                    danger: true,
-                  }))
-                )
-                  return;
-                await refApi.remove(r.id);
-                onGone();
-              })
-            }
+            aria-expanded={moving}
+            onClick={() => (setMoving(!moving), setFolder(r.folder ?? ""))}
             className={btn}
           >
-            Delete
-          </BusyButton>
+            Move to folder
+          </button>
+          {role === "admin" && (
+            <BusyButton
+              onClick={() =>
+                act(async () => {
+                  if (
+                    !(await ask.confirm({
+                      title: `Delete "${r.title}"?`,
+                      message: "It is gone for good, file included.",
+                      confirmLabel: "Delete",
+                      danger: true,
+                    }))
+                  )
+                    return;
+                  await refApi.remove(r.id);
+                  onGone();
+                })
+              }
+              className={btn}
+            >
+              Delete
+            </BusyButton>
+          )}
         </span>
       </div>
+      {moving && !locked && (
+        <form
+          aria-label={`Move "${r.title}" to a folder`}
+          className="flex flex-wrap items-end gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void move(folder.trim());
+          }}
+        >
+          <label className="min-w-[10rem] flex-1 space-y-1 text-xs text-dim">
+            <span className="label block">Folder</span>
+            <input
+              required
+              list="ref-folders"
+              maxLength={FOLDER_MAX}
+              placeholder="New or existing folder"
+              value={folder}
+              onChange={(e) => setFolder(e.target.value)}
+              className={field}
+            />
+          </label>
+          <button type="submit" disabled={!folder.trim()} className={btn}>
+            Save
+          </button>
+          {r.folder && (
+            <button
+              type="button"
+              onClick={() => void move(null)}
+              className={btn}
+            >
+              Remove from folder
+            </button>
+          )}
+        </form>
+      )}
       {error && (
         <p role="alert" className="text-sm text-rec">
           {error}
@@ -662,10 +724,33 @@ export function RecommendedView({
     game: "",
     tag: "",
     status: "live",
+    folder: "",
   });
   const [typed, setTyped] = useState("");
   const [adding, setAdding] = useState(false);
-  const { refs, error, reload, put } = useRefs(filter);
+  const { refs, folders, error, reload, put } = useRefs(filter);
+  const shelves = [
+    {
+      key: "all",
+      label: "All",
+      on: filter.status === "live" && !filter.folder,
+      set: { status: "live" as const, folder: "" },
+    },
+    ...folders.map((f) => ({
+      key: `f-${f.name}`,
+      label: `${f.name} (${f.count})`,
+      on:
+        filter.status === "live" &&
+        filter.folder.toLowerCase() === f.name.toLowerCase(),
+      set: { status: "live" as const, folder: f.name },
+    })),
+    {
+      key: "archived",
+      label: "Archived",
+      on: filter.status === "archived",
+      set: { status: "archived" as const, folder: "" },
+    },
+  ];
   const [games, setGames] = useState<string[]>([]);
   const open = refId ?? null;
   const setOpen = (id: number | null) =>
@@ -700,7 +785,7 @@ export function RecommendedView({
       <p className="text-sm text-dim">
         {role === "admin"
           ? "Reels for your editor to learn from. Each shows whether they have watched it through."
-          : "Reels to learn from. Watch each one through; then you can archive it."}
+          : "Reels to learn from. Watch each one through; then you can archive it or move it to a folder."}
         {refs &&
           filter.status === "live" &&
           unseen > 0 &&
@@ -719,6 +804,24 @@ export function RecommendedView({
           {adding && <AddRef games={games} onAdded={reload} />}
         </div>
       )}
+      <div role="group" aria-label="Folders" className="flex flex-wrap gap-2">
+        {shelves.map((s) => (
+          <button
+            key={s.key}
+            type="button"
+            aria-pressed={s.on}
+            onClick={() => setFilter({ ...filter, ...s.set })}
+            className={`menu-pop label px-3 py-1.5 text-sm ${s.on ? "menu-on" : "border-2 border-phosphor"}`}
+          >
+            {s.label}
+          </button>
+        ))}
+      </div>
+      <datalist id="ref-folders">
+        {folders.map((f) => (
+          <option key={f.name} value={f.name} />
+        ))}
+      </datalist>
       <div className="flex flex-wrap items-end gap-3">
         <label className="min-w-[12rem] flex-1 space-y-1 text-xs text-dim">
           <span className="label block">Search</span>
@@ -745,25 +848,6 @@ export function RecommendedView({
             ))}
           </select>
         </label>
-        <fieldset className="flex gap-2">
-          <legend className="label mb-1 text-xs text-dim">Show</legend>
-          {(["live", "archived"] as const).map((s) => (
-            <label
-              key={s}
-              className={`menu-pop label cursor-pointer px-3 py-1.5 text-sm ${filter.status === s ? "menu-on" : "border-2 border-phosphor"}`}
-            >
-              <input
-                type="radio"
-                name="ref-status"
-                value={s}
-                checked={filter.status === s}
-                onChange={() => setFilter({ ...filter, status: s })}
-                className="sr-only"
-              />
-              {s === "live" ? "Current" : "Archived"}
-            </label>
-          ))}
-        </fieldset>
         {filter.tag && (
           <button
             type="button"
@@ -785,7 +869,7 @@ export function RecommendedView({
       )}
       {refs && refs.length === 0 && (
         <p className="text-sm text-dim">
-          {filter.q || filter.game || filter.tag
+          {filter.q || filter.game || filter.tag || filter.folder
             ? "No reels match."
             : filter.status === "archived"
               ? "Nothing archived."
@@ -808,6 +892,7 @@ export function RecommendedView({
                 if (open === r.id) setOpen(null);
                 reload();
               }}
+              onMoved={reload}
               onTag={(t) => setFilter({ ...filter, tag: t })}
             />
           ))}
