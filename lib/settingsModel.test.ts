@@ -31,7 +31,19 @@ describe("groupBySection", () => {
   it("drops empty sections and keeps section order", () => {
     const g = groupBySection(schema);
     expect(g.map((s) => s.section)).toEqual(["B", "A"]);
-    expect(g[1].keys).toEqual(["a_key", "z_key"]);
+    expect(g[1].keys).toEqual(["z_key", "a_key"]);
+  });
+  it("keeps schema order, not label order, and puts custom keys after, A-Z", () => {
+    const g = groupBySection({
+      sections: ["Other"],
+      fields: {
+        zeta_custom: f({ label: "zeta_custom", section: "Other" }),
+        second: f({ label: "Apple", section: "Other", description: "d" }),
+        alpha_custom: f({ label: "alpha_custom", section: "Other" }),
+        first: f({ label: "Zebra", section: "Other", description: "d" }),
+      },
+    });
+    expect(g[0].keys).toEqual(["second", "first", "alpha_custom", "zeta_custom"]);
   });
 });
 
