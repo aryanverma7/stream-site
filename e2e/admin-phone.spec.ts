@@ -1,6 +1,6 @@
 /**
  * The admin dashboard fits a phone (task 151): every tab at 390 has no horizontal scroll,
- * and every tab at 1440 is screenshotted to check the desktop look is unchanged.
+ * and every tab at 1440 is screenshotted (test-results/admin-phone/) for a manual look; only the 390 fit is asserted.
  * Screenshots land in test-results/admin-phone/.
  */
 import path from "node:path";
