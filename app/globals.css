@@ -226,7 +226,8 @@ button.wallpaper:active:not(:disabled) { transform: skewX(-8deg) scale(0.97); }
 /* View change: the new view slams in and a red slash wipes across it.
    The wipe is a background moved inside the element's own box (no
    overflow), never takes pointer events, and runs once. */
-@keyframes wipe-across { from { background-position: 100% 0; } to { background-position: 0 0; } }
+/* Hidden once done: on a tall, narrow view (a phone) the 110deg stripes reach into the box at the end. */
+@keyframes wipe-across { from { background-position: 100% 0; } to { background-position: 0 0; visibility: hidden; } }
 .wipe { position: relative; }
 .wipe::after {
   content: "";

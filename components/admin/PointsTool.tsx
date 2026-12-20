@@ -37,7 +37,7 @@ export function PointsTool() {
             value={username}
             onChange={(e) => setUsername(e.target.value)}
             placeholder="username"
-            className="flex-1 border-2 border-seam bg-ink px-3 py-2 text-sm text-phosphor hover:border-dim focus:border-phosphor focus:outline-none"
+            className="min-w-0 flex-1 border-2 border-seam bg-ink px-3 py-2 text-sm text-phosphor hover:border-dim focus:border-phosphor focus:outline-none"
           />
           <button
             type="button"
@@ -70,7 +70,7 @@ export function PointsTool() {
             value={grantUsername}
             onChange={(e) => setGrantUsername(e.target.value)}
             placeholder="username"
-            className="flex-1 border-2 border-seam bg-ink px-3 py-2 text-sm text-phosphor hover:border-dim focus:border-phosphor focus:outline-none"
+            className="min-w-0 flex-1 border-2 border-seam bg-ink px-3 py-2 text-sm text-phosphor hover:border-dim focus:border-phosphor focus:outline-none"
           />
           <input
             type="number"

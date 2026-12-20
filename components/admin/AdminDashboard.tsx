@@ -57,14 +57,14 @@ export function AdminDashboard() {
 
   return (
     <div className="flex min-h-screen flex-col bg-ink text-phosphor">
-      <header className="wallpaper relative flex items-center justify-between gap-4 border-b-4 border-ink px-4 py-3 sm:px-6">
-        <div className="flex items-center gap-3">
-          <h1 className="text-3xl">
+      <header className="wallpaper relative flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b-4 border-ink px-4 py-3 sm:px-6">
+        <div className="flex shrink-0 items-center gap-3">
+          <h1 className="text-2xl sm:text-3xl">
             <Ransom text="DualBladeX" />
           </h1>
           <span className="tag hidden bg-ink text-sm text-phosphor sm:inline-block">Control room</span>
         </div>
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-4">
           <a href="/editor" className="menu-pop label px-2 py-1 text-xs hover:bg-ink hover:text-phosphor">
             Editor app
           </a>
