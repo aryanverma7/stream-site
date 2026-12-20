@@ -18,14 +18,18 @@ export type NewField = { key: string; type: FieldType; section: string; value: u
 
 const KEY_RE = /^[a-z][a-z0-9_]*$/;
 
+// A key the backend has no FIELDS entry for comes with its own name as label and no description.
+const isCustom = (schema: Schema, k: string) =>
+  schema.fields[k].label === k && !schema.fields[k].description;
+
+/** Each section's keys in the schema's own order (the backend's FIELDS order), custom keys after, A-Z. */
 export function groupBySection(schema: Schema): { section: string; keys: string[] }[] {
   return schema.sections
-    .map((section) => ({
-      section,
-      keys: Object.keys(schema.fields)
-        .filter((k) => schema.fields[k].section === section)
-        .sort((a, b) => schema.fields[a].label.localeCompare(schema.fields[b].label)),
-    }))
+    .map((section) => {
+      const keys = Object.keys(schema.fields).filter((k) => schema.fields[k].section === section);
+      const custom = keys.filter((k) => isCustom(schema, k)).sort((a, b) => a.localeCompare(b));
+      return { section, keys: [...keys.filter((k) => !isCustom(schema, k)), ...custom] };
+    })
     .filter((g) => g.keys.length > 0);
 }
 
