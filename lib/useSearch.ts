@@ -4,8 +4,9 @@ import { useEffect, useState } from "react";
 import { editorApi } from "./editorApi";
 
 export type Hit = {
-  /** a transcript hit has no comment; its start_s is the line's start */
-  kind: "comment" | "reply" | "transcript";
+  /** a transcript hit has no comment; its start_s is the line's start. A "reference" hit is a recommended reel (ref_id) and has no version fields. */
+  kind: "comment" | "reply" | "transcript" | "reference";
+  ref_id?: number;
   comment_id: number | null;
   iteration_id: number;
   edit_id: number;

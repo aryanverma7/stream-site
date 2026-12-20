@@ -8,6 +8,10 @@ import { formatTime } from "@/lib/timecode";
 import { isTyping } from "@/lib/isTyping";
 
 const go = (h: Hit) => {
+  if (h.kind === "reference") {
+    window.location.hash = routeHash({ view: "recommended", refId: h.ref_id });
+    return;
+  }
   window.location.hash = routeHash({
     view: "iteration",
     projectId: h.project_id,
@@ -107,7 +111,7 @@ export function SearchBox() {
           {error && <li className="px-3 py-2 text-sm text-rec">{error}</li>}
           {!loading && !error && hits.length === 0 && <li className="px-3 py-2 text-sm text-dim">No matches</li>}
           {shown.map((h, i) => (
-            <li key={`${h.kind}-${h.comment_id ?? h.iteration_id}-${h.start_s}-${h.snippet}`} id={optionId(i)} role="option" aria-selected={i === active}>
+            <li key={`${h.kind}-${h.ref_id ?? h.comment_id ?? h.iteration_id}-${h.start_s}-${h.snippet}`} id={optionId(i)} role="option" aria-selected={i === active}>
               <button
                 type="button"
                 tabIndex={-1}
@@ -116,9 +120,17 @@ export function SearchBox() {
                 onClick={() => pick(h)}
                 className={`block w-full px-3 py-2 text-left text-sm transition-colors hover:bg-bezel-2 ${i === active ? "bg-phosphor text-ink [&_.text-dim]:text-ink" : ""}`}
               >
-                <span className="label mr-2 text-[10px] text-dim">{h.kind === "reply" ? "Reply" : h.kind === "transcript" ? "Transcript" : "Comment"}</span>
-                v{h.version}
-                {h.start_s !== null && ` · ${formatTime(h.start_s)}`} · {h.snippet}
+                <span className="label mr-2 text-[10px] text-dim">
+                  {h.kind === "reply" ? "Reply" : h.kind === "transcript" ? "Transcript" : h.kind === "reference" ? "Recommended" : "Comment"}
+                </span>
+                {h.kind === "reference" ? (
+                  h.snippet
+                ) : (
+                  <>
+                    v{h.version}
+                    {h.start_s !== null && ` · ${formatTime(h.start_s)}`} · {h.snippet}
+                  </>
+                )}
               </button>
             </li>
           ))}
