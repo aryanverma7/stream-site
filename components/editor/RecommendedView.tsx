@@ -530,7 +530,8 @@ function AddRef({ games, onAdded }: { games: string[]; onAdded: () => void }) {
   const [sent, setSent] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const lengthBox = useRef<HTMLInputElement>(null);
-  const insta = /instagram\.com/i.test(url);
+  const youtube = /youtube\.com|youtu\.be/i.test(url);
+  const lengthNeeded = youtube || needLength;
 
   async function add() {
     setBusy(true);
@@ -664,7 +665,7 @@ function AddRef({ games, onAdded }: { games: string[]; onAdded: () => void }) {
         </label>
         <p id="ref-tags-help">Comma separated, up to 10.</p>
       </div>
-      {mode === "link" && (insta || needLength) && (
+      {mode === "link" && (
         <div className="space-y-1 text-xs text-dim">
           <label className="block space-y-1">
             <span className="label">Length in seconds</span>
@@ -674,7 +675,7 @@ function AddRef({ games, onAdded }: { games: string[]; onAdded: () => void }) {
               min={1}
               max={86400}
               step="any"
-              required={needLength}
+              required={lengthNeeded}
               value={length}
               onChange={(e) => setLength(e.target.value)}
               className={field}
@@ -682,7 +683,9 @@ function AddRef({ games, onAdded }: { games: string[]; onAdded: () => void }) {
             />
           </label>
           <p id="ref-length-help">
-            {needLength
+            {youtube
+              ? "Required for YouTube: the reel's length, from the player."
+              : needLength
               ? "The hub could not read it: type it from the reel."
               : "Optional: the hub reads it from Instagram."}
           </p>
@@ -697,7 +700,11 @@ function AddRef({ games, onAdded }: { games: string[]; onAdded: () => void }) {
         type="submit"
         aria-busy={busy}
         disabled={
-          busy || !title.trim() || (mode === "link" ? !url.trim() : !file)
+          busy ||
+          !title.trim() ||
+          (mode === "link"
+            ? !url.trim() || (lengthNeeded && !(Number(length) > 0))
+            : !file)
         }
         className={`${btn} justify-self-start`}
       >

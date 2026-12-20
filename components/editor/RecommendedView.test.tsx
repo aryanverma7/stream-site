@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { RecommendedView, WATCH_FIRST } from "./RecommendedView";
 import { editorBackend } from "@/lib/testUtils";
 import { TYPE_LENGTH, type Ref } from "@/lib/useRefs";
@@ -56,6 +56,22 @@ describe("RecommendedView", () => {
     expect(screen.getByLabelText("Length in seconds")).toBeRequired();
     const body = JSON.parse(String(mock.mock.calls.find((c) => c[1]?.method === "POST")![1]!.body));
     expect(body).toEqual({ url: "https://www.instagram.com/reel/DhBTm0jh8Ew/", title: "Zoom cuts", game: "", tags: ["zoom", "cuts"] });
+  });
+
+  it("requires the length for a YouTube link and sends it", async () => {
+    const mock = editorBackend({ [LIST]: { refs: [] }, "POST /refs": { id: 9 } });
+    render(<RecommendedView role="admin" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Add a reel" }));
+    fireEvent.change(screen.getByLabelText("Link"), { target: { value: "https://youtube.com/shorts/dQw4w9WgXcQ" } });
+    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Story arc" } });
+    expect(screen.getByText("Required for YouTube: the reel's length, from the player.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Length in seconds")).toBeRequired();
+    expect(screen.getByRole("button", { name: "Add" })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("Length in seconds"), { target: { value: "45" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+    await waitFor(() => expect(mock.mock.calls.some((c) => c[1]?.method === "POST")).toBe(true));
+    const body = JSON.parse(String(mock.mock.calls.find((c) => c[1]?.method === "POST")![1]!.body));
+    expect(body).toEqual({ url: "https://youtube.com/shorts/dQw4w9WgXcQ", title: "Story arc", game: "", tags: [], duration_s: 45 });
   });
 
   it("reports an Instagram view: a click into the embed and the seconds it was on screen", async () => {
