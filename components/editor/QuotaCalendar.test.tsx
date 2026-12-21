@@ -48,7 +48,9 @@ describe("monthGrid", () => {
   it("marks leave days, and treats leave_dates as optional", () => {
     expect(day("2026-11-24").leave).toBe(true);
     expect(day("2026-11-23").leave).toBe(false);
-    expect(dayText(day("2026-11-24"))).toBe("24 Nov: In progress. Leave.");
+    expect(day("2026-11-24").status).toBe("none"); // a leave day is not judged
+    expect(day("2026-11-23").status).toBe("in_progress");
+    expect(dayText(day("2026-11-24"))).toBe("24 Nov: No result. Leave.");
     expect(dayText(day("2026-11-10"))).toBe("10 Nov: Met. 2 Finals: A, B.");
   });
 

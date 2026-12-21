@@ -51,7 +51,8 @@ export function monthGrid(weeks: QuotaWeek[], month: string, now: string): CalRo
         return {
           date,
           inMonth: date.slice(0, 7) === month,
-          status: w && date <= now ? w.status : "none",
+          // a leave day is not judged: no Met/Missed dot, only the L
+          status: w && date <= now && !leave.has(date) ? w.status : "none",
           uploads: uploads.get(date) ?? [],
           leave: leave.has(date),
         };
