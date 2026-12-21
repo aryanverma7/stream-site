@@ -36,6 +36,15 @@ describe("CommentPanel", () => {
     expect(ids()).toEqual(["3", "2", "1"]);
   });
 
+  it("every button, link and the resolve checkbox is at least 40 px under sm", () => {
+    panel(api(set));
+    fireEvent.click(screen.getByRole("tab", { name: "All" }));
+    const targets = [...document.querySelectorAll("button, a")];
+    expect(targets.length).toBeGreaterThan(5);
+    for (const t of [...targets, ...document.querySelectorAll("input[type=checkbox]")].map((e) => (e.tagName === "INPUT" ? e.closest("label")! : e)))
+      expect(t.className, t.outerHTML).toMatch(/max-sm:min-h-10/);
+  });
+
   it("Checklist shows the carried checkboxes only, and can be the first tab", () => {
     render(<CommentPanel cm={api(set)} initialTab="Checklist" username="me" projectId={1} editId={2} currentTime={0} onSeek={vi.fn()} />);
     expect(screen.getByRole("tab", { name: "Checklist" })).toHaveAttribute("aria-selected", "true");
