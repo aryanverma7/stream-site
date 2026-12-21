@@ -1,10 +1,10 @@
-import { describe, expect, it, afterEach } from "vitest";
+import { describe, expect, it, afterEach, vi } from "vitest";
 import { renderHook, act } from "@testing-library/react";
 import { parseHash, routeHash, parentRoute, useHashRoute, type Route } from "./useHashRoute";
 
 const FORMS: [string, Route][] = [
-  ["#/", { view: "projects" }],
-  ["#/home", { view: "home" }],
+  ["#/", { view: "home" }],
+  ["#/projects", { view: "projects" }],
   ["#/fixes", { view: "fixes" }],
   ["#/storage", { view: "storage" }],
   ["#/todo", { view: "todo" }],
@@ -21,7 +21,9 @@ describe("parseHash / routeHash", () => {
     expect(routeHash(route)).toBe(hash);
   });
 
-  it.each(["", "#", "#/nope", "#/p/x", "#/p/12/t", "#/p/12/v/3", "#/p/12/t/5/v/3@abc", "#/constructor", "#/p/0",
+  it.each(["", "#", "#/home"])("%j is Home, the start page", (hash) => expect(parseHash(hash)).toEqual({ view: "home" }));
+
+  it.each(["#/nope", "#/p/x", "#/p/12/t", "#/p/12/v/3", "#/p/12/t/5/v/3@abc", "#/constructor", "#/p/0",
     "#/p/12/t/0", "#/p/12/t/5/v/0", "#/p/99999999999999999999"])(
     "%j falls back to projects",
     (hash) => expect(parseHash(hash)).toEqual({ view: "projects" }),
@@ -104,4 +106,19 @@ it("round-trips side-by-side compare, and Esc's parent is the left version", () 
   expect(parentRoute(r)).toEqual({ view: "iteration", projectId: 1, editId: 2, iterationId: 7 });
   expect(parseHash("#/p/1/t/2/v/7/vs/7")).toEqual({ view: "iteration", projectId: 1, editId: 2, iterationId: 7 });
   expect(parseHash("#/p/1/t/2/v/7/vs/0")).toEqual({ view: "iteration", projectId: 1, editId: 2, iterationId: 7 });
+});
+
+describe("goBack", () => {
+  it("uses the fallback until the page has moved, then goes back in history", async () => {
+    vi.resetModules(); // a fresh module has not seen a hashchange yet
+    const { goBack: fresh } = await import("./useHashRoute");
+    const back = vi.spyOn(window.history, "back").mockImplementation(() => {});
+    fresh({ view: "edit", projectId: 1, editId: 2 });
+    expect(window.location.hash).toBe("#/p/1/t/2");
+    expect(back).not.toHaveBeenCalled();
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+    fresh({ view: "edit", projectId: 1, editId: 2 });
+    expect(back).toHaveBeenCalledTimes(1);
+    back.mockRestore();
+  });
 });

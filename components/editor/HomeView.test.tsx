@@ -21,8 +21,34 @@ describe("HomeView", () => {
     const { findByRole, getByRole, getByText } = render(<HomeView role="editor" username="cutter" />);
     expect(await findByRole("link", { name: "Download from Drive" })).toBeTruthy();
     expect(getByRole("button", { name: "Confirm delete" })).toBeTruthy();
-    expect(getByRole("link", { name: "Jett dash" }).getAttribute("href")).toBe("#/p/3/t/5");
-    expect(getByText("v2 · 3 open comments")).toBeTruthy();
+    // every part of the row opens the latest version, where the comments are
+    expect(getByRole("link", { name: "Jett dash" }).getAttribute("href")).toBe("#/p/3/t/5/v/8");
+    expect(getByRole("link", { name: "v2" }).getAttribute("href")).toBe("#/p/3/t/5/v/8");
+    expect(getByText("To fix")).toBeTruthy();
+    expect(getByText("3 open comments")).toBeTruthy();
+  });
+
+  it("counts comments the editor marked fixed beside the open ones", async () => {
+    const row = { ...HOME.open_edits[0], open_comments: 1, fixed_comments: 2 };
+    editorBackend({ "/home": { ...HOME, open_edits: [row] } });
+    const { findByText } = render(<HomeView role="editor" username="cutter" />);
+    expect(await findByText("1 open comment · 2 marked fixed")).toBeTruthy();
+  });
+
+  it("shows the streamer their own open comments, not the editor's list", async () => {
+    const mine = { ...HOME.open_edits[0], edit: { ...HOME.open_edits[0].edit, id: 6, name: "Sage wall" }, open_comments: 2 };
+    editorBackend({ "/home": { ...HOME, my_open_comments: [mine] } });
+    const { findByText, getByRole, queryByRole } = render(<HomeView role="admin" username="aryan" />);
+    expect(await findByText("Comments you gave, still open")).toBeTruthy();
+    expect(getByRole("link", { name: "Sage wall" }).getAttribute("href")).toBe("#/p/3/t/6/v/8");
+    expect(queryByRole("link", { name: "Jett dash" })).toBeNull();
+  });
+
+  it("falls back to the editor's list for the streamer on an older backend", async () => {
+    editorBackend({ "/home": HOME });
+    const { findByText, getByRole } = render(<HomeView role="admin" username="aryan" />);
+    expect(await findByText("To fix")).toBeTruthy();
+    expect(getByRole("link", { name: "Jett dash" })).toBeTruthy();
   });
 
   it("downloads from a real new-tab link to Google, recording the click without waiting for it", async () => {
@@ -53,7 +79,7 @@ describe("HomeView", () => {
     const { findByText, queryByRole } = render(<HomeView role="editor" username="cutter" />);
     await findByText("Nothing new.");
     expect(await findByText("Nothing to confirm.")).toBeTruthy();
-    expect(await findByText("No open comments.")).toBeTruthy();
+    expect(await findByText("Nothing to fix.")).toBeTruthy();
     expect(queryByRole("link", { name: "Stream 1" })).toBeNull();
     expect(queryByRole("link", { name: "Jett dash" })).toBeNull();
   });

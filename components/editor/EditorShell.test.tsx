@@ -77,17 +77,16 @@ describe("EditorShell", () => {
     expect(await findByText("Only the streamer can do this.")).toBeTruthy();
   });
 
-  it("lands the editor on Home and the streamer on Projects", async () => {
+  it("starts both roles on Home", async () => {
     backend({ "/me": EDITOR });
     const { findByRole, unmount } = render(<EditorShell />);
     expect(await findByRole("heading", { name: "Home" })).toBeTruthy();
-    expect(window.location.hash).toBe("#/home");
     unmount();
 
     window.location.hash = "";
     backend({ "/me": ADMIN });
     const admin = render(<EditorShell />);
-    expect(await admin.findByRole("heading", { name: "Projects" })).toBeTruthy();
+    expect(await admin.findByRole("heading", { name: "Home" })).toBeTruthy();
   });
 
   it("keeps only the route's project in browser storage, none off the project views", async () => {
@@ -225,7 +224,7 @@ describe("EditorShell", () => {
   });
 
   it("moves focus to the new view's heading on navigation", async () => {
-    window.location.hash = "#/";
+    window.location.hash = "#/projects";
     backend({ "/me": ADMIN, "/projects/12": PROJECT });
     const { findByRole } = render(<EditorShell />);
     await waitFor(async () => expect(document.activeElement).toBe(await findByRole("heading", { name: "Projects" })));

@@ -20,7 +20,7 @@ import { DownloadRing } from "./DownloadRing";
 import { PlaybackBar, isCodecError, playbackProblem } from "./PlaybackBar";
 import { ExportMarkers } from "./ExportMarkers";
 import { GuestNotesPanel, SharePanel } from "./SharePanel";
-import { ScrubBar, type Marker } from "./ScrubBar";
+import { ScrubBar, commentMarkers, type Marker } from "./ScrubBar";
 import { KeySheet } from "./KeySheet";
 import { CommentPanel } from "./CommentPanel";
 import { CommentComposer } from "./CommentComposer";
@@ -379,13 +379,7 @@ function Watch({ projectId, editId, iterationId, seekS, role, username, now = Da
     },
   }, { container: area });
 
-  const markers: Marker[] = useMemo(
-    () =>
-      cm.comments
-        .filter((c) => c.start_s !== null && !c.carried)
-        .map((c) => ({ id: c.id, start: c.start_s as number, end: c.end_s ?? undefined, kind: c.kind, active: !c.resolved })),
-    [cm.comments],
-  );
+  const markers: Marker[] = useMemo(() => commentMarkers(cm.comments), [cm.comments]);
   const ranges = useMemo(() => downloadedRanges(media.present, it.size), [media.present, it.size]);
   const ring = <DownloadRing doneBytes={media.doneBytes} total={media.total} />;
   // floor: 100% only once it is all there

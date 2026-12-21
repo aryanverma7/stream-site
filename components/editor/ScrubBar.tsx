@@ -2,8 +2,15 @@
 
 import { useRef, useState } from "react";
 import { formatTime } from "@/lib/timecode";
+import type { Comment } from "@/lib/useComments";
 
 export type Marker = { id: number; start: number; end?: number; kind: string; active: boolean };
+
+/** A version's own timed comments (a carried one's time belongs to an older cut); resolved ones show dimmed. */
+export const commentMarkers = (comments: Pick<Comment, "id" | "start_s" | "end_s" | "kind" | "resolved" | "carried">[]): Marker[] =>
+  comments
+    .filter((c) => c.start_s !== null && !c.carried)
+    .map((c) => ({ id: c.id, start: c.start_s as number, end: c.end_s ?? undefined, kind: c.kind, active: !c.resolved }));
 
 const TONE: Record<string, string> = { fix: "bg-rec", keep: "bg-signal", question: "bg-amber" };
 const KIND: Record<string, string> = { fix: "Fix", keep: "Keep", question: "Question" };

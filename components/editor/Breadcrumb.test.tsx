@@ -10,7 +10,7 @@ describe("Breadcrumb", () => {
         names={{ project: "Ranked grind", edit: "Main", version: 2 }}
       />,
     );
-    expect(getByRole("link", { name: "All projects" }).getAttribute("href")).toBe("#/");
+    expect(getByRole("link", { name: "All projects" }).getAttribute("href")).toBe("#/projects");
     expect(getByRole("link", { name: "Ranked grind" }).getAttribute("href")).toBe("#/p/12");
     expect(getByRole("link", { name: "Main" }).getAttribute("href")).toBe("#/p/12/t/5");
     const current = getByRole("link", { name: "v2" });

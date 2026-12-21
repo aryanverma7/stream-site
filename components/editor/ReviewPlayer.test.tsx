@@ -501,10 +501,30 @@ describe("ReviewPlayer", () => {
       expect(window.location.hash).toBe("");
     });
 
-    it("opens the composer once at the resume time when the card set the flag, then clears it", async () => {
+    it("shows a tab per ready version, the current one marked, and Latest when on an older one", async () => {
+      withTape(tapeOf([5, 2, "ready"], [6, 4, "uploading"], [7, 3, "ready"], [8, 5, "ready"]));
+      await open();
+      const tabs = await screen.findByRole("navigation", { name: "Versions" });
+      const links = [...tabs.querySelectorAll("a")].map((a) => [a.textContent, a.getAttribute("href")]);
+      expect(links).toEqual([["v2", "#/p/1/t/2/v/5"], ["v3", "#/p/1/t/2/v/7"], ["v5", "#/p/1/t/2/v/8"], ["Latest", "#/p/1/t/2/v/8"]]);
+      expect(screen.getByRole("link", { name: "v3" })).toHaveAttribute("aria-current", "page");
+    });
+
+    it("Comment at and General comment open the composer before playback starts", async () => {
+      await open({ seekS: 42 });
+      fireEvent.click(screen.getByRole("button", { name: "Comment at 0:42" }));
+      expect(await screen.findByLabelText("Comment text")).toBeInTheDocument();
+      cleanup();
+      await open();
+      fireEvent.click(screen.getByRole("button", { name: "General comment" }));
+      expect(await screen.findByRole("form", { name: "General comment" })).toBeInTheDocument();
+    });
+
+    it("opens the composer at once at the resume time when the card set the flag, then clears it", async () => {
       sessionStorage.setItem("editor.openComposer", "7");
       await open({ seekS: 42 });
       expect(sessionStorage.getItem("editor.openComposer")).toBeNull();
+      expect(await screen.findByLabelText("Comment text")).toBeInTheDocument(); // before playback
       loaded(await watch());
       expect(await screen.findByRole("button", { name: /Save|Add|Post|Send/i })).toBeInTheDocument();
       expect(time).toBe(42);
