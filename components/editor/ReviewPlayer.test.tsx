@@ -530,6 +530,15 @@ describe("ReviewPlayer", () => {
       expect(time).toBe(42);
     });
 
+    it("on one column (phones) the comments come right after the player, before the tools", async () => {
+      await open();
+      const player = screen.getByRole("button", { name: "General comment" });
+      const comments = screen.getByRole("tablist", { name: "Beside the player" });
+      const tools = screen.getByText("Export markers");
+      expect(player.compareDocumentPosition(comments) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(comments.compareDocumentPosition(tools) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
     it("opens the comment panel on Checklist when the card's Edit checklist set the flag, then clears it", async () => {
       sessionStorage.setItem("editor.openChecklist", "7");
       await open();
