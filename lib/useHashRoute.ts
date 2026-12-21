@@ -16,11 +16,11 @@ export type Route =
   /** `vsId`: side-by-side compare with that version on the right. */
   | { view: "iteration"; projectId: number; editId: number; iterationId: number; seekS?: number; vsId?: number };
 
-const TOP = { "": "projects", home: "home", fixes: "fixes", storage: "storage", todo: "todo", quota: "quota", leave: "leave" } as const;
+const TOP = { "": "home", projects: "projects", home: "home", fixes: "fixes", storage: "storage", todo: "todo", quota: "quota", leave: "leave" } as const;
 const RECOMMENDED = /^#\/recommended(?:\/(\d+))?$/;
 const NESTED = /^#\/p\/(\d+)(?:\/t\/(\d+)(?:\/v\/(\d+)(?:\/vs\/(\d+))?(?:@(\d+(?:\.\d+)?))?)?)?$/;
 
-/** Anything unrecognised is the projects list, never an error page. */
+/** No hash is Home; anything unrecognised is the projects list, never an error page. */
 export function parseHash(hash: string): Route {
   const top = hash.match(/^#?\/?(\w*)$/);
   if (top && Object.hasOwn(TOP, top[1])) return { view: TOP[top[1] as keyof typeof TOP] };
@@ -50,7 +50,7 @@ const seconds = (s: number) => String(Number(s.toFixed(3)));
 
 export function routeHash(route: Route): string {
   switch (route.view) {
-    case "projects":
+    case "home":
       return "#/";
     case "project":
       return `#/p/${route.projectId}`;
@@ -79,6 +79,16 @@ export function parentRoute(route: Route): Route | null {
     default:
       return null;
   }
+}
+
+// Set by the first in-page hash change: from then on history.back() stays inside the editor.
+let moved = false;
+if (typeof window !== "undefined") window.addEventListener("hashchange", () => (moved = true), { once: true });
+
+/** Cancel/Back: where the person came from (the Fix list, Home...), or `fallback` on a page opened from a link. */
+export function goBack(fallback: Route) {
+  if (moved && window.history.length > 1) window.history.back();
+  else window.location.hash = routeHash(fallback);
 }
 
 function subscribe(onChange: () => void) {

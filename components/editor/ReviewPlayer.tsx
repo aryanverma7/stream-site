@@ -4,7 +4,7 @@ import { PageLoader } from "@/components/PageLoader";
 import { WidgetLoader } from "@/components/WidgetLoader";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { editorApi } from "@/lib/editorApi";
-import { routeHash } from "@/lib/useHashRoute";
+import { goBack, routeHash } from "@/lib/useHashRoute";
 import type { Iteration } from "@/lib/useEdit";
 import { useMediaFile } from "@/lib/useMediaFile";
 import { dirName, holdLocks, projectLock, versionLock } from "@/lib/opfsMedia";
@@ -148,10 +148,44 @@ export function ReviewPlayer(props: ReviewPlayerProps) {
     );
   // after a version switch the old version's data must not render under the new id
   if (!data || data.iteration.id !== iterationId) return <PageLoader fill label="Loading the version" />;
-  return <Watch key={`${iterationId}-${attempt}`} {...props} data={data} retry={() => setAttempt(attempt + 1)} partner={partner} editReady={editReady} seen={seen} editName={edit?.name ?? "Untitled"} />;
+  return (
+    <Watch
+      key={`${iterationId}-${attempt}`}
+      {...props}
+      data={data}
+      retry={() => setAttempt(attempt + 1)}
+      partner={partner}
+      editReady={editReady}
+      seen={seen}
+      editName={edit?.name ?? "Untitled"}
+      versions={iterations.filter((i) => i.status === "ready").sort((a, b) => a.version - b.version)}
+    />
+  );
 }
 
-function Watch({ projectId, editId, iterationId, seekS, role, username, now = Date.now, data, retry, partner, editReady, seen, editName }: ReviewPlayerProps & { data: Loaded; retry(): void; partner: Iteration | null; editReady: boolean; seen: SeenFn; editName: string }) {
+/** v1 · v2 · v3 and Latest: every ready version of the edit, one tap away. */
+export function VersionTabs({ projectId, editId, current, versions }: { projectId: number; editId: number; current: number; versions: Iteration[] }) {
+  if (versions.length < 2) return null;
+  const latest = versions[versions.length - 1];
+  const href = (id: number) => routeHash({ view: "iteration", projectId, editId, iterationId: id });
+  const tab = (on: boolean) => `menu-pop label px-2 py-1 text-xs ${on ? "menu-on" : "border border-seam text-dim hover:text-phosphor"}`;
+  return (
+    <nav aria-label="Versions" className="flex flex-wrap items-center gap-1">
+      {versions.map((v) => (
+        <a key={v.id} href={href(v.id)} aria-current={v.id === current ? "page" : undefined} className={tab(v.id === current)}>
+          v{v.version}
+        </a>
+      ))}
+      {latest.id !== current && (
+        <a href={href(latest.id)} className={`${tab(false)} ml-1`}>
+          Latest
+        </a>
+      )}
+    </nav>
+  );
+}
+
+function Watch({ projectId, editId, iterationId, seekS, role, username, now = Date.now, data, retry, partner, editReady, seen, editName, versions }: ReviewPlayerProps & { data: Loaded; retry(): void; partner: Iteration | null; editReady: boolean; seen: SeenFn; editName: string; versions: Iteration[] }) {
   const it = data.iteration;
   const media = useMediaFile(it.drive_file_id && editReady ? { id: it.id, drive_file_id: it.drive_file_id, size: it.size } : null, projectId, partner?.id ?? null);
   const [toast, setToast] = useState<string | null>(null);
@@ -165,6 +199,11 @@ function Watch({ projectId, editId, iterationId, seekS, role, username, now = Da
   const wantComposer = useRef(false);
   // read at render, before the effect below drops the flag, so the panel can start on that tab
   const [checklistFirst] = useState(() => readFlag(OPEN_CHECKLIST) === String(iterationId));
+  // start null: a general comment; a new start/end updates an open form without clearing its text.
+  // The card's Add comment opens it at once, at the time playback would start from.
+  const [composer, setComposer] = useState<{ start: number | null; end: number | null } | null>(() =>
+    readFlag(OPEN_COMPOSER) === String(iterationId) ? { start: seekS ?? data.position_s ?? 0, end: null } : null,
+  );
   const wantResume = useRef(false);
   const clockAtMount = useRef(now);
   useEffect(() => {
@@ -186,8 +225,6 @@ function Watch({ projectId, editId, iterationId, seekS, role, username, now = Da
   const [speed, setSpeed] = useState(2);
   const [sheet, setSheet] = useState(false);
   const [side, setSide] = useState<"Comments" | "Transcript">("Comments");
-  // start null: a general comment; a new start/end updates an open form without clearing its text
-  const [composer, setComposer] = useState<{ start: number | null; end: number | null } | null>(null);
   const cm = useComments(iterationId, { role, username }, { seen });
   const [videoError, setVideoError] = useState<string | null>(null);
   // this browser could not decode the picture (MEDIA_ERR_SRC_NOT_SUPPORTED, or metadata with no video size)
@@ -234,11 +271,11 @@ function Watch({ projectId, editId, iterationId, seekS, role, username, now = Da
     wantPlay.current = false;
   }, [duration, seekS, data.position_s, started]);
 
+  // the composer opened with the page: playback started afterwards stays paused on it
   useEffect(() => {
     if (!wantComposer.current || !started || !(duration > 0)) return;
     wantComposer.current = false;
     video.current?.pause();
-    setComposer({ start: video.current?.currentTime ?? 0, end: null });
   }, [started, duration]);
 
   const startWatching = useCallback(async () => {
@@ -289,6 +326,17 @@ function Watch({ projectId, editId, iterationId, seekS, role, username, now = Da
     if (video.current) video.current.playbackRate = SPEEDS[to];
   };
   const fullscreen = () => (document.fullscreenElement ? document.exitFullscreen() : box.current?.requestFullscreen?.());
+  // before playback the time is where it will start from
+  const commentTime = () => (started ? (video.current?.currentTime ?? current) : (seekS ?? data.position_s ?? 0));
+  const commentAt = () => {
+    leaveFullscreen(); // the composer is outside the fullscreen box
+    video.current?.pause();
+    setComposer({ start: commentTime(), end: null });
+  };
+  const generalComment = () => {
+    leaveFullscreen();
+    setComposer({ start: null, end: null });
+  };
 
   usePlayerKeys({
     toggle: () => started && toggle(),
@@ -302,17 +350,8 @@ function Watch({ projectId, editId, iterationId, seekS, role, username, now = Da
     speed: (dir) => started && changeSpeed(Math.min(Math.max(speed + dir, 0), SPEEDS.length - 1)),
     seekPercent: (n) => started && seekTo((n / 10) * duration),
     fullscreen: () => started && fullscreen(),
-    comment: () => {
-      if (!started) return;
-      leaveFullscreen(); // the composer is outside the fullscreen box
-      video.current?.pause();
-      setComposer({ start: video.current?.currentTime ?? 0, end: null });
-    },
-    general: () => {
-      if (!started) return;
-      leaveFullscreen();
-      setComposer({ start: null, end: null });
-    },
+    comment: () => started && commentAt(),
+    general: () => started && generalComment(),
     compare: () => {
       if (!editReady) return;
       if (!partner) return setToast("No earlier version to compare");
@@ -366,6 +405,7 @@ function Watch({ projectId, editId, iterationId, seekS, role, username, now = Da
         <h2 tabIndex={-1} className="stencil tilt slam text-4xl">
           Version {it.version}
         </h2>
+        <VersionTabs projectId={projectId} editId={editId} current={it.id} versions={versions} />
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <CheckBadges checks={it.checks} />
         {partner && (
@@ -392,8 +432,9 @@ function Watch({ projectId, editId, iterationId, seekS, role, username, now = Da
       {toast && <p role="status" className="toast-in border-2 border-amber px-3 py-1.5 text-amber">{toast}</p>}
 
       {/* the comments show while the version loads too, so fix notes can be read before playback */}
-      <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_20rem]">
-        {/* left: the player and the streamer's tools under it; right: comments only, so they start beside the video */}
+      <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_20rem] lg:grid-rows-[auto_1fr]">
+        {/* wide: the player and the streamer's tools under it, comments on the right beside the video;
+            phones: player, comments, then the tools */}
         <div className="min-w-0 space-y-3">
         {!started && (
           <div className="slab relative space-y-3 self-start p-4">
@@ -427,7 +468,7 @@ function Watch({ projectId, editId, iterationId, seekS, role, username, now = Da
                   Try again
                 </button>
               )}
-              <button type="button" className={btn} onClick={() => (window.location.hash = routeHash({ view: "edit", projectId, editId }))}>
+              <button type="button" className={btn} onClick={() => goBack({ view: "edit", projectId, editId })}>
                 Cancel
               </button>
             </div>
@@ -519,15 +560,16 @@ function Watch({ projectId, editId, iterationId, seekS, role, username, now = Da
             {sheet && <KeySheet onClose={() => setSheet(false)} />}
           </div>
         )}
-          {role === "admin" && <GuestNotesPanel iterationId={iterationId} onSeek={started ? seekTo : undefined} onApproved={() => void cm.reload()} />}
-          {role === "admin" && it.status === "ready" && <SharePanel iterationId={iterationId} version={it.version} />}
-          <ExportMarkers
-            comments={cm.comments}
-            fps={typeof it.checks?.fps?.value === "number" ? it.checks.fps.value : null}
-            title={`${editName} v${it.version}`}
-          />
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" className={btn} onClick={commentAt}>
+              Comment at {formatTime(started ? current : commentTime())}
+            </button>
+            <button type="button" className={btn} onClick={generalComment}>
+              General comment
+            </button>
+          </div>
         </div>
-        <div className="space-y-3 lg:sticky lg:top-3 lg:self-start">
+        <div className="space-y-3 lg:sticky lg:top-3 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-start">
           {composer && (
             <CommentComposer
               iterationId={iterationId}
@@ -561,6 +603,15 @@ function Watch({ projectId, editId, iterationId, seekS, role, username, now = Da
           ) : (
             <TranscriptPanel iterationId={iterationId} currentTime={current} onSeek={started ? seekTo : undefined} fileName={`${editName} v${it.version}`} />
           )}
+        </div>
+        <div className="min-w-0 space-y-3 lg:col-start-1 lg:row-start-2">
+          {role === "admin" && <GuestNotesPanel iterationId={iterationId} onSeek={started ? seekTo : undefined} onApproved={() => void cm.reload()} />}
+          {role === "admin" && it.status === "ready" && <SharePanel iterationId={iterationId} version={it.version} />}
+          <ExportMarkers
+            comments={cm.comments}
+            fps={typeof it.checks?.fps?.value === "number" ? it.checks.fps.value : null}
+            title={`${editName} v${it.version}`}
+          />
         </div>
       </div>
       {!started && sheet && <KeySheet onClose={() => setSheet(false)} />}

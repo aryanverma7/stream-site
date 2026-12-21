@@ -139,13 +139,6 @@ export function EditorShell({ transfers }: { transfers?: ReactNode }) {
     }
   }, [viewKey, me]);
 
-  // An empty hash is a first visit: the editor's work starts on Home.
-  useEffect(() => {
-    if (me?.role === "editor" && (window.location.hash === "" || window.location.hash === "#")) {
-      go({ view: "home" }, true);
-    }
-  }, [me, go]);
-
   // Esc zooms out. A dialog handles its own Esc and stops propagation, so
   // closing it never also leaves the edit behind it.
   useEffect(() => {
@@ -157,8 +150,8 @@ export function EditorShell({ transfers }: { transfers?: ReactNode }) {
   }, [up]);
 
   const sections: { label: string; to: Route }[] = [
-    { label: "Projects", to: { view: "projects" } },
     { label: "Home", to: { view: "home" } },
+    { label: "Projects", to: { view: "projects" } },
     { label: "Fix list", to: { view: "fixes" } },
     { label: "To-do", to: { view: "todo" } },
     { label: "Quota", to: { view: "quota" } },

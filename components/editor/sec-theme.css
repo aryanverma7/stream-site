@@ -238,6 +238,16 @@ html.sec body { background-image: none; background-color: var(--ink); }
 .sec .burst-white::before { background: rgb(234 238 250 / 0.2); border-color: var(--phosphor); }
 .sec .loader-star > span { display: none; }
 
+/* ---------- phones: every control is at least 40 px tall. In the base layer, so a utility such as
+   `hidden` or `flex` on the element still wins (this file is otherwise unlayered and would beat them). ---------- */
+@layer base {
+  @media (max-width: 639.98px) {
+    .sec :is(button, select, a.menu-pop, [role="tab"], input:not([type="checkbox"], [type="radio"], [type="range"])) { min-height: 2.5rem; }
+    .sec a.menu-pop { display: inline-flex; align-items: center; }
+    .sec :is(input[type="checkbox"], input[type="radio"]) { width: 1.5rem; height: 1.5rem; }
+  }
+}
+
 /* ---------- buttons never wrap to two lines; date fields fill their label ---------- */
 .sec .menu-pop { white-space: nowrap; }
 .sec label > input[type="date"] { display: block; width: 100%; }
