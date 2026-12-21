@@ -4,7 +4,7 @@ import { PageLoader } from "@/components/PageLoader";
 import { WidgetLoader } from "@/components/WidgetLoader";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { editorApi } from "@/lib/editorApi";
-import { goBack, routeHash } from "@/lib/useHashRoute";
+import { goBack, routeHash, type Route } from "@/lib/useHashRoute";
 import type { Iteration } from "@/lib/useEdit";
 import { useMediaFile } from "@/lib/useMediaFile";
 import { dirName, holdLocks, projectLock, versionLock } from "@/lib/opfsMedia";
@@ -28,6 +28,10 @@ import { TranscriptPanel } from "./TranscriptPanel";
 
 const SAVE_EVERY_MS = 10_000;
 const REPLY_WAIT_MS = 4_000;
+// A module function, so the React compiler does not see it as mutating a captured value.
+const go = (r: Route) => {
+  window.location.hash = routeHash(r);
+};
 const OPEN_COMPOSER = "editor.openComposer";
 const RESUME_PLAYING = "editor.resumePlaying";
 const OPEN_CHECKLIST = "editor.openChecklist";
@@ -363,12 +367,12 @@ function Watch({ projectId, editId, iterationId, seekS, role, username, now = Da
           /* no storage: the other version opens paused */
         }
       }
-      window.location.hash = routeHash({ view: "iteration", projectId, editId, iterationId: partner.id, ...(at !== undefined && { seekS: Math.round(at * 100) / 100 }) });
+      go({ view: "iteration", projectId, editId, iterationId: partner.id, ...(at !== undefined && { seekS: Math.round(at * 100) / 100 }) });
     },
     sideBySide: () => {
       if (!editReady) return;
       if (!partner) return setToast("No earlier version to compare");
-      window.location.hash = routeHash({ view: "iteration", projectId, editId, iterationId: it.id, vsId: partner.id });
+      go({ view: "iteration", projectId, editId, iterationId: it.id, vsId: partner.id });
     },
     help: () => setSheet((s) => !s),
     escape: () => {
@@ -556,7 +560,7 @@ function Watch({ projectId, editId, iterationId, seekS, role, username, now = Da
         )}
           <div className="flex flex-wrap items-center gap-2">
             <button type="button" className={btn} onClick={commentAt}>
-              Comment at {formatTime(started ? current : commentTime())}
+              Comment at {formatTime(started ? current : (seekS ?? data.position_s ?? 0))}
             </button>
             <button type="button" className={btn} onClick={generalComment}>
               General comment
