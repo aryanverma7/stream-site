@@ -57,7 +57,8 @@ describe("useTransfers", () => {
   });
 
   it("creates the version, remembers it while sending, then completes, grades and forgets it", async () => {
-    const { startUpload, useTransfers } = await fresh();
+    const { startUpload, useTransfers, useSpaceNotices } = await fresh();
+    const notices = renderHook(() => useSpaceNotices());
     let seenWhileSending: unknown[] = [];
     const { api } = backend({
       "POST /edits/5/iterations": { iteration_id: 7, version: 3, upload_url: "https://upload.example/s1" },
@@ -82,6 +83,8 @@ describe("useTransfers", () => {
     expect(stored()).toEqual([]);
     expect(result.current[0]).toMatchObject({ name: "jett.mp4", version: 3, state: "done", sent: SIZE });
     expect(onDone).toHaveBeenCalled();
+    // A "v3 uploaded · Open" toast linking the new version.
+    expect(notices.result.current.find((n) => n.href)).toMatchObject({ text: "v3 uploaded", href: "#/p/12/t/5/v/7" });
   });
 
   it("survives a reload as an unfinished entry, and the same file resumes it from Google's offset", async () => {
@@ -332,7 +335,7 @@ describe("useTransfers", () => {
     const run = async (space: unknown) => {
       const mod = await fresh();
       const { api } = backend({ ...create, "/drive/space": space });
-      const t = renderHook(() => ({ transfers: mod.useTransfers(), notices: mod.useSpaceNotices() }));
+      const t = renderHook(() => ({ transfers: mod.useTransfers(), notices: mod.useSpaceNotices().filter((n) => !n.href) }));
       await act(() => mod.startUpload(target, file()));
       return { api, ...t };
     };

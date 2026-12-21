@@ -45,12 +45,22 @@ describe("CompareView", () => {
     serve(it_(5, 2, "uploading"), it_(7, 3));
     render(<CompareView projectId={1} editId={2} leftId={7} rightId={5} />);
     expect(await screen.findByText(/Both versions must be uploaded/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Back to the version" }));
+    expect(window.location.hash).toBe("#/p/1/t/2/v/7");
   });
 
   it("Swap sides puts the right one on the left", async () => {
     serve(it_(5, 2), it_(7, 3));
     render(<CompareView projectId={1} editId={2} leftId={7} rightId={5} />);
     expect(await screen.findByRole("link", { name: "Swap sides" })).toHaveAttribute("href", "#/p/1/t/2/v/5/vs/7");
+  });
+
+  it("Back is a goBack: opened from a link, it falls back to the left version", async () => {
+    serve(it_(5, 2), it_(7, 3));
+    window.location.hash = "";
+    render(<CompareView projectId={1} editId={2} leftId={7} rightId={5} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Back to v3" }));
+    await waitFor(() => expect(window.location.hash).toBe("#/p/1/t/2/v/7"));
   });
 
   it("shows the codec bar on the pane this browser cannot decode", async () => {

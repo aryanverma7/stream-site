@@ -2,7 +2,7 @@
 
 import { PageLoader } from "@/components/PageLoader";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { routeHash } from "@/lib/useHashRoute";
+import { goBack, routeHash } from "@/lib/useHashRoute";
 import { useEdit, type Iteration } from "@/lib/useEdit";
 import { useMediaFile, type MediaFile } from "@/lib/useMediaFile";
 import { dirName, holdLocks, projectLock, versionLock } from "@/lib/opfsMedia";
@@ -31,9 +31,9 @@ export function CompareView({ projectId, editId, leftId, rightId }: { projectId:
     return (
       <p className="text-amber">
         Both versions must be uploaded to compare them.{" "}
-        <a className="underline" href={routeHash({ view: "iteration", projectId, editId, iterationId: leftId })}>
+        <button type="button" className="underline" onClick={() => goBack({ view: "iteration", projectId, editId, iterationId: leftId })}>
           Back to the version
-        </a>
+        </button>
       </p>
     );
   const versions = iterations.filter((i) => playable(i.id)).sort((a, b) => a.version - b.version);
@@ -191,9 +191,9 @@ function Pair({ projectId, editId, left, right, versions }: { projectId: number;
         <a className={btn} href={swap}>
           Swap sides
         </a>
-        <a className={btn} href={routeHash({ view: "iteration", projectId, editId, iterationId: left.id })}>
+        <button type="button" className={btn} onClick={() => goBack({ view: "iteration", projectId, editId, iterationId: left.id })}>
           Back to v{left.version}
-        </a>
+        </button>
       </header>
       <div className="grid gap-3 md:grid-cols-2">
         {pane(left, lm, "left")}

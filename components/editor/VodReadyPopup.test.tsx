@@ -65,7 +65,7 @@ describe("VodReadyPopup", () => {
     const prev = g.IS_REACT_ACT_ENVIRONMENT;
     g.IS_REACT_ACT_ENVIRONMENT = false;
     const markSeen = vi.fn(() => Promise.resolve());
-    const bell = { items: [ev(9, "vod_ready")], unseen: 1, loaded: true, markSeen };
+    const bell = { items: [ev(9, "vod_ready")], unseen: 1, loaded: true, markSeen, markItemSeen: vi.fn() };
     const host = document.createElement("div");
     document.body.appendChild(host);
     const root = createRoot(host);
