@@ -127,4 +127,33 @@ describe("goBack", () => {
     expect(back).toHaveBeenCalledTimes(1);
     back.mockRestore();
   });
+
+  it("a browser Back to the first page leaves goBack on its fallback", async () => {
+    const tick = () => new Promise((r) => setTimeout(r, 0));
+    await tick();
+    window.history.replaceState({ editorDepth: 0 }, ""); // the page loaded here
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+    const back = vi.spyOn(window.history, "back").mockImplementation(() => {});
+    window.location.hash = "#/p/1"; // a link: one page deeper
+    await tick();
+    expect(window.history.state.editorDepth).toBe(1);
+    window.history.replaceState({ editorDepth: 0 }, ""); // a browser Back lands on the stamped first entry
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+    goBack({ view: "projects" });
+    expect(back).not.toHaveBeenCalled();
+    back.mockRestore();
+  });
+
+  it("replacing with the same hash leaves the next push counted", async () => {
+    const tick = () => new Promise((r) => setTimeout(r, 0));
+    await tick();
+    window.location.hash = "#/p/1/t/2";
+    await tick();
+    window.history.replaceState({ editorDepth: 0 }, "");
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+    replaceRoute({ view: "edit", projectId: 1, editId: 2 }); // same hash: nothing happens
+    window.location.hash = "#/p/1";
+    await tick();
+    expect(window.history.state.editorDepth).toBe(1);
+  });
 });

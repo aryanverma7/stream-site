@@ -93,6 +93,8 @@ let replacing = false;
 const depth = () => (typeof history.state?.editorDepth === "number" ? history.state.editorDepth : 0);
 let current = 0;
 if (typeof window !== "undefined") {
+  // the entry the page loaded on is depth 0, stamped now so a browser Back to it is not counted as a push
+  if (typeof history.state?.editorDepth !== "number") history.replaceState({ ...history.state, editorDepth: 0 }, "");
   current = depth();
   window.addEventListener("hashchange", () => {
     if (typeof history.state?.editorDepth !== "number") history.replaceState({ ...history.state, editorDepth: replacing ? current : current + 1 }, "");
@@ -103,8 +105,10 @@ if (typeof window !== "undefined") {
 
 /** Change the route without a new history entry (Back skips it). */
 export function replaceRoute(route: Route) {
+  const hash = routeHash(route);
+  if (hash === window.location.hash) return; // no hashchange would come to clear the flag
   replacing = true;
-  window.location.replace(routeHash(route));
+  window.location.replace(hash);
 }
 
 export function goBack(fallback: Route) {
