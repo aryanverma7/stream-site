@@ -4,6 +4,7 @@ import { PageLoader } from "@/components/PageLoader";
 import { WidgetLoader } from "@/components/WidgetLoader";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isTyping } from "@/lib/isTyping";
+import { ENTER_HINT, enterSends } from "@/lib/enterSends";
 import { formatTime } from "@/lib/timecode";
 import {
   PlaybackBar,
@@ -379,6 +380,7 @@ export function GuestPage() {
               className={`${field} h-24 w-full`}
               value={body}
               onChange={(e) => setBody(e.target.value)}
+              onKeyDown={(e) => enterSends(submit, setBody)(e)}
             />
             {error && (
               <p role="alert" className="text-xs text-rec">
@@ -392,7 +394,7 @@ export function GuestPage() {
               Send note
             </button>
             <p className="text-[11px] text-dim">
-              Your notes go to DualBladeX to review.
+              {ENTER_HINT}. Your notes go to DualBladeX to review.
             </p>
             {notes.length > 0 && (
               <div className="space-y-1">

@@ -24,12 +24,20 @@ const setup = (over: Partial<React.ComponentProps<typeof CommentComposer>> = {})
 };
 
 describe("CommentComposer", () => {
-  it("prefills the start and submits with Ctrl+Enter", () => {
+  it("prefills the start and submits with Enter; Ctrl+Enter is a new line; empty and IME Enter do nothing", () => {
     const { onSubmit } = setup();
     expect(screen.getByLabelText("Start")).toHaveValue("3:42.0");
-    fireEvent.change(screen.getByLabelText("Comment text"), { target: { value: "  cut here " } });
-    fireEvent.keyDown(screen.getByLabelText("Comment text"), { key: "Enter", ctrlKey: true });
+    const box = screen.getByLabelText("Comment text") as HTMLTextAreaElement;
+    fireEvent.keyDown(box, { key: "Enter" });
+    expect(onSubmit).not.toHaveBeenCalled();
+    fireEvent.change(box, { target: { value: "  cut here" } });
+    fireEvent.keyDown(box, { key: "Enter", ctrlKey: true });
+    expect(box.value).toBe("  cut here\n");
+    fireEvent.keyDown(box, { key: "Enter", isComposing: true });
+    expect(onSubmit).not.toHaveBeenCalled();
+    fireEvent.keyDown(box, { key: "Enter" });
     expect(onSubmit).toHaveBeenCalledWith({ kind: "fix", body: "cut here", start_s: 222, end_s: null });
+    expect(screen.getByText("Enter sends · Ctrl+Enter new line")).toBeInTheDocument();
   });
 
   it("blocks end <= start; Set end to now fills the end", () => {

@@ -57,6 +57,15 @@ describe("GuestPage", () => {
     expect(localStorage.getItem("share.name")).toBe('"Rahul"');
   });
 
+  it("Enter in the note box sends it", async () => {
+    render(<GuestPage />);
+    await screen.findByText("Clutch v2");
+    fireEvent.change(screen.getByLabelText("Your name"), { target: { value: "Rahul" } });
+    fireEvent.change(screen.getByLabelText("Note"), { target: { value: "nice" } });
+    fireEvent.keyDown(screen.getByLabelText("Note"), { key: "Enter" });
+    await waitFor(() => expect(bodies("/api/share/notes")).toHaveLength(1));
+  });
+
   it("keeps a note that could not be sent and resends it with the same id when back online", async () => {
     let down = true;
     answer = (path) => (path === "/api/share/view" ? { status: 200, body: VIEW } : down ? { status: 502, body: {} } : { status: 201, body: { id: 1 } });

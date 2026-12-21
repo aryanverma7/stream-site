@@ -6,6 +6,7 @@ import { formatTime } from "@/lib/timecode";
 import { routeHash } from "@/lib/useHashRoute";
 import type { Comment, CommentsApi } from "@/lib/useComments";
 import type { Entry } from "@/lib/unsentQueue";
+import { ENTER_HINT, enterSends } from "@/lib/enterSends";
 import { useAttachmentUploads } from "@/lib/useAttachmentUploads";
 import { AttachmentPicker, AttachmentThumbs, attachHandlers } from "./Attachments";
 
@@ -39,6 +40,15 @@ export function CommentItem({
   const [editing, setEditing] = useState<string | null>(null);
   // a reply's images go to this comment's edit: its origin version is on it
   const uploads = useAttachmentUploads(c.origin_iteration_id);
+  async function saveEdit() {
+    if (editing !== null && (await cm.edit(c.id, { body: editing }))) setEditing(null);
+  }
+  function sendReply() {
+    if (!reply.trim() || uploads.blocking) return;
+    void cm.reply(c.id, reply.trim(), uploads.ids);
+    setReply("");
+    uploads.clear();
+  }
   const timed = c.start_s !== null && !c.carried;
   const canResolve = cm.role === "admin";
   const head = (
@@ -90,12 +100,10 @@ export function CommentItem({
         </>
       ) : (
         <div className="space-y-1">
-          <textarea aria-label="Edit comment" className="h-16 w-full border-2 border-seam bg-ink p-1 focus:border-phosphor focus:outline-none" value={editing} onChange={(e) => setEditing(e.target.value)} />
+          <textarea aria-label="Edit comment" className="h-16 w-full border-2 border-seam bg-ink p-1 focus:border-phosphor focus:outline-none" value={editing} onChange={(e) => setEditing(e.target.value)} onKeyDown={enterSends(() => void saveEdit(), setEditing)} />
           <BusyButton
             className={btn}
-            onClick={async () => {
-              if (await cm.edit(c.id, { body: editing })) setEditing(null);
-            }}
+            onClick={saveEdit}
           >
             Save
           </BusyButton>{" "}
@@ -131,14 +139,11 @@ export function CommentItem({
         {...attachHandlers(uploads)}
         onSubmit={(ev) => {
           ev.preventDefault();
-          if (!reply.trim() || uploads.blocking) return;
-          void cm.reply(c.id, reply.trim(), uploads.ids);
-          setReply("");
-          uploads.clear();
+          sendReply();
         }}
       >
         <div className="flex flex-wrap items-start gap-1">
-          <input aria-label={`Reply to ${c.author}`} placeholder="Reply" className="min-w-32 flex-1 border-2 border-seam bg-ink px-1 focus:border-phosphor focus:outline-none" value={reply} onChange={(e) => setReply(e.target.value)} />
+          <textarea rows={1} aria-label={`Reply to ${c.author}`} placeholder="Reply" title={ENTER_HINT} className="min-w-32 flex-1 resize-y border-2 border-seam bg-ink px-1 focus:border-phosphor focus:outline-none" value={reply} onChange={(e) => setReply(e.target.value)} onKeyDown={enterSends(sendReply, setReply)} />
           <AttachmentPicker uploads={uploads} compact label={`reply to ${c.author}`} />
           <button type="submit" className={btn} disabled={uploads.blocking}>
             Reply

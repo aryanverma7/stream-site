@@ -4,6 +4,7 @@ import { useState } from "react";
 import { formatTime, parseTime } from "@/lib/timecode";
 import type { Draft } from "@/lib/useComments";
 import { useAttachmentUploads } from "@/lib/useAttachmentUploads";
+import { ENTER_HINT, enterSends } from "@/lib/enterSends";
 import { AttachmentPicker, attachHandlers } from "./Attachments";
 
 const field = "border border-seam bg-ink px-2 py-1 text-sm";
@@ -77,9 +78,6 @@ export function CommentComposer({
           ev.preventDefault();
           ev.stopPropagation();
           onCancel();
-        } else if (ev.key === "Enter" && (ev.ctrlKey || ev.metaKey)) {
-          ev.preventDefault();
-          submit();
         }
       }}
     >
@@ -112,6 +110,7 @@ export function CommentComposer({
         className={`${field} h-24 w-full`}
         value={body}
         onChange={(e) => setBody(e.target.value)}
+        onKeyDown={enterSends(submit, setBody)}
       />
       <AttachmentPicker uploads={uploads} />
       {error && <p role="alert" className="text-rec">{error}</p>}
@@ -122,7 +121,7 @@ export function CommentComposer({
         <button type="button" className={btn} onClick={onCancel}>
           Cancel
         </button>
-        <span className="text-[11px] text-dim self-center">Ctrl+Enter sends</span>
+        <span className="text-[11px] text-dim self-center">{ENTER_HINT}</span>
       </div>
     </form>
   );
