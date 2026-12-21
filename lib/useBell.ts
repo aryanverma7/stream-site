@@ -77,10 +77,14 @@ export function useBell(): {
       setFeed((f) => ({
         ...f,
         unseen: f.items.some((i) => i.id === id && !i.seen) ? Math.max(0, f.unseen - 1) : f.unseen,
-        items: f.items.map((i) => (i.id === id ? { ...i, seen: true } : i)),
+        // an older backend sends no `seen`: mark only the clicked item, the newest `unseen` stay new
+        items: f.items.some((i) => i.seen !== undefined) ? f.items.map((i) => (i.id === id ? { ...i, seen: true } : i)) : f.items,
       }));
-      await editorApi("/notifications/seen", { method: "POST", body: { ids: [id] } });
-      await refresh();
+      try {
+        await editorApi("/notifications/seen", { method: "POST", body: { ids: [id] } });
+      } finally {
+        await refresh();
+      }
     },
     [refresh],
   );

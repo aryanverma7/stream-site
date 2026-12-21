@@ -80,7 +80,7 @@ export function Bell({ role }: { role: "admin" | "editor" }) {
             <p className="p-4 text-sm text-dim">Nothing yet.</p>
           ) : (
             <>
-              {fresh.size > 0 && (
+              {bell.unseen > 0 && (
                 <div className="flex justify-end border-b border-seam px-4 py-2">
                   <button type="button" onClick={markAll} className="label min-h-10 text-xs text-phosphor underline">
                     Mark all seen

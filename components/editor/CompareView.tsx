@@ -126,7 +126,8 @@ function Pair({ projectId, editId, left, right, versions }: { projectId: number;
           onChange={(e) => {
             const id = Number(e.target.value);
             const [l, r] = side === "left" ? [id, right.id] : [left.id, id];
-            window.location.hash = routeHash({ view: "iteration", projectId, editId, iterationId: l, vsId: r });
+            // replace, not push: Back leaves the comparison instead of stepping through every pair tried
+            window.location.replace(routeHash({ view: "iteration", projectId, editId, iterationId: l, vsId: r }));
           }}
         >
           {versions
