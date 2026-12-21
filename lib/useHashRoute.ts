@@ -65,6 +65,11 @@ export function routeHash(route: Route): string {
   }
 }
 
+/** An edit's latest version, or `fallback` while it has none. */
+export function latestHref(e: { id: number; project_id: number; latest_iteration_id?: number | null }, fallback: Route): string {
+  return routeHash(e.latest_iteration_id ? { view: "iteration", projectId: e.project_id, editId: e.id, iterationId: e.latest_iteration_id } : fallback);
+}
+
 /** One level out; null at the top-level views, which have nothing above them. */
 export function parentRoute(route: Route): Route | null {
   switch (route.view) {

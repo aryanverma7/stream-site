@@ -4,12 +4,13 @@ import { BusyButton } from "@/components/BusyButton";
 import { WidgetLoader } from "@/components/WidgetLoader";
 import { useState } from "react";
 import { editorApi } from "@/lib/editorApi";
-import { routeHash } from "@/lib/useHashRoute";
+import { latestHref, routeHash } from "@/lib/useHashRoute";
 import { KIND_LABEL, type Edit } from "@/lib/useProject";
 import type { Project } from "@/lib/useProjects";
 import type { useDeletions } from "@/lib/useDeletions";
 import { useGames } from "@/lib/useQuota";
 import { StatusLabel } from "./StatusLabel";
+import { VersionLink } from "./VersionLink";
 import { PendingDelete } from "./PendingDelete";
 import { useAsk } from "./AskDialog";
 import { VideoFileField } from "./UploadDrop";
@@ -195,12 +196,13 @@ export function TwitchClips({ loading = false, projects, edits, deletions, me }:
           return (
             <li key={p.id} className="slab slab-sm relative flex flex-wrap items-center gap-3 px-4 py-3">
               <span className="osd text-lg text-dim">{p.stream_date}</span>
-              <a href={routeHash({ view: "project", projectId: p.id })} className="font-bold hover:underline">
+              <a href={edit ? latestHref(edit, { view: "project", projectId: p.id }) : routeHash({ view: "project", projectId: p.id })} className="font-bold hover:underline">
                 {p.name}
               </a>
               {p.has_new && <span className="tag bg-field text-[11px] text-ink">New</span>}
               {edit?.kind && <span className="label text-xs text-dim">{KIND_LABEL[edit.kind]}</span>}
               {edit && <StatusLabel status={edit.status} />}
+              {edit && <VersionLink edit={edit} />}
               {edit?.game && <span className="text-xs text-dim">{edit.game}</span>}
               {pending && <PendingDelete request={pending} onUndo={deletions.undo} me={me} />}
               <span className="min-w-0 text-xs text-dim sm:ml-auto">

@@ -5,6 +5,7 @@ import { PageLoader } from "@/components/PageLoader";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { editorApi } from "@/lib/editorApi";
 import { useEdit } from "@/lib/useEdit";
+import { routeHash } from "@/lib/useHashRoute";
 import { useGames } from "@/lib/useQuota";
 import { useDeletions } from "@/lib/useDeletions";
 import { KIND_LABEL, useProject, type EditStatus } from "@/lib/useProject";
@@ -211,7 +212,9 @@ export function EditView({
 
       {isFinal && latest?.drive_file_id && !edit.files_deleted_at && (
         <div className="slab slab-ok relative flex flex-wrap items-center gap-3 p-4">
-          <span className="label text-sm text-signal">Final: v{latest.version}</span>
+          <a href={routeHash({ view: "iteration", projectId, editId, iterationId: latest.id })} className="label text-sm text-signal hover:underline">
+            Final: v{latest.version}
+          </a>
           <DownloadLink fileId={latest.drive_file_id} disabled={locked} className={btn}>
             Download Final
           </DownloadLink>

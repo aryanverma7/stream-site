@@ -4,7 +4,8 @@ import { useBusy } from "@/lib/useBusy";
 import { PageLoader } from "@/components/PageLoader";
 import { useState } from "react";
 import { editorApi } from "@/lib/editorApi";
-import { routeHash } from "@/lib/useHashRoute";
+import { latestHref, routeHash } from "@/lib/useHashRoute";
+import { VersionLink } from "./VersionLink";
 import { KIND_LABEL, useProject, type EditStatus } from "@/lib/useProject";
 import { useDeletions } from "@/lib/useDeletions";
 import { STATUS_LABELS, StatusLabel } from "./StatusLabel";
@@ -159,15 +160,19 @@ export function ProjectView({ projectId, role, username }: { projectId: number; 
         <ul className="grid gap-2">
           {shown.map((t) => {
             const filesDelete = deletions.find("edit_files", t.id);
+            const href = latestHref(t, { view: "edit", projectId, editId: t.id });
             return (
               <li key={t.id} className="slab slab-sm relative flex flex-wrap items-center gap-3 px-4 py-3">
-                <a href={routeHash({ view: "edit", projectId, editId: t.id })} className="font-bold hover:underline">
+                <a href={href} className="font-bold hover:underline">
                   {t.name}
                 </a>
                 {t.kind && <span className="label text-xs text-dim">{KIND_LABEL[t.kind]}</span>}
                 <StatusLabel status={t.status} />
                 {t.has_new && <span className="tag bg-field text-[11px] text-ink">New</span>}
-                <span className="osd text-lg text-dim">{t.latest_version ? `v${t.latest_version}` : "no versions"}</span>
+                {t.latest_iteration_id ? <VersionLink edit={t} /> : <span className="osd text-lg text-dim">no versions</span>}
+                <a href={routeHash({ view: "edit", projectId, editId: t.id })} className="label text-[11px] text-dim hover:text-phosphor hover:underline">
+                  All versions
+                </a>
                 <span className="text-xs text-dim">{t.open_comments ?? 0} open</span>
                 {filesDelete && <PendingDelete request={filesDelete} onUndo={deletions.undo} me={me} />}
               </li>

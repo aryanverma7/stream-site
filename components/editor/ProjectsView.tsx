@@ -4,10 +4,11 @@ import { BusyButton } from "@/components/BusyButton";
 import { WidgetLoader } from "@/components/WidgetLoader";
 import { useState } from "react";
 import { duration, editorApi, recordDownload } from "@/lib/editorApi";
-import { routeHash } from "@/lib/useHashRoute";
+import { latestHref, routeHash } from "@/lib/useHashRoute";
 import { useProjects, type Project } from "@/lib/useProjects";
 import { useDeletions, type DeleteRequest } from "@/lib/useDeletions";
 import { StatusLabel } from "./StatusLabel";
+import { VersionLink } from "./VersionLink";
 import { PendingDelete } from "./PendingDelete";
 import { DeleteDialog } from "./DeleteDialog";
 import { useAsk } from "./AskDialog";
@@ -169,12 +170,13 @@ export function ProjectsView({ role, username }: { role: "admin" | "editor"; use
                   onChange={(e) => setSelected((s) => (e.target.checked ? [...s, c.id] : s.filter((id) => id !== c.id)))}
                 />
                 {pending && <span className="label text-[11px] text-dim">Being deleted</span>}
-                <a href={routeHash({ view: "project", projectId: c.id })} className="font-bold hover:underline">
+                <a href={reel ? latestHref(reel, { view: "project", projectId: c.id }) : routeHash({ view: "project", projectId: c.id })} className="font-bold hover:underline">
                   {c.name}
                 </a>
                 <span className="osd text-lg text-dim">{c.duration_s === null ? "" : duration(c.duration_s)}</span>
                 {c.has_new && <span className="tag bg-field text-[11px] text-ink">New</span>}
                 {reel && <StatusLabel status={reel.status} />}
+                {reel?.latest_version && <VersionLink edit={reel} />}
                 {pending && <PendingDelete request={pending} onUndo={deletions.undo} me={me} />}
                 <span className="ml-auto flex flex-wrap items-center gap-2">
                   {combined && (
