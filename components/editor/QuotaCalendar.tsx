@@ -51,7 +51,8 @@ export function monthGrid(weeks: QuotaWeek[], month: string, now: string): CalRo
         return {
           date,
           inMonth: date.slice(0, 7) === month,
-          status: w && date <= now ? w.status : "none",
+          // a leave day is not judged: no Met/Missed dot, only the L
+          status: w && date <= now && !leave.has(date) ? w.status : "none",
           uploads: uploads.get(date) ?? [],
           leave: leave.has(date),
         };
@@ -79,11 +80,10 @@ const DOT: Record<DayStatus, string> = {
   none: "border border-dim/50",
 };
 
-/** "3 Dec: Met. 2 Finals: Ace, Clutch. Leave." */
+/** "3 Dec: Met. 2 Finals: Ace, Clutch." or "17 Dec: On leave." */
 export function dayText(d: CalDay): string {
-  const parts = [`${dayLabel(d.date)}: ${LABEL[d.status]}.`];
+  const parts = [`${dayLabel(d.date)}: ${d.leave ? "On leave" : LABEL[d.status]}.`];
   if (d.uploads.length) parts.push(`${d.uploads.length} Final${d.uploads.length === 1 ? "" : "s"}: ${d.uploads.join(", ")}.`);
-  if (d.leave) parts.push("Leave.");
   return parts.join(" ");
 }
 
