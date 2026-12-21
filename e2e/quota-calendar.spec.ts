@@ -30,7 +30,7 @@ const quota = {
     week("2026-12-07", "met", [edit(8, "Clutch", "2026-12-08"), edit(7, "Flick", "2026-12-08", 21), edit(6, "Wallbang", "2026-12-11")]),
     week("2026-11-30", "excused"),
     week("2026-11-23", "met", [edit(5, "Retake", "2026-11-24"), edit(4, "Defuse", "2026-11-27")]),
-    week("2026-11-16", "missed", [edit(3, "Eco", "2026-11-19")]),
+    week("2026-11-16", "missed", [edit(3, "Eco", "2026-11-19")], { leave_dates: ["2026-11-17"], leave_days: 1 }),
     week("2026-11-09", "met", [edit(2, "Op", "2026-11-10"), edit(1, "Spray", "2026-11-10", 23)]),
     week("2026-11-02", "missed"),
   ],
@@ -54,6 +54,8 @@ for (const width of [1440, 390]) {
     await settle();
     await cal.screenshot({ path: test.info().outputPath(`quota-calendar-dec-${width}.png`) });
     await cal.getByRole("button", { name: "Previous month" }).click();
+    // a leave day in a missed week is not judged: no Missed dot
+    await expect(cal.getByRole("button", { name: "17 Nov: On leave." })).toBeVisible();
     await expect(cal.getByText("November 2026")).toBeVisible();
     await cal.getByRole("button", { name: /^10 Nov/ }).click();
     await settle();
