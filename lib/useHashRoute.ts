@@ -86,13 +86,29 @@ export function parentRoute(route: Route): Route | null {
   }
 }
 
-// Set by the first in-page hash change: from then on history.back() stays inside the editor.
-let moved = false;
-if (typeof window !== "undefined") window.addEventListener("hashchange", () => (moved = true), { once: true });
+// How many editor pages sit behind this history entry, kept in history.state so Back and
+// Forward carry it. A push (a link) is one deeper; a replace keeps the depth. An entry with
+// no depth (first load, or arrived from another site) is 0: goBack then uses its fallback.
+let replacing = false;
+const depth = () => (typeof history.state?.editorDepth === "number" ? history.state.editorDepth : 0);
+let current = 0;
+if (typeof window !== "undefined") {
+  current = depth();
+  window.addEventListener("hashchange", () => {
+    if (typeof history.state?.editorDepth !== "number") history.replaceState({ ...history.state, editorDepth: replacing ? current : current + 1 }, "");
+    replacing = false;
+    current = depth();
+  });
+}
 
-/** Cancel/Back: where the person came from (the Fix list, Home...), or `fallback` on a page opened from a link. */
+/** Change the route without a new history entry (Back skips it). */
+export function replaceRoute(route: Route) {
+  replacing = true;
+  window.location.replace(routeHash(route));
+}
+
 export function goBack(fallback: Route) {
-  if (moved && window.history.length > 1) window.history.back();
+  if (depth() > 0) window.history.back();
   else window.location.hash = routeHash(fallback);
 }
 
@@ -115,7 +131,7 @@ export function useHashRoute(): {
   const route = useMemo(() => parseHash(hash), [hash]);
 
   const go = useCallback((next: Route, replace = false) => {
-    if (replace) window.location.replace(routeHash(next));
+    if (replace) replaceRoute(next);
     else window.location.hash = routeHash(next);
   }, []);
 

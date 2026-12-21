@@ -2,7 +2,7 @@
 
 import { PageLoader } from "@/components/PageLoader";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { goBack, routeHash } from "@/lib/useHashRoute";
+import { goBack, replaceRoute, routeHash } from "@/lib/useHashRoute";
 import { useEdit, type Iteration } from "@/lib/useEdit";
 import { useMediaFile, type MediaFile } from "@/lib/useMediaFile";
 import { dirName, holdLocks, projectLock, versionLock } from "@/lib/opfsMedia";
@@ -127,7 +127,7 @@ function Pair({ projectId, editId, left, right, versions }: { projectId: number;
             const id = Number(e.target.value);
             const [l, r] = side === "left" ? [id, right.id] : [left.id, id];
             // replace, not push: Back leaves the comparison instead of stepping through every pair tried
-            window.location.replace(routeHash({ view: "iteration", projectId, editId, iterationId: l, vsId: r }));
+            replaceRoute({ view: "iteration", projectId, editId, iterationId: l, vsId: r });
           }}
         >
           {versions

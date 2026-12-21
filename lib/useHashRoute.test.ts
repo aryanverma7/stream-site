@@ -1,6 +1,6 @@
 import { describe, expect, it, afterEach, vi } from "vitest";
 import { renderHook, act } from "@testing-library/react";
-import { parseHash, routeHash, parentRoute, useHashRoute, type Route } from "./useHashRoute";
+import { goBack, parseHash, replaceRoute, routeHash, parentRoute, useHashRoute, type Route } from "./useHashRoute";
 
 const FORMS: [string, Route][] = [
   ["#/", { view: "home" }],
@@ -109,14 +109,20 @@ it("round-trips side-by-side compare, and Esc's parent is the left version", () 
 });
 
 describe("goBack", () => {
-  it("uses the fallback until the page has moved, then goes back in history", async () => {
-    vi.resetModules(); // a fresh module has not seen a hashchange yet
-    const { goBack: fresh } = await import("./useHashRoute");
+  it("goes back only when an editor page was pushed behind this one; a replace or a page opened from a link uses the fallback", async () => {
+    const tick = () => new Promise((r) => setTimeout(r, 0)); // lets the browser's hashchange arrive
+    await tick(); // earlier tests' hash changes
+    window.history.replaceState({ editorDepth: 0 }, ""); // as if opened from another site
+    window.dispatchEvent(new HashChangeEvent("hashchange")); // the module reads the depth again
+    const fresh = goBack;
+    const replace = replaceRoute;
     const back = vi.spyOn(window.history, "back").mockImplementation(() => {});
+    replace({ view: "edit", projectId: 1, editId: 3 }); // the compare picker: no new entry
+    await tick();
     fresh({ view: "edit", projectId: 1, editId: 2 });
     expect(window.location.hash).toBe("#/p/1/t/2");
     expect(back).not.toHaveBeenCalled();
-    window.dispatchEvent(new HashChangeEvent("hashchange"));
+    await tick(); // the fallback was a push: now one editor page sits behind
     fresh({ view: "edit", projectId: 1, editId: 2 });
     expect(back).toHaveBeenCalledTimes(1);
     back.mockRestore();

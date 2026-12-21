@@ -176,7 +176,7 @@ export function ProjectsView({ role, username }: { role: "admin" | "editor"; use
                 <span className="osd text-lg text-dim">{c.duration_s === null ? "" : duration(c.duration_s)}</span>
                 {c.has_new && <span className="tag bg-field text-[11px] text-ink">New</span>}
                 {reel && <StatusLabel status={reel.status} />}
-                {reel?.latest_version && <VersionLink edit={reel} />}
+                {reel && <VersionLink edit={reel} />}
                 {pending && <PendingDelete request={pending} onUndo={deletions.undo} me={me} />}
                 <span className="ml-auto flex flex-wrap items-center gap-2">
                   {combined && (
