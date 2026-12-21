@@ -70,3 +70,20 @@ for (const role of ["admin", "editor"] as const)
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     });
   }
+
+test("browser Back and Forward stay in the page (no reload), and Cancel goes back", async ({ page, backend }) => {
+  await fakeGoogle(page);
+  await page.goto(backend.origin + "/editor");
+  await expect(page.getByRole("heading", { level: 2 }).first()).toBeVisible();
+  await page.evaluate(() => ((window as unknown as { marker: number }).marker = 1)); // gone if the page reloads
+  await page.evaluate(() => (window.location.hash = "#/p/2"));
+  await page.evaluate(() => (window.location.hash = "#/p/2/t/20/v/201"));
+  await expect(page.getByRole("navigation", { name: "Versions" })).toBeVisible();
+  await page.goBack();
+  await page.goForward();
+  await expect(page.getByRole("navigation", { name: "Versions" })).toBeVisible();
+  expect(await page.evaluate(() => (window as unknown as { marker?: number }).marker)).toBe(1);
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(page).toHaveURL(/#\/p\/2$/);
+  expect(await page.evaluate(() => (window as unknown as { marker?: number }).marker)).toBe(1);
+});

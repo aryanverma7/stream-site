@@ -1,6 +1,6 @@
 import { describe, expect, it, afterEach, vi } from "vitest";
 import { renderHook, act } from "@testing-library/react";
-import { goBack, parseHash, replaceRoute, routeHash, parentRoute, useHashRoute, type Route } from "./useHashRoute";
+import { parseHash, routeHash, parentRoute, useHashRoute, type Route } from "./useHashRoute";
 
 const FORMS: [string, Route][] = [
   ["#/", { view: "home" }],
@@ -109,51 +109,55 @@ it("round-trips side-by-side compare, and Esc's parent is the left version", () 
 });
 
 describe("goBack", () => {
-  it("goes back only when an editor page was pushed behind this one; a replace or a page opened from a link uses the fallback", async () => {
-    const tick = () => new Promise((r) => setTimeout(r, 0)); // lets the browser's hashchange arrive
-    await tick(); // earlier tests' hash changes
-    window.history.replaceState({ editorDepth: 0 }, ""); // as if opened from another site
-    window.dispatchEvent(new HashChangeEvent("hashchange")); // the module reads the depth again
-    const fresh = goBack;
-    const replace = replaceRoute;
-    const back = vi.spyOn(window.history, "back").mockImplementation(() => {});
-    replace({ view: "edit", projectId: 1, editId: 3 }); // the compare picker: no new entry
+  // the module keeps the pages visited in this load; a fresh module starts on the current entry only
+  const load = async () => {
+    vi.resetModules();
+    return import("./useHashRoute");
+  };
+  const tick = () => new Promise((r) => setTimeout(r, 0)); // lets the browser's hashchange arrive
+  const go = async (hash: string) => {
+    window.location.hash = hash;
     await tick();
-    fresh({ view: "edit", projectId: 1, editId: 2 });
-    expect(window.location.hash).toBe("#/p/1/t/2");
+  };
+
+  it("uses the fallback on the page opened first, then goes back after a link", async () => {
+    await go("#/p/9");
+    const m = await load();
+    const back = vi.spyOn(window.history, "back").mockImplementation(() => {});
+    m.goBack({ view: "projects" });
     expect(back).not.toHaveBeenCalled();
-    await tick(); // the fallback was a push: now one editor page sits behind
-    fresh({ view: "edit", projectId: 1, editId: 2 });
+    await tick(); // that fallback was a link: one page now sits behind
+    m.goBack({ view: "projects" });
     expect(back).toHaveBeenCalledTimes(1);
     back.mockRestore();
   });
 
-  it("a browser Back to the first page leaves goBack on its fallback", async () => {
-    const tick = () => new Promise((r) => setTimeout(r, 0));
-    await tick();
-    window.history.replaceState({ editorDepth: 0 }, ""); // the page loaded here
-    window.dispatchEvent(new HashChangeEvent("hashchange"));
+  it("a replace adds no page, and a browser Back to the first page leaves goBack on its fallback", async () => {
+    await go("#/p/8");
+    const m = await load();
     const back = vi.spyOn(window.history, "back").mockImplementation(() => {});
-    window.location.hash = "#/p/1"; // a link: one page deeper
+    m.replaceRoute({ view: "edit", projectId: 8, editId: 1 });
     await tick();
-    expect(window.history.state.editorDepth).toBe(1);
-    window.history.replaceState({ editorDepth: 0 }, ""); // a browser Back lands on the stamped first entry
-    window.dispatchEvent(new HashChangeEvent("hashchange"));
-    goBack({ view: "projects" });
+    m.goBack({ view: "projects" }); // the replace is not a page to go back to
     expect(back).not.toHaveBeenCalled();
+    await tick();
+    await go("#/p/8"); // the browser's Back to the page before (the hash before the newest)
+    await go("#/p/8/t/1");
+    await go("#/p/8"); // Back again: one page left
+    m.goBack({ view: "projects" });
+    expect(back).toHaveBeenCalledTimes(1);
     back.mockRestore();
   });
 
-  it("replacing with the same hash leaves the next push counted", async () => {
-    const tick = () => new Promise((r) => setTimeout(r, 0));
-    await tick();
-    window.location.hash = "#/p/1/t/2";
-    await tick();
-    window.history.replaceState({ editorDepth: 0 }, "");
-    window.dispatchEvent(new HashChangeEvent("hashchange"));
-    replaceRoute({ view: "edit", projectId: 1, editId: 2 }); // same hash: nothing happens
-    window.location.hash = "#/p/1";
-    await tick();
-    expect(window.history.state.editorDepth).toBe(1);
+  it("replacing with the same hash changes nothing", async () => {
+    await go("#/p/7");
+    const m = await load();
+    const back = vi.spyOn(window.history, "back").mockImplementation(() => {});
+    m.replaceRoute({ view: "project", projectId: 7 }); // same hash: no hashchange
+    await go("#/p/7/t/1");
+    m.goBack({ view: "projects" });
+    expect(back).toHaveBeenCalledTimes(1);
+    back.mockRestore();
   });
 });
+

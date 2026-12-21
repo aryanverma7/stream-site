@@ -86,20 +86,21 @@ export function parentRoute(route: Route): Route | null {
   }
 }
 
-// How many editor pages sit behind this history entry, kept in history.state so Back and
-// Forward carry it. A push (a link) is one deeper; a replace keeps the depth. An entry with
-// no depth (first load, or arrived from another site) is 0: goBack then uses its fallback.
+// The editor pages visited in this page load, oldest first, kept in memory: never in
+// history.state, which Next's router owns (an entry without its state makes it reload the page).
+// A hash equal to the one before the newest is a Back; a replace swaps the newest; anything else
+// is a push. A misread only ever shortens the list, so goBack falls back to the parent page
+// rather than leaving the site.
 let replacing = false;
-const depth = () => (typeof history.state?.editorDepth === "number" ? history.state.editorDepth : 0);
-let current = 0;
+const visited: string[] = [];
 if (typeof window !== "undefined") {
-  // the entry the page loaded on is depth 0, stamped now so a browser Back to it is not counted as a push
-  if (typeof history.state?.editorDepth !== "number") history.replaceState({ ...history.state, editorDepth: 0 }, "");
-  current = depth();
+  visited.push(window.location.hash);
   window.addEventListener("hashchange", () => {
-    if (typeof history.state?.editorDepth !== "number") history.replaceState({ ...history.state, editorDepth: replacing ? current : current + 1 }, "");
+    const hash = window.location.hash;
+    if (replacing) visited[visited.length - 1] = hash;
+    else if (visited.length > 1 && visited[visited.length - 2] === hash) visited.pop();
+    else visited.push(hash);
     replacing = false;
-    current = depth();
   });
 }
 
@@ -112,7 +113,7 @@ export function replaceRoute(route: Route) {
 }
 
 export function goBack(fallback: Route) {
-  if (depth() > 0) window.history.back();
+  if (visited.length > 1) window.history.back();
   else window.location.hash = routeHash(fallback);
 }
 
