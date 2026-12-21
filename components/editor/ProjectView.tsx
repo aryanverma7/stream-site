@@ -11,7 +11,7 @@ import { STATUS_LABELS, StatusLabel } from "./StatusLabel";
 import { PendingDelete } from "./PendingDelete";
 import { SourceLine } from "./TwitchClips";
 import { DeleteDialog } from "./DeleteDialog";
-import { VideoFileField } from "./UploadDrop";
+import { UploadDrop, VideoFileField } from "./UploadDrop";
 import { startUpload } from "@/lib/useTransfers";
 
 const btn = "menu-pop label border-2 border-phosphor bg-ink px-3 py-2 text-xs text-phosphor hover:bg-phosphor hover:text-ink disabled:opacity-40";
@@ -127,6 +127,15 @@ export function ProjectView({ projectId, role, username }: { projectId: number; 
             {newFile ? "Create and upload" : "Create"}
           </button>
         </form>
+      )}
+      {project.kind !== "vod" && edits.length === 1 && (
+        // a tape or Twitch clip has one output: its next version goes up from here, no need to open it
+        <UploadDrop
+          editId={edits[0].id}
+          projectId={projectId}
+          disabled={!!projectDelete || !!deletions.find("edit_files", edits[0].id)}
+          onUploaded={refresh}
+        />
       )}
       <div className="flex flex-wrap items-center justify-end gap-2">
         <select aria-label="Filter by status" value={filter} onChange={(e) => setFilter(e.target.value as EditStatus | "all")} className={field}>

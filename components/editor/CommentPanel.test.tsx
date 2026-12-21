@@ -76,6 +76,23 @@ describe("CommentPanel", () => {
     await waitFor(() => expect(screen.queryByLabelText("Edit comment")).toBeNull());
   });
 
+  it("Enter sends a reply and saves an edit; Shift+Enter does not send", async () => {
+    const reply = vi.fn();
+    const edit = vi.fn(async () => true);
+    panel(api([c({ id: 9, author: "me", body: "old" })], { reply, edit }));
+    const box = screen.getByLabelText("Reply to me");
+    fireEvent.change(box, { target: { value: "on it" } });
+    fireEvent.keyDown(box, { key: "Enter", shiftKey: true });
+    expect(reply).not.toHaveBeenCalled();
+    fireEvent.keyDown(box, { key: "Enter" });
+    expect(reply).toHaveBeenCalledWith(9, "on it", []);
+    expect(box).toHaveValue("");
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    fireEvent.change(screen.getByLabelText("Edit comment"), { target: { value: "new" } });
+    fireEvent.keyDown(screen.getByLabelText("Edit comment"), { key: "Enter" });
+    await waitFor(() => expect(edit).toHaveBeenCalledWith(9, { body: "new" }));
+  });
+
   it("editor gets no resolve checkbox; admin does", () => {
     const { unmount } = panel(api(set, { role: "editor" }));
     expect(screen.queryByRole("checkbox")).toBeNull();

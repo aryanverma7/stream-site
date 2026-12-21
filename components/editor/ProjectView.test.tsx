@@ -71,4 +71,19 @@ describe("ProjectView", () => {
     expect(getByRole("button", { name: "Undo" })).toBeTruthy();
     expect(queryByRole("button", { name: "Delete project" })).toBeNull();
   });
+
+  it("a tape with one output takes its next version on the project page", async () => {
+    editorBackend({ "/projects/12": { project: { id: 12, name: "Clip", kind: "tape" }, edits: [t(5, "Clip", "cutting", 0, 10)] }, "/deletions": { pending: [] } });
+    const { findByLabelText } = render(<ProjectView projectId={12} role="editor" username="cutter" />);
+    const file = new File(["x"], "v2.mp4", { type: "video/mp4" });
+    fireEvent.change(await findByLabelText(/Drop a new version here/), { target: { files: [file] } });
+    expect(startUpload).toHaveBeenCalledWith({ editId: 5, projectId: 12 }, file, expect.any(Function));
+  });
+
+  it("shows no project-level upload for a VOD project", async () => {
+    editorBackend({ "/projects/12": { ...PROJECT, edits: [PROJECT.edits[0]] }, "/deletions": { pending: [] } });
+    const { findByText, queryByText } = render(<ProjectView projectId={12} role="editor" username="cutter" />);
+    await findByText("Bravo");
+    expect(queryByText(/Drop a new version here/)).toBeNull();
+  });
 });
