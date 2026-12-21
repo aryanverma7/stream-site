@@ -2,7 +2,7 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 import { render, fireEvent, within } from "@testing-library/react";
 import type { Transfer } from "@/lib/useTransfers";
 
-const store = vi.hoisted(() => ({ list: [] as Transfer[], notices: [] as { id: number; text: string; warn: boolean }[] }));
+const store = vi.hoisted(() => ({ list: [] as Transfer[], notices: [] as { id: number; text: string; warn: boolean; href?: string }[] }));
 vi.mock("@/lib/useTransfers", () => ({
   useTransfers: () => store.list,
   useSpaceNotices: () => store.notices,
@@ -45,6 +45,17 @@ describe("TransfersPanel", () => {
     vi.advanceTimersByTime(8000);
     expect(dismissNotice).toHaveBeenCalledTimes(2);
     vi.useRealTimers();
+  });
+
+  it("an upload-done toast links the new version and closes when followed", () => {
+    store.list = [];
+    store.notices = [{ id: 6, text: "v3 uploaded", warn: false, href: "#/p/12/t/5/v/7" }];
+    const { getByRole } = render(<TransfersPanel />);
+    expect(getByRole("status").textContent).toContain("v3 uploaded · Open");
+    const open = getByRole("link", { name: "Open" });
+    expect(open.getAttribute("href")).toBe("#/p/12/t/5/v/7");
+    fireEvent.click(open);
+    expect(dismissNotice).toHaveBeenCalledWith(6);
   });
 
   it("styles a low-space notice amber and shows the row's after-upload note", () => {

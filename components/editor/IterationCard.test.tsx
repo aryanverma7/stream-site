@@ -51,6 +51,26 @@ describe("IterationCard", () => {
     expect(getByText("3:42")).toBeTruthy();
     expect((getByRole("button", { name: "Download" }) as HTMLButtonElement).disabled).toBe(true);
   });
+
+  it("opens the player from the thumbnail, the version number and Play, with Play outside the hover menu", () => {
+    editorBackend({ "/iterations/2": { comments: [] } });
+    const { container, getByRole } = render(<IterationCard iteration={it2()} edit={edit} role="editor" onStatus={() => {}} locked={false} />);
+    const play = "#/p/12/t/5/v/2";
+    expect(getByRole("link", { name: "v2" }).getAttribute("href")).toBe(play);
+    const link = getByRole("link", { name: "Play" });
+    expect(link.getAttribute("href")).toBe(play);
+    expect(link.closest(".sm\\:hidden")).toBeNull();
+    const thumb = container.querySelector("a[aria-hidden]")!;
+    expect(thumb.getAttribute("href")).toBe(play);
+    expect(thumb.getAttribute("tabindex")).toBe("-1");
+  });
+
+  it("does not link a version that is not ready", () => {
+    const { queryByRole, container } = render(<IterationCard iteration={it2({ status: "uploading" })} edit={edit} role="editor" onStatus={() => {}} locked={false} />);
+    expect(queryByRole("link", { name: "v2" })).toBeNull();
+    expect(queryByRole("link", { name: "Play" })).toBeNull();
+    expect(container.querySelector("a[aria-hidden]")).toBeNull();
+  });
 });
 
 describe("IterationCard Cancel this upload", () => {

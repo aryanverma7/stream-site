@@ -2,7 +2,7 @@
 
 import { WidgetLoader } from "@/components/WidgetLoader";
 import { useEffect, useState } from "react";
-import { useBell, type BellItem } from "@/lib/useBell";
+import { unseenItems, useBell, type BellItem } from "@/lib/useBell";
 import { routeHash } from "@/lib/useHashRoute";
 import { VodReadyPopup } from "./VodReadyPopup";
 
@@ -12,13 +12,16 @@ export function itemHref(i: BellItem): string | null {
   if (i.project_id === null) return null;
   if (i.edit_id === null) return routeHash({ view: "project", projectId: i.project_id });
   if (i.iteration_id === null) return routeHash({ view: "edit", projectId: i.project_id, editId: i.edit_id });
-  return routeHash({ view: "iteration", projectId: i.project_id, editId: i.edit_id, iterationId: i.iteration_id });
+  // a comment opens at its time (a general comment has none)
+  const at = i.comment_id ? i.start_s : null;
+  return routeHash({ view: "iteration", projectId: i.project_id, editId: i.edit_id, iterationId: i.iteration_id, ...(at != null && { seekS: at }) });
 }
 
 /**
- * The top bar's bell: the other person's events. Opening it marks them all
- * seen up to the newest one. The editor also gets the new-VOD popup, fed
- * from the same feed so there is one poll.
+ * The top bar's bell: the other person's events. Clicking an item marks
+ * that one seen; "Mark all seen" marks every one up to the newest. The
+ * editor also gets the new-VOD popup, fed from the same feed so there is
+ * one poll.
  */
 export function Bell({ role }: { role: "admin" | "editor" }) {
   const bell = useBell();
@@ -39,11 +42,12 @@ export function Bell({ role }: { role: "admin" | "editor" }) {
     return () => document.removeEventListener("keydown", onKey, true);
   }, [open]);
 
+  const toggle = () => setOpen(!open);
+  const fresh = new Set(unseenItems(bell.items, bell.unseen).map((i) => i.id));
   // The feed is the newest 50 (no after=, by plan): with more unseen than that,
-  // opening still marks every one of them seen, the older ones unshown.
-  const toggle = () => {
-    if (!open && bell.unseen > 0 && bell.items.length > 0) bell.markSeen(bell.items[0].id).catch(() => {});
-    setOpen(!open);
+  // Mark all seen still marks every one of them, the older ones unshown.
+  const markAll = () => {
+    if (bell.items.length > 0) bell.markSeen(bell.items[0].id).catch(() => {});
   };
 
   return (
@@ -75,28 +79,45 @@ export function Bell({ role }: { role: "admin" | "editor" }) {
           ) : bell.items.length === 0 ? (
             <p className="p-4 text-sm text-dim">Nothing yet.</p>
           ) : (
-            <ul className="divide-y divide-seam">
-              {bell.items.map((i) => {
-                const href = itemHref(i);
-                const body = (
-                  <>
-                    <span className="block text-sm">{i.summary}</span>
-                    <span className="block text-xs text-dim">{new Date(i.at * 1000).toLocaleString()}</span>
-                  </>
-                );
-                return (
-                  <li key={i.id}>
-                    {href ? (
-                      <a href={href} onClick={() => setOpen(false)} className="block px-4 py-2 transition-colors hover:bg-phosphor hover:text-ink [&:hover_.text-dim]:text-ink">
-                        {body}
-                      </a>
-                    ) : (
-                      <div className="px-4 py-2">{body}</div>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
+            <>
+              {bell.unseen > 0 && (
+                <div className="flex justify-end border-b border-seam px-4 py-2">
+                  <button type="button" onClick={markAll} className="label min-h-10 text-xs text-phosphor underline">
+                    Mark all seen
+                  </button>
+                </div>
+              )}
+              <ul className="divide-y divide-seam">
+                {bell.items.map((i) => {
+                  const href = itemHref(i);
+                  const isNew = fresh.has(i.id);
+                  const body = (
+                    <>
+                      <span className={`block text-sm ${isNew ? "font-bold" : ""}`}>
+                        {isNew && <span className="label mr-2 text-[10px] text-amber">New</span>}
+                        {i.summary}
+                      </span>
+                      <span className="block text-xs text-dim">{new Date(i.at * 1000).toLocaleString()}</span>
+                    </>
+                  );
+                  const click = () => {
+                    if (isNew) bell.markItemSeen(i.id).catch(() => {});
+                    setOpen(false);
+                  };
+                  return (
+                    <li key={i.id}>
+                      {href ? (
+                        <a href={href} onClick={click} className="block px-4 py-2 transition-colors hover:bg-phosphor hover:text-ink [&:hover_.text-dim]:text-ink">
+                          {body}
+                        </a>
+                      ) : (
+                        <div className="px-4 py-2">{body}</div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </>
           )}
         </div>
       )}

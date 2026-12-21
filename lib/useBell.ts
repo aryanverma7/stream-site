@@ -13,9 +13,19 @@ export interface BellItem {
   project_id: number | null;
   edit_id: number | null;
   iteration_id: number | null;
+  /** Comment and reply items: the comment, and where it starts (null for a general comment). Older backends leave them out. */
+  comment_id?: number | null;
+  start_s?: number | null;
+  /** Seen already (up to the marker, or this one item clicked). Older backends leave it out: the newest `unseen` are the new ones. */
+  seen?: boolean;
 }
 
 export const BELL_POLL_MS = 60_000;
+
+/** The unseen items, newest first: by each item's `seen`, or the newest `unseen` from a backend that sends none. */
+export function unseenItems(items: BellItem[], unseen: number): BellItem[] {
+  return items.some((i) => i.seen !== undefined) ? items.filter((i) => !i.seen) : items.slice(0, unseen);
+}
 
 /**
  * The notification bell's feed. Always the newest page (no `after=`), so a
@@ -28,6 +38,7 @@ export function useBell(): {
   unseen: number;
   loaded: boolean;
   markSeen: (upToId: number) => Promise<void>;
+  markItemSeen: (id: number) => Promise<void>;
 } {
   const [feed, setFeed] = useState<{ items: BellItem[]; unseen: number; loaded: boolean }>({ items: [], unseen: 0, loaded: false });
 
@@ -60,5 +71,23 @@ export function useBell(): {
     [refresh],
   );
 
-  return { ...feed, markSeen };
+  // Shown seen at once: the click navigates away, the poll would lag behind it.
+  const markItemSeen = useCallback(
+    async (id: number) => {
+      setFeed((f) => ({
+        ...f,
+        unseen: f.items.some((i) => i.id === id && !i.seen) ? Math.max(0, f.unseen - 1) : f.unseen,
+        // an older backend sends no `seen`: mark only the clicked item, the newest `unseen` stay new
+        items: f.items.some((i) => i.seen !== undefined) ? f.items.map((i) => (i.id === id ? { ...i, seen: true } : i)) : f.items,
+      }));
+      try {
+        await editorApi("/notifications/seen", { method: "POST", body: { ids: [id] } });
+      } finally {
+        await refresh();
+      }
+    },
+    [refresh],
+  );
+
+  return { ...feed, markSeen, markItemSeen };
 }

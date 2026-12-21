@@ -13,6 +13,8 @@ export interface FixComment {
   carried: boolean;
   origin_version: number;
   created_at: number;
+  /** Set once the editor marked it Fixed (absent from an older backend). */
+  fixed_at?: number | null;
 }
 
 export interface FixItem {
@@ -25,21 +27,28 @@ export interface FixItem {
 }
 
 /** Every open comment on every edit's latest version, grouped by edit in the server's (oldest first) order. */
-export function useFixList(): { groups: FixItem[][]; loaded: boolean; error: string | null } {
+/** `projects` maps a project id to its name, for the group headings (the fix list itself carries only ids). */
+export function useFixList(): { groups: FixItem[][]; projects: Map<number, string>; loaded: boolean; error: string | null } {
   const [groups, setGroups] = useState<FixItem[][]>([]);
+  const [projects, setProjects] = useState<Map<number, string>>(new Map());
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    editorApi<{ items: FixItem[] }>("/fix-list")
-      .then(({ items }) => {
+    // the names are a nicety: a failed /projects leaves the headings on the edit name alone
+    const names = editorApi<{ projects: { id: number; name: string }[] }>("/projects")
+      .then(({ projects }) => new Map(projects.map((p) => [p.id, p.name])))
+      .catch(() => new Map<number, string>());
+    Promise.all([editorApi<{ items: FixItem[] }>("/fix-list"), names])
+      .then(([{ items }, byId]) => {
         const byEdit = new Map<number, FixItem[]>();
         for (const i of items) byEdit.set(i.edit_id, [...(byEdit.get(i.edit_id) ?? []), i]);
         setGroups([...byEdit.values()]);
+        setProjects(byId);
         setLoaded(true);
       })
       .catch((e: Error) => setError(e.message));
   }, []);
 
-  return { groups, loaded, error };
+  return { groups, projects, loaded, error };
 }

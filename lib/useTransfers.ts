@@ -4,6 +4,7 @@ import { useSyncExternalStore } from "react";
 import { editorApi, EditorApiError } from "./editorApi";
 import { resumableUpload, SessionExpired, sleep } from "./resumableUpload";
 import { grade, measureMedia, thumbnail, type Measure } from "./mediaChecks";
+import { routeHash } from "./useHashRoute";
 
 /**
  * Every version upload this tab knows about. Uploads live here, not in the
@@ -82,11 +83,13 @@ export interface Transfer {
   spaceNote?: string | null;
 }
 
-/** A toast about Drive space; the page shows it for a few seconds. */
+/** A toast (Drive space, a finished upload); the page shows it for a few seconds. */
 export interface SpaceNotice {
   id: number;
   text: string;
   warn: boolean;
+  /** "Open" link, e.g. to the version just uploaded. */
+  href?: string;
 }
 
 const keyOf = (editId: number, f: { name: string; size: number; lastModified: number }) => `${editId}:${f.name}:${f.size}:${f.lastModified}`;
@@ -371,6 +374,11 @@ export async function startUpload(
     const checks = grade(measured ?? { width: null, height: null, duration_s: null, fps: null, bitrate_mbps: null });
     await editorApi(`/iterations/${id}/media`, { method: "PUT", body: { checks, thumbnail_b64: thumb } }).catch(() => {});
     update(key, { state: "done" });
+    const version = live.get(key)?.version;
+    setNotices([...notices, {
+      id: ++noticeId, text: version ? `v${version} uploaded` : "Upload finished", warn: false,
+      href: routeHash({ view: "iteration", projectId, editId, iterationId: id }),
+    }]);
     onDone?.();
   } catch (e) {
     if (!signal.aborted) update(key, { state: "failed", speed: null, message: describe(e) });

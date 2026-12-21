@@ -4,7 +4,7 @@ import { BusyButton } from "@/components/BusyButton";
 import { WidgetLoader } from "@/components/WidgetLoader";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { dropToken, withToken } from "@/lib/googleToken";
-import { routeHash } from "@/lib/useHashRoute";
+import { replaceRoute } from "@/lib/useHashRoute";
 import { formatTime } from "@/lib/timecode";
 import {
   mergeIntervals,
@@ -761,11 +761,7 @@ export function RecommendedView({
   const [games, setGames] = useState<string[]>([]);
   const open = refId ?? null;
   const setOpen = (id: number | null) =>
-    window.location.replace(
-      routeHash(
-        id ? { view: "recommended", refId: id } : { view: "recommended" },
-      ),
-    );
+    replaceRoute(id ? { view: "recommended", refId: id } : { view: "recommended" });
 
   useEffect(() => {
     const t = setTimeout(

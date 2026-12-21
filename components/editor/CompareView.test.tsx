@@ -45,12 +45,22 @@ describe("CompareView", () => {
     serve(it_(5, 2, "uploading"), it_(7, 3));
     render(<CompareView projectId={1} editId={2} leftId={7} rightId={5} />);
     expect(await screen.findByText(/Both versions must be uploaded/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Back to the version" }));
+    expect(window.location.hash).toBe("#/p/1/t/2/v/7");
   });
 
   it("Swap sides puts the right one on the left", async () => {
     serve(it_(5, 2), it_(7, 3));
     render(<CompareView projectId={1} editId={2} leftId={7} rightId={5} />);
     expect(await screen.findByRole("link", { name: "Swap sides" })).toHaveAttribute("href", "#/p/1/t/2/v/5/vs/7");
+  });
+
+  it("Back is a goBack: opened from a link, it falls back to the left version", async () => {
+    serve(it_(5, 2), it_(7, 3));
+    window.location.hash = "";
+    render(<CompareView projectId={1} editId={2} leftId={7} rightId={5} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Back to v3" }));
+    await waitFor(() => expect(window.location.hash).toBe("#/p/1/t/2/v/7"));
   });
 
   it("shows the codec bar on the pane this browser cannot decode", async () => {
@@ -61,5 +71,31 @@ describe("CompareView", () => {
     Object.defineProperty(right, "error", { value: { code: 4 } });
     fireEvent.error(right);
     expect(await screen.findAllByRole("alert")).toHaveLength(1);
+  });
+
+  it("picks each side's version from the ready ones, never the other side's", async () => {
+    serve(it_(5, 2), it_(6, 4, "uploading"), it_(7, 3), it_(8, 5));
+    render(<CompareView projectId={1} editId={2} leftId={7} rightId={5} />);
+    const leftPick = (await screen.findByLabelText("Left version")) as HTMLSelectElement;
+    expect([...leftPick.options].map((o) => o.text)).toEqual(["v3", "v5"]);
+    expect(leftPick.value).toBe("7");
+    fireEvent.change(leftPick, { target: { value: "8" } });
+    expect(window.location.hash).toBe("#/p/1/t/2/v/8/vs/5");
+    fireEvent.change(screen.getByLabelText("Right version"), { target: { value: "8" } });
+    expect(window.location.hash).toBe("#/p/1/t/2/v/7/vs/8");
+  });
+
+  it("shows the newer side's own timed comments on the bar", async () => {
+    const comments = [
+      { id: 1, kind: "fix", start_s: 10, end_s: null, resolved: false },
+      { id: 2, kind: "question", start_s: null, end_s: null, resolved: false },
+      { id: 3, kind: "fix", start_s: 20, end_s: null, resolved: false, carried: true },
+    ];
+    editorBackend({ "/edits/2": { edit: { id: 2, name: "Jett" }, iterations: [it_(5, 2), it_(7, 3)] }, "/iterations/7": { comments } });
+    Object.defineProperty(HTMLMediaElement.prototype, "duration", { configurable: true, get: () => 60 });
+    render(<CompareView projectId={1} editId={2} leftId={5} rightId={7} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Play side by side" }));
+    expect(await screen.findByRole("button", { name: /at 0:10$/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /at 0:20$/ })).toBeNull();
   });
 });

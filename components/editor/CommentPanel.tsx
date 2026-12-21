@@ -4,7 +4,7 @@ import { BusyButton } from "@/components/BusyButton";
 import { WidgetLoader } from "@/components/WidgetLoader";
 import { useEffect, useRef, useState } from "react";
 import type { Comment, CommentsApi } from "@/lib/useComments";
-import { CommentItem } from "./CommentItem";
+import { CommentItem, TAP } from "./CommentItem";
 
 const SCROLL_QUIET_MS = 5_000;
 const FALLBACK_LENGTH_S = 4;
@@ -72,7 +72,7 @@ export function CommentPanel({
               type="button"
               aria-selected={tab === t}
               onClick={() => setTab(t)}
-              className={`menu-pop label px-2 py-0.5 text-[10px] ${tab === t ? "menu-on" : "border border-seam text-dim hover:text-phosphor"}`}
+              className={`menu-pop label px-2 py-0.5 text-[10px] ${TAP} ${tab === t ? "menu-on" : "border border-seam text-dim hover:text-phosphor"}`}
             >
               {t}
             </button>
@@ -85,7 +85,7 @@ export function CommentPanel({
         <p key={f.client_id} role="alert" className="border-2 border-rec p-2 text-rec">
           Not sent: {f.message}
           <span className="block whitespace-pre-wrap break-words text-dim">{f.body}</span>
-          <button type="button" className="label text-[10px] underline" onClick={() => cm.dismissFailed(f.client_id)}>
+          <button type="button" className={`label text-[10px] underline ${TAP}`} onClick={() => cm.dismissFailed(f.client_id)}>
             Dismiss
           </button>
         </p>
@@ -101,10 +101,10 @@ export function CommentPanel({
                 </span>
                 <p className="whitespace-pre-wrap break-words">{String(e.payload.body ?? "")}</p>
                 <div className="flex gap-2">
-                  <BusyButton onClick={() => cm.sendLegacyAsMe(e.client_id)} className="menu-pop label border-2 border-field px-2 py-0.5 text-[10px] text-phosphor hover:bg-field hover:text-ink">
+                  <BusyButton onClick={() => cm.sendLegacyAsMe(e.client_id)} className={`menu-pop label border-2 border-field px-2 py-0.5 text-[10px] text-phosphor hover:bg-field hover:text-ink ${TAP}`}>
                     Send as me
                   </BusyButton>
-                  <button type="button" onClick={() => cm.discardLegacy(e.client_id)} className="menu-pop label border-2 border-seam px-2 py-0.5 text-[10px] text-dim hover:border-rec hover:text-rec">
+                  <button type="button" onClick={() => cm.discardLegacy(e.client_id)} className={`menu-pop label border-2 border-seam px-2 py-0.5 text-[10px] text-dim hover:border-rec hover:text-rec ${TAP}`}>
                     Discard
                   </button>
                 </div>

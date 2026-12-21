@@ -2,7 +2,7 @@
 
 import { PageLoader } from "@/components/PageLoader";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { routeHash } from "@/lib/useHashRoute";
+import { goBack, replaceRoute, routeHash } from "@/lib/useHashRoute";
 import { useEdit, type Iteration } from "@/lib/useEdit";
 import { useMediaFile, type MediaFile } from "@/lib/useMediaFile";
 import { dirName, holdLocks, projectLock, versionLock } from "@/lib/opfsMedia";
@@ -13,7 +13,9 @@ import { formatTime } from "@/lib/timecode";
 import { downloadedRanges, fpsOf, mimeOf } from "@/lib/playerLogic";
 import { DownloadRing } from "./DownloadRing";
 import { PlaybackBar, isCodecError, playbackProblem } from "./PlaybackBar";
-import { ScrubBar } from "./ScrubBar";
+import { ScrubBar, commentMarkers, type Marker } from "./ScrubBar";
+import { editorApi } from "@/lib/editorApi";
+import type { Comment } from "@/lib/useComments";
 
 const btn = "menu-pop label border-2 border-phosphor bg-ink px-2 py-1 text-[11px] text-phosphor hover:bg-phosphor hover:text-ink disabled:opacity-40";
 
@@ -29,17 +31,18 @@ export function CompareView({ projectId, editId, leftId, rightId }: { projectId:
     return (
       <p className="text-amber">
         Both versions must be uploaded to compare them.{" "}
-        <a className="underline" href={routeHash({ view: "iteration", projectId, editId, iterationId: leftId })}>
+        <button type="button" className="underline" onClick={() => goBack({ view: "iteration", projectId, editId, iterationId: leftId })}>
           Back to the version
-        </a>
+        </button>
       </p>
     );
-  return <Pair key={`${left.id}-${right.id}`} projectId={projectId} editId={editId} left={left} right={right} />;
+  const versions = iterations.filter((i) => playable(i.id)).sort((a, b) => a.version - b.version);
+  return <Pair key={`${left.id}-${right.id}`} projectId={projectId} editId={editId} left={left} right={right} versions={versions} />;
 }
 
 const media = (it: Iteration) => ({ id: it.id, drive_file_id: it.drive_file_id as string, size: it.size });
 
-function Pair({ projectId, editId, left, right }: { projectId: number; editId: number; left: Iteration; right: Iteration }) {
+function Pair({ projectId, editId, left, right, versions }: { projectId: number; editId: number; left: Iteration; right: Iteration; versions: Iteration[] }) {
   const lm = useMediaFile(media(left), projectId, right.id);
   const rm = useMediaFile(media(right), projectId, left.id);
   const lf = left.drive_file_id as string;
@@ -88,6 +91,18 @@ function Pair({ projectId, editId, left, right }: { projectId: number; editId: n
   const seekTo = (s: number) => {
     if (lv.current) lv.current.currentTime = Math.min(Math.max(s, 0), duration || s);
   };
+  // the newer side's comments on the bar: the notes the newer cut answers
+  const newer = left.version > right.version ? left : right;
+  const [markers, setMarkers] = useState<Marker[]>([]);
+  useEffect(() => {
+    let live = true;
+    editorApi<{ comments: Comment[] }>(`/iterations/${newer.id}`)
+      .then(({ comments }) => live && setMarkers(commentMarkers(comments)))
+      .catch(() => {}); // no markers; the comparison itself still works
+    return () => {
+      live = false;
+    };
+  }, [newer.id]);
   const fps = fpsOf(left.checks);
   usePlayerKeys(
     {
@@ -104,7 +119,25 @@ function Pair({ projectId, editId, left, right }: { projectId: number; editId: n
   const pane = (it: Iteration, m: MediaFile, side: "left" | "right") => (
     <figure className="min-w-0 space-y-1">
       <figcaption className="flex items-center gap-2">
-        <span className="osd text-xl">v{it.version}</span>
+        <select
+          aria-label={`${side === "left" ? "Left" : "Right"} version`}
+          value={it.id}
+          className="osd border-2 border-seam bg-ink px-1 text-xl"
+          onChange={(e) => {
+            const id = Number(e.target.value);
+            const [l, r] = side === "left" ? [id, right.id] : [left.id, id];
+            // replace, not push: Back leaves the comparison instead of stepping through every pair tried
+            replaceRoute({ view: "iteration", projectId, editId, iterationId: l, vsId: r });
+          }}
+        >
+          {versions
+            .filter((v) => v.id !== (side === "left" ? right : left).id)
+            .map((v) => (
+              <option key={v.id} value={v.id}>
+                v{v.version}
+              </option>
+            ))}
+        </select>
         <DownloadRing doneBytes={m.doneBytes} total={m.total} />
         {(side === "left") !== soundRight && <span className="tag bg-signal text-[10px] text-ink">Sound</span>}
       </figcaption>
@@ -159,9 +192,9 @@ function Pair({ projectId, editId, left, right }: { projectId: number; editId: n
         <a className={btn} href={swap}>
           Swap sides
         </a>
-        <a className={btn} href={routeHash({ view: "iteration", projectId, editId, iterationId: left.id })}>
+        <button type="button" className={btn} onClick={() => goBack({ view: "iteration", projectId, editId, iterationId: left.id })}>
           Back to v{left.version}
-        </a>
+        </button>
       </header>
       <div className="grid gap-3 md:grid-cols-2">
         {pane(left, lm, "left")}
@@ -177,7 +210,7 @@ function Pair({ projectId, editId, left, right }: { projectId: number; editId: n
         </div>
       ) : (
         <div className="space-y-2">
-          <ScrubBar duration={duration} current={current} downloaded={downloadedRanges(lm.present, left.size)} size={left.size} markers={[]} onSeek={seekTo} onRangeSelect={() => {}} />
+          <ScrubBar duration={duration} current={current} downloaded={downloadedRanges(lm.present, left.size)} size={left.size} markers={markers} onSeek={seekTo} onRangeSelect={() => {}} />
           <div className="flex flex-wrap items-center gap-3 text-sm">
             <button type="button" className={btn} onClick={toggle}>
               {paused ? "Play" : "Pause"}

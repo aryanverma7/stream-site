@@ -8,7 +8,7 @@ import { ATTACHMENT_MIMES, type AttachmentUploads } from "@/lib/useAttachmentUpl
 
 export type Attachment = { id: number; name: string; mime: string; size: number; drive_file_id: string };
 
-const btn = "menu-pop label border-2 border-phosphor bg-ink px-2 py-1 text-[11px] text-phosphor hover:bg-phosphor hover:text-ink disabled:opacity-40";
+const btn = "menu-pop label border-2 border-phosphor bg-ink px-2 py-1 text-[11px] text-phosphor hover:bg-phosphor hover:text-ink disabled:opacity-40 max-sm:min-h-10 max-sm:min-w-10";
 
 /** Paste and drop on a form add images to its uploads (anything else is left to the browser). */
 export function attachHandlers(uploads: AttachmentUploads) {
@@ -66,7 +66,7 @@ export function AttachmentPicker({ uploads, compact = false, label = "comment" }
             <figcaption className="text-[10px] text-dim">
               {x.state === "ready" ? "Ready" : x.state === "failed" ? <span className="text-rec">Failed</span> : `${Math.floor((x.sent / (x.total || 1)) * 100)}%`}
             </figcaption>
-            <button type="button" aria-label={`Remove ${x.name}`} className="absolute -right-1 -top-1 bg-ink px-1 text-[10px] text-rec" onClick={() => uploads.remove(x.key)}>
+            <button type="button" aria-label={`Remove ${x.name}`} className="absolute -right-1 -top-1 bg-ink px-1 text-[10px] text-rec max-sm:min-h-10 max-sm:min-w-10" onClick={() => uploads.remove(x.key)}>
               ×
             </button>
           </figure>

@@ -16,11 +16,11 @@ export type Route =
   /** `vsId`: side-by-side compare with that version on the right. */
   | { view: "iteration"; projectId: number; editId: number; iterationId: number; seekS?: number; vsId?: number };
 
-const TOP = { "": "projects", home: "home", fixes: "fixes", storage: "storage", todo: "todo", quota: "quota", leave: "leave" } as const;
+const TOP = { "": "home", projects: "projects", home: "home", fixes: "fixes", storage: "storage", todo: "todo", quota: "quota", leave: "leave" } as const;
 const RECOMMENDED = /^#\/recommended(?:\/(\d+))?$/;
 const NESTED = /^#\/p\/(\d+)(?:\/t\/(\d+)(?:\/v\/(\d+)(?:\/vs\/(\d+))?(?:@(\d+(?:\.\d+)?))?)?)?$/;
 
-/** Anything unrecognised is the projects list, never an error page. */
+/** No hash is Home; anything unrecognised is the projects list, never an error page. */
 export function parseHash(hash: string): Route {
   const top = hash.match(/^#?\/?(\w*)$/);
   if (top && Object.hasOwn(TOP, top[1])) return { view: TOP[top[1] as keyof typeof TOP] };
@@ -50,7 +50,7 @@ const seconds = (s: number) => String(Number(s.toFixed(3)));
 
 export function routeHash(route: Route): string {
   switch (route.view) {
-    case "projects":
+    case "home":
       return "#/";
     case "project":
       return `#/p/${route.projectId}`;
@@ -63,6 +63,11 @@ export function routeHash(route: Route): string {
     default:
       return `#/${route.view}`;
   }
+}
+
+/** An edit's latest version, or `fallback` while it has none. */
+export function latestHref(e: { id: number; project_id: number; latest_iteration_id?: number | null }, fallback: Route): string {
+  return routeHash(e.latest_iteration_id ? { view: "iteration", projectId: e.project_id, editId: e.id, iterationId: e.latest_iteration_id } : fallback);
 }
 
 /** One level out; null at the top-level views, which have nothing above them. */
@@ -79,6 +84,37 @@ export function parentRoute(route: Route): Route | null {
     default:
       return null;
   }
+}
+
+// The editor pages visited in this page load, oldest first, kept in memory: never in
+// history.state, which Next's router owns (an entry without its state makes it reload the page).
+// A hash equal to the one before the newest is a Back; a replace swaps the newest; anything else
+// is a push. A misread only ever shortens the list, so goBack falls back to the parent page
+// rather than leaving the site.
+let replacing = false;
+const visited: string[] = [];
+if (typeof window !== "undefined") {
+  visited.push(window.location.hash);
+  window.addEventListener("hashchange", () => {
+    const hash = window.location.hash;
+    if (replacing) visited[visited.length - 1] = hash;
+    else if (visited.length > 1 && visited[visited.length - 2] === hash) visited.pop();
+    else visited.push(hash);
+    replacing = false;
+  });
+}
+
+/** Change the route without a new history entry (Back skips it). */
+export function replaceRoute(route: Route) {
+  const hash = routeHash(route);
+  if (hash === window.location.hash) return; // no hashchange would come to clear the flag
+  replacing = true;
+  window.location.replace(hash);
+}
+
+export function goBack(fallback: Route) {
+  if (visited.length > 1) window.history.back();
+  else window.location.hash = routeHash(fallback);
 }
 
 function subscribe(onChange: () => void) {
@@ -100,7 +136,7 @@ export function useHashRoute(): {
   const route = useMemo(() => parseHash(hash), [hash]);
 
   const go = useCallback((next: Route, replace = false) => {
-    if (replace) window.location.replace(routeHash(next));
+    if (replace) replaceRoute(next);
     else window.location.hash = routeHash(next);
   }, []);
 

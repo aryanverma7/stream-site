@@ -17,6 +17,9 @@ export type Comment = {
   created_at: number;
   updated_at: number;
   resolved: boolean;
+  /** Set when the editor marked it Fixed; cleared by a reopen (absent from an older backend). */
+  fixed_at?: number | null;
+  fixed_by?: string | null;
   carried?: boolean;
   origin_iteration_id: number;
   origin_version: number;
@@ -187,6 +190,7 @@ export function useComments(
     edit: (id: number, patch: { body?: string; kind?: Comment["kind"] }) => act(() => editorApi(`/comments/${id}`, { method: "PATCH", body: patch })),
     setResolved: (id: number, resolved: boolean) =>
       act(() => editorApi(`/iterations/${iterationId}/comments/${id}/resolved`, { method: "PUT", body: { resolved } })),
+    setFixed: (id: number, fixed: boolean) => act(() => editorApi(`/comments/${id}/fixed`, { method: "POST", body: { fixed } })),
     reload,
   };
 }

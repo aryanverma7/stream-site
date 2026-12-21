@@ -4,7 +4,7 @@ import { WidgetLoader } from "@/components/WidgetLoader";
 import { useEffect, useState } from "react";
 import { recordDownload } from "@/lib/editorApi";
 import { routeHash } from "@/lib/useHashRoute";
-import { useHome, type HomeData } from "@/lib/useHome";
+import { useHome, type HomeData, type OpenEdit } from "@/lib/useHome";
 import { useDeletions } from "@/lib/useDeletions";
 import { StatusLabel } from "./StatusLabel";
 import { DeleteDialog } from "./DeleteDialog";
@@ -32,7 +32,40 @@ function ProjectLink({ p }: { p: HomeProject }) {
   );
 }
 
-/** What is waiting on someone: VODs to download, downloaded VODs to delete, edits with open comments. */
+const plural = (n: number, one: string, many: string) => (n === 1 ? `1 ${one}` : `${n} ${many}`);
+
+/** Edits with comments still open; each row opens the latest version on its Open comments. */
+function OpenComments({ title, empty, rows }: { title: string; empty: string; rows: OpenEdit[] }) {
+  return (
+    <div className="space-y-2">
+      <h3 className="label text-sm text-dim">{title}</h3>
+      {rows.length === 0 && <p className="text-sm text-dim">{empty}</p>}
+      <ul className="grid gap-2">
+        {rows.map((o) => {
+          const latest = routeHash({ view: "iteration", projectId: o.edit.project_id, editId: o.edit.id, iterationId: o.latest_iteration_id });
+          return (
+            <li key={o.edit.id} className={card}>
+              <span className="text-sm text-dim">{o.project_name}</span>
+              <a href={latest} className="font-bold hover:underline">
+                {o.edit.name}
+              </a>
+              <StatusLabel status={o.edit.status} />
+              <a href={latest} className="osd text-lg text-dim hover:text-phosphor hover:underline">
+                v{o.latest_version}
+              </a>
+              <a href={latest} className="ml-auto inline-flex min-h-10 items-center text-xs text-phosphor underline">
+                {plural(o.open_comments, "open comment", "open comments")}
+                {!!o.fixed_comments && ` · ${o.fixed_comments} marked fixed`}
+              </a>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+/** The overview: notices, quota, leave left, VODs to download or delete, and the comments still open. */
 export function HomeView({ role, username }: { role: "admin" | "editor"; username: string }) {
   const { home, error, refresh } = useHome();
   // The streamer can schedule a VOD delete before anyone downloads it; it shows here too.
@@ -43,7 +76,9 @@ export function HomeView({ role, username }: { role: "admin" | "editor"; usernam
   const live = (projectId: number) => !deletions.find("project", projectId);
   const vodsReady = home?.vods_ready.filter((p) => p.kind !== "twitch" && live(p.id)) ?? [];
   const toConfirm = home?.deletes_to_confirm.filter((p) => p.kind !== "twitch" && live(p.id)) ?? [];
-  const openEdits = home?.open_edits.filter((o) => live(o.edit.project_id)) ?? [];
+  // The streamer follows their own comments; the editor gets what is left to fix. An older backend has no my_open_comments.
+  const mine = role === "admin" && !!home?.my_open_comments;
+  const commentRows = ((mine ? home?.my_open_comments : home?.open_edits) ?? []).filter((o) => live(o.edit.project_id));
   // A browser copy of a VOD Home no longer lists (deleted from Drive) is removed, never left for good.
   const listed = home && [...home.vods_ready, ...home.deletes_to_confirm].map((p) => p.id).join(",");
   useEffect(() => {
@@ -122,24 +157,11 @@ export function HomeView({ role, username }: { role: "admin" | "editor"; usernam
             </ul>
           </div>
 
-          <div className="space-y-2">
-            <h3 className="label text-sm text-dim">Open comments</h3>
-            {openEdits.length === 0 && <p className="text-sm text-dim">No open comments.</p>}
-            <ul className="grid gap-2">
-              {openEdits.map((o) => (
-                <li key={o.edit.id} className={card}>
-                  <span className="text-sm text-dim">{o.project_name}</span>
-                  <a href={routeHash({ view: "edit", projectId: o.edit.project_id, editId: o.edit.id })} className="font-bold hover:underline">
-                    {o.edit.name}
-                  </a>
-                  <StatusLabel status={o.edit.status} />
-                  <span className="ml-auto text-xs text-dim">
-                    v{o.latest_version} · {o.open_comments === 1 ? "1 open comment" : `${o.open_comments} open comments`}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </div>
+          <OpenComments
+            title={mine ? "Comments you gave, still open" : "To fix"}
+            empty={mine ? "None of your comments is open." : "Nothing to fix."}
+            rows={commentRows}
+          />
         </>
       )}
 

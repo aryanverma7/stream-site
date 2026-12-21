@@ -1,7 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useState } from "react";
-import type { BellItem, useBell } from "@/lib/useBell";
+import { unseenItems, type BellItem, type useBell } from "@/lib/useBell";
 import { routeHash } from "@/lib/useHashRoute";
 
 /**
@@ -17,7 +17,7 @@ import { routeHash } from "@/lib/useHashRoute";
  */
 export function dismissUpTo(items: BellItem[], unseen: number): number | null {
   let upTo: number | null = null;
-  for (const i of items.slice(0, unseen).reverse()) {
+  for (const i of unseenItems(items, unseen).reverse()) {
     if (i.kind !== "vod_ready") break;
     upTo = i.id;
   }
@@ -30,7 +30,7 @@ export function VodReadyPopup({ bell }: { bell: ReturnType<typeof useBell> }) {
 
   // Decided once, on the first load; later polls never reopen it.
   if (bell.loaded && ready === null) {
-    setReady(bell.items.slice(0, bell.unseen).filter((i) => i.kind === "vod_ready" && i.project_id !== null));
+    setReady(unseenItems(bell.items, bell.unseen).filter((i) => i.kind === "vod_ready" && i.project_id !== null));
     setUpTo(dismissUpTo(bell.items, bell.unseen));
   }
 

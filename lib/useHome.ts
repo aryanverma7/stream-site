@@ -24,8 +24,13 @@ export interface HomeData {
   /** Downloaded, still on Drive, no delete scheduled: the editor confirms he has the file. */
   deletes_to_confirm: Omit<Project, "edit_count" | "has_new">[];
   /** Edits with unresolved comments on their latest version, most first. */
-  open_edits: { edit: Edit; project_name: string; latest_iteration_id: number; latest_version: number; open_comments: number }[];
+  open_edits: OpenEdit[];
+  /** Admin only: the streamer's own unresolved comments, per edit (absent from an older backend). */
+  my_open_comments?: OpenEdit[];
 }
+
+/** open_comments: still to fix; fixed_comments: the editor marked them Fixed, waiting for a resolve (absent from an older backend). */
+export type OpenEdit = { edit: Edit; project_name: string; latest_iteration_id: number; latest_version: number; open_comments: number; fixed_comments?: number };
 
 export function useHome(): { home: HomeData | null; error: string | null; refresh: () => Promise<void> } {
   const [home, setHome] = useState<HomeData | null>(null);

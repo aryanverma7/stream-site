@@ -46,7 +46,17 @@ function Toast({ n }: { n: SpaceNotice }) {
       aria-live="polite"
       className={`toast-in slab-flat flex items-start gap-3 p-3 text-xs ${n.warn ? "border-amber! text-amber" : "text-phosphor"}`}
     >
-      <p className="min-w-0 flex-1">{n.text}</p>
+      <p className="min-w-0 flex-1">
+        {n.text}
+        {n.href && (
+          <>
+            {" · "}
+            <a href={n.href} onClick={() => dismissNotice(n.id)} className="underline">
+              Open
+            </a>
+          </>
+        )}
+      </p>
       <button type="button" aria-label="Close notice" onClick={() => dismissNotice(n.id)} className={btn}>
         ×
       </button>

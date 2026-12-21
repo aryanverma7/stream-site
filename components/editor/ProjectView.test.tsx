@@ -13,7 +13,7 @@ const PROJECT = {
   project: { id: 12, name: "Ranked grind", kind: "vod" },
   edits: [t(1, "Bravo", "cutting", 0, 10), t(2, "Alpha", "in_review", 5, 20), t(3, "Charlie", "in_review", 2, 30)],
 };
-const names = (container: HTMLElement) => [...container.querySelectorAll("li a")].map((a) => a.textContent);
+const names = (container: HTMLElement) => [...container.querySelectorAll("li a:first-of-type")].map((a) => a.textContent);
 
 describe("ProjectView", () => {
   afterEach(() => vi.restoreAllMocks());
