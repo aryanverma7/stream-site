@@ -14,12 +14,13 @@ describe("FixListView", () => {
   it("groups by edit in order, links to the version with the start appended, and shows carried origins", async () => {
     editorBackend({
       "/fix-list": {
-        items: [item(1, 2), item(2, 4, { start_s: null, kind: "question" }), item(3, 2, { carried: true, origin_version: 1, start_s: 3725 })],
+        items: [item(1, 2), item(2, 4, { start_s: null, kind: "question" }), item(3, 2, { carried: true, origin_version: 1, start_s: 3725, fixed_at: 9 })],
       },
+      "/projects": { projects: [{ id: 1, name: "Stream 12" }] },
     });
     const { findAllByRole, getAllByRole, getByText } = render(<FixListView />);
     const headings = await findAllByRole("heading", { level: 3 });
-    expect(headings.map((h) => h.textContent)).toEqual(["Edit 2", "Edit 4"]);
+    expect(headings.map((h) => h.textContent)).toEqual(["Stream 12 · Edit 21 open · 1 fixed", "Stream 12 · Edit 41 open"]);
 
     const links = getAllByRole("link").filter((a) => a.getAttribute("href")!.includes("/v/"));
     expect(links.map((a) => [a.textContent, a.getAttribute("href")])).toEqual([

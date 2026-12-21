@@ -12,6 +12,7 @@ import type { Edit, EditStatus } from "@/lib/useProject";
 import { StatusSelect } from "./StatusLabel";
 import { DownloadLink, OpenInDrive } from "./DriveLinks";
 import { useAsk } from "./AskDialog";
+import { TAP } from "./CommentItem";
 
 const CHECKS = [
   ["resolution", "Resolution"],
@@ -115,7 +116,9 @@ function CommentSummary({ iterationId }: { iterationId: number }) {
   );
 }
 
-const btn = "menu-pop label border-2 border-phosphor bg-ink px-2 py-1 text-[11px] text-phosphor hover:bg-phosphor hover:text-ink disabled:opacity-40";
+const btnBase = `menu-pop label border-2 border-phosphor bg-ink px-2 py-1 text-[11px] text-phosphor hover:bg-phosphor hover:text-ink disabled:opacity-40 ${TAP}`;
+// inline-flex so a link (Play, Download) gets the phone's 40 px too; not on ⋯, whose `hidden` it would undo
+const btn = `${btnBase} max-sm:inline-flex max-sm:items-center max-sm:justify-center`;
 
 /**
  * One version on an edit. The thumbnail, "vN" and Play open the player; the other
@@ -181,7 +184,7 @@ export function IterationCard({
         <div className="flex items-baseline justify-between gap-2">
           <h4 className="osd text-2xl">
             {ready ? (
-              <a href={play} className="hover:underline">
+              <a href={play} className={`inline-block hover:underline ${TAP}`}>
                 v{iteration.version}
               </a>
             ) : (
@@ -195,7 +198,7 @@ export function IterationCard({
               Play
             </a>
           )}
-          <button type="button" aria-expanded={open} aria-label={`v${iteration.version} menu`} onClick={() => setOpen(!open)} className={`${btn} hidden sm:inline-block`}>
+          <button type="button" aria-expanded={open} aria-label={`v${iteration.version} menu`} onClick={() => setOpen(!open)} className={`${btnBase} hidden sm:inline-block`}>
             ⋯
           </button>
         </div>

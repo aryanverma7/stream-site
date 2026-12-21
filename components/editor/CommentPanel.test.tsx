@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { Comment, CommentsApi } from "@/lib/useComments";
 import { CommentPanel } from "./CommentPanel";
 
@@ -52,15 +52,47 @@ describe("CommentPanel", () => {
     expect(onSeek).toHaveBeenCalledWith(50);
   });
 
-  it("carried item links to its origin, never seeks, is never highlighted", () => {
+  it("carried item shows its time, links to its origin, seeks here only on 'Seek here (approx)', is never highlighted", () => {
     const onSeek = vi.fn();
     panel(api(set), 222, onSeek);
     const link = screen.getByRole("link", { name: "from v1 at 3:42" });
     expect(link).toHaveAttribute("href", "#/p/1/t/2/v/7@222");
+    const item = within(document.querySelector('[data-comment="1"]') as HTMLElement);
     expect(document.querySelector('[data-comment="1"]')).not.toHaveAttribute("aria-current");
-    expect(within(document.querySelector('[data-comment="1"]') as HTMLElement).queryByRole("button", { name: /Go to/ })).toBeNull();
-    // no time chip of its own: the 3:42 belongs to v1 and only the link says it
-    expect(within(document.querySelector('[data-comment="1"]') as HTMLElement).getAllByText(/3:42/)).toHaveLength(1);
+    expect(item.queryByRole("button", { name: /Go to/ })).toBeNull();
+    expect(item.getAllByText(/3:42/)).toHaveLength(2); // the chip and the link
+    fireEvent.click(item.getByRole("button", { name: "Seek here (approx)" }));
+    expect(onSeek).toHaveBeenCalledWith(222);
+  });
+
+  it("editor toggles Fixed; the streamer sees 'Fixed by editor' and can reopen", () => {
+    const setFixed = vi.fn();
+    const { unmount } = render(
+      <CommentPanel cm={api([c({ id: 5 })], { role: "editor", setFixed })} username="me" projectId={1} editId={2} currentTime={0} onSeek={vi.fn()} />,
+    );
+    const fixed = screen.getByRole("button", { name: "Fixed" });
+    expect(fixed).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(fixed);
+    expect(setFixed).toHaveBeenCalledWith(5, true);
+    unmount();
+
+    render(<CommentPanel cm={api([c({ id: 5, fixed_at: 1 })], { role: "editor", setFixed })} username="me" projectId={1} editId={2} currentTime={0} onSeek={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Fixed", pressed: true }));
+    expect(setFixed).toHaveBeenLastCalledWith(5, false);
+    cleanup();
+
+    panel(api([c({ id: 5, fixed_at: 1 })], { setFixed }));
+    expect(screen.getByText("Fixed by editor")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Fixed" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Reopen" }));
+    expect(setFixed).toHaveBeenLastCalledWith(5, false);
+    cleanup();
+
+    // resolved: no Fixed state or buttons left
+    panel(api([c({ id: 5, fixed_at: 1, resolved: true })], { setFixed }));
+    fireEvent.click(screen.getByRole("tab", { name: "All" }));
+    expect(screen.queryByText("Fixed by editor")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Reopen" })).toBeNull();
   });
 
   it("a failed edit keeps the editor open with the typed text; a good one closes it", async () => {

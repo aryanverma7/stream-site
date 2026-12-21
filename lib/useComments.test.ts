@@ -79,6 +79,18 @@ describe("useComments", () => {
     expect(result.current.unsent).toHaveLength(0);
   });
 
+  it("setFixed posts the flag to the comment's fixed route", async () => {
+    const m = editorBackend({
+      "/iterations/7": { comments: [] },
+      "POST /iterations/7/seen": { previous_seen_at: null },
+      "POST /comments/3/fixed": { ok: true },
+    });
+    const { result } = renderHook(() => useComments(7, { role: "editor", username: "me" }, { schedule: noTimer }));
+    expect(await act(() => result.current.setFixed(3, true))).toBe(true);
+    const posted = m.mock.calls.filter(([u, i]) => i?.method === "POST" && u.endsWith("/comments/3/fixed")).map(([, i]) => JSON.parse(String(i!.body)));
+    expect(posted).toEqual([{ fixed: true }]);
+  });
+
   it("keeps a 401 entry in the queue and does not report it as failed", async () => {
     editorBackend({
       "/iterations/7": { comments: [] },
