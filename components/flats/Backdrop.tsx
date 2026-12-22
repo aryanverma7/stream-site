@@ -18,7 +18,7 @@ uniform float uT;
 uniform float uMoon; // 1 on the search view, 0 behind results, lists and household (no disc or glitter behind text)
 const float CAM = 2.6;
 const float HORIZON = 300.0;
-const float MOONUP = 138.0;
+uniform vec3 uDisc; // see moonAt
 float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float noise(vec2 p) {
   vec2 i = floor(p), f = fract(p);
@@ -53,10 +53,8 @@ vec3 sky(vec3 r) {
 void main() {
   vec2 p = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y) * uPx;
   float W = uRes.x * uPx;
-  // The moon keeps a clear spot right of the middle; on a phone it moves towards the edge.
-  float mx = min(W * 0.24, 520.0);
   float F = 900.0;
-  MOON = normalize(vec3(mx / F, MOONUP / F, 1.0));
+  MOON = normalize(vec3((uDisc.x - W * 0.5) / F, (HORIZON - uDisc.y) / F, 1.0)); // the glitter follows it
   vec3 rd = normalize(vec3((p.x - W * 0.5) / F, (HORIZON - p.y) / F, 1.0));
   vec3 col;
   if (rd.y >= 0.0) {
@@ -65,7 +63,7 @@ void main() {
     float s = hash(id);
     float r = length(fract(q) - 0.2 - 0.6 * vec2(hash(id + 3.0), hash(id + 9.0))) * 42.0;
     col += step(0.72, s) * smoothstep(1.3, 0.2, r) * (0.25 + 0.55 * hash(id + 5.0)) * smoothstep(0.0, 0.10, rd.y) * (0.8 + 0.2 * sin(uT * 0.9 + s * 60.0));
-    vec2 mc = p - vec2(W * 0.5 + mx, HORIZON - MOONUP);
+    vec2 mc = (p - uDisc.xy) * 38.0 / uDisc.z; // the face is drawn for a radius of 38
     float md = length(mc);
     float disc = smoothstep(39.0, 37.5, md) * uMoon;
     float mare = smoothstep(0.42, 0.68, fbm(mc / 21.0 + 7.3));
@@ -116,6 +114,9 @@ void main() {
 `;
 const VERT = "attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}";
 
+/** The moon's centre and radius in CSS px for a window width: right of the middle; on a phone small, by the edge, clear of the heading. */
+export const moonAt = (w: number): [x: number, y: number, r: number] => (w <= 760 ? [w - 50, 138, 28] : [w / 2 + Math.min(w * 0.24, 520), 162, 38]);
+
 const MAX_PIXELS = 2.4e6;
 /** Canvas pixels per CSS pixel: the wanted scale, less where the window would need more than 2.4 megapixels. */
 export const canvasScale = (w: number, h: number, wanted: number) => Math.min(wanted, Math.sqrt(MAX_PIXELS / Math.max(1, w * h)));
@@ -141,7 +142,7 @@ function startSea(cv: HTMLCanvasElement) {
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
   gl.enableVertexAttribArray(0);
   gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-  const [uRes, uPx, uT, uMoon] = ["uRes", "uPx", "uT", "uMoon"].map((n) => gl.getUniformLocation(prog, n));
+  const [uRes, uPx, uT, uMoon, uDisc] = ["uRes", "uPx", "uT", "uMoon", "uDisc"].map((n) => gl.getUniformLocation(prog, n));
   const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   let raf = 0, last = 0, t = 20, wanted = 1, scale = 1, frames = 0, spent = 0, moon = false;
 
@@ -157,6 +158,7 @@ function startSea(cv: HTMLCanvasElement) {
     gl.viewport(0, 0, cv.width, cv.height);
     gl.uniform2f(uRes, cv.width, cv.height);
     gl.uniform1f(uPx, 1 / scale);
+    gl.uniform3f(uDisc, ...moonAt(cv.clientWidth));
     draw();
   };
   const tick = (now: number) => {

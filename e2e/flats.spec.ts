@@ -87,6 +87,8 @@ async function signedIn(page: Page, job: Record<string, unknown> = { status: "do
 }
 
 async function commuteSearch(page: Page) {
+  await expect(page.getByRole("form", { name: "Search" })).toBeVisible();
+  await page.evaluate(() => document.fonts.ready); // a font arriving mid-click moves the button from under it
   await page.getByRole("button", { name: "Between two offices" }).click();
   await page.getByRole("combobox", { name: "City" }).fill("Bangalore");
   await page.getByLabel("Office 1 address").fill("Outer Ring Road, Bellandur");
@@ -656,7 +658,7 @@ for (const [width, height] of [[390, 844], [1440, 960], [2560, 1300]] as const) 
     await expect(page.getByRole("heading", { name: "3 flats match" })).toBeVisible();
     await fits("results");
     if (width === 390) {
-      // only the amount is pulled left for the ₹ glyph's blank side: the deposit wrapped under it lines up with the name
+      // the amount, the deposit wrapped under it and the name share one left edge
       const [price, deposit, name] = await page.getByRole("article", { name: "Riverview Towers" }).evaluate((card) =>
         [".p3r-price span", ".p3r-price small", ".p3r-society-name"].map((s) => {
           const text = document.createRange();
@@ -665,7 +667,7 @@ for (const [width, height] of [[390, 844], [1440, 960], [2560, 1300]] as const) 
         }),
       );
       expect(deposit).toBeCloseTo(name, 0);
-      expect(price).toBeLessThan(name - 2);
+      expect(price).toBeCloseTo(name, 0);
     }
     await page.getByRole("article", { name: "Sai Residency" }).scrollIntoViewIfNeeded();
     const filter = page.getByLabel("Filter results");

@@ -266,8 +266,9 @@ html.p3r-on { scroll-padding-bottom: 6rem; }
 .p3r-tools > input { flex: 1 1 14rem; max-width: 26rem; }
 .p3r-tools > .p3r-small { margin: 0 0.3rem; }
 .p3r-count2 { margin-left: auto; color: var(--fg2); font-size: 0.9375rem; }
-/* Each card its own height: an open form in one leaves no hole in its neighbours. */
-.p3r-cards { display: grid; gap: 1.5rem 1.25rem; align-items: start; grid-template-columns: repeat(auto-fill, minmax(min(20rem, 100%), 1fr)); }
+.p3r-cards { display: grid; gap: 1.5rem 1.25rem; grid-template-columns: repeat(auto-fill, minmax(min(20rem, 100%), 1fr)); }
+/* An open save form or a number makes its own card taller, not its neighbours: no hole in them. */
+.p3r-cards:has(.p3r-contact) { align-items: start; }
 .p3r-lists { display: grid; gap: 1.25rem; margin-top: 1.5rem; }
 .p3r-lists > * { margin-top: 0; }
 .p3r-card { min-width: 0; display: flex; flex-direction: column; transition: translate 200ms var(--ease); }
@@ -299,8 +300,7 @@ html.p3r-on { scroll-padding-bottom: 6rem; }
 @media (hover: none) { .p3r-card .p3r-arrow { display: none; } }
 .p3r-body { flex: 1; display: flex; flex-direction: column; padding: 0.6rem 1.1rem 0; }
 .p3r-price { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 0.6rem; font: italic 800 1.7rem/1.1 var(--display); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
-.p3r-price.is-rupee { text-indent: -0.1em; } /* not a margin: a wrapped deposit line stays put */
-.p3r-price small { text-indent: 0; letter-spacing: 0; font: 400 0.875rem "Barlow", sans-serif; color: var(--fg2); }
+.p3r-price small { letter-spacing: 0; font: 400 0.875rem "Barlow", sans-serif; color: var(--fg2); }
 .p3r-society-name { margin-top: 0.45rem; font: italic 700 1.1rem/1.3 var(--display); overflow-wrap: anywhere; }
 .p3r-card .is-open { cursor: pointer; }
 .p3r-society-name .is-open:hover { text-decoration: underline; text-underline-offset: 3px; }
@@ -560,8 +560,10 @@ form > .p3r-note + .p3r-row { margin-top: 0.75rem; }
   .p3r-society { grid-template-columns: minmax(0, 1fr); }
   .p3r-tour { align-items: flex-end; margin-top: 1rem; padding: 1rem 1.1rem; }
   .p3r-tour ol { grid-template-columns: minmax(0, 1fr); gap: 0.35rem; }
-  .p3r-seg.is-tabs { flex-wrap: wrap; height: auto; }
+  /* Two rows on one straight block: slanted ends would not line up from row to row. */
+  .p3r-seg.is-tabs { flex-wrap: wrap; height: auto; margin: 0; padding: 0 0.3rem; background: var(--field); }
   .p3r-seg.is-tabs button { flex: 1 1 40%; min-height: 2.75rem; }
+  .p3r-seg.is-tabs button[aria-selected="false"]:not(:hover) { --blade: transparent; }
   .p3r-tools { flex-wrap: wrap; }
   /* Sort and Show hidden, then the filter, then how many it leaves. */
   .p3r-tools > select { flex: 1 1 0; min-width: 0; }

@@ -122,7 +122,8 @@ in the mood of Persona 3: blue, white and cyan only, all original drawing, no ga
   About 30 fps, paused in a hidden tab. Without WebGL the CSS gradient on `.p3r-sky` shows.
 - **The moon** (disc and glitter) is there only on search and signed out (`data-view="search"`). Results, a listing,
   lists and household (`data-view="work"`) get one still frame without it under a 72% night-blue veil, so nothing
-  bright sits behind text. Reduced motion: a still frame everywhere.
+  bright sits behind text. Reduced motion: a still frame everywhere. `moonAt` places it: on a phone (760 px and less) it is
+  smaller and by the right edge, clear of the heading.
 - **Top bar:** one row with the brand, the sections (Find flats, Our lists, Household; the current one is a white
   blade with a cyan echo) and the account. On a phone the sections take a second row.
 - **Type:** Kanit italic 600 to 900 for the brand, headings, sections, labels, buttons, names and prices; Barlow for
@@ -138,7 +139,8 @@ in the mood of Persona 3: blue, white and cyan only, all original drawing, no ga
   quiet). Radios, checkboxes and the slider are drawn from the tokens, and native again in forced colours.
 - **Messages:** a strip with one slanted end. Its edge is a layer of its own (`--edge` under `--fill`), so the clip
   never cuts it off.
-- **Cards** keep their own height in a row: an open form in one leaves no hole in the next.
+- **Cards** in a row share a height, except while one of the list holds a save form or a number (`:has(.p3r-contact)`):
+  then each keeps its own, so its neighbours get no hole.
 - **Focus:** one 2 px ring (`--ring`: `--moon2`, dark on white and cyan) and no shadow, `!important` because the site-wide
   ring is. On a blade it is on the slanted layer. Photo strips and the row of marks have it inside.
 - **Loaders:** `PageLoader` under `.p3r` is a rising moon, LOADING bobbing in a wave and rings spreading below; a search in
