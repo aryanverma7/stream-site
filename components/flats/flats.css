@@ -257,8 +257,8 @@ html.p3r-on { scroll-padding-bottom: 6rem; }
 @media (hover: none) { .p3r-card .p3r-arrow { display: none; } }
 .p3r-body { flex: 1; display: flex; flex-direction: column; padding: 1rem 1.1rem 0; }
 .p3r-price { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 0.6rem; font: italic 800 1.9rem/1.1 var(--display); font-variant-numeric: tabular-nums; }
-.p3r-price.is-rupee { margin-left: -0.1em; }
-.p3r-price small { font: 400 0.875rem "Barlow", sans-serif; color: var(--fg2); }
+.p3r-price.is-rupee { text-indent: -0.1em; } /* not a margin: a wrapped deposit line stays put */
+.p3r-price small { text-indent: 0; font: 400 0.875rem "Barlow", sans-serif; color: var(--fg2); }
 .p3r-society-name { margin-top: 0.45rem; font-weight: 600; font-size: 1.0625rem; }
 .p3r-ver { font-size: 0.8125rem; font-weight: 600; color: var(--good); white-space: nowrap; }
 .p3r-society-name .p3r-ver { margin-left: 0.5rem; }

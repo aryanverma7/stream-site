@@ -197,6 +197,16 @@ describe("FlatsPage", () => {
     expect(screen.getByText("Nearby places not checked")).toBeTruthy();
   });
 
+  it("keeps the approximate caveat when nothing is listed nearby, on the card and in the detail", () => {
+    const l = { ...LISTING, approx: true, nearby: { metro: { count: 0, nearest: null } } } as unknown as Listing;
+    const card = render(<FlatCard l={l} mode="rent" i={0} />);
+    expect(screen.getByText("Nothing listed within 500 m · approximate")).toBeTruthy();
+    card.unmount();
+    render(<FlatDetail l={l} mode="rent" />);
+    expect(screen.getByText("Nothing listed within 500 m.")).toBeTruthy();
+    expect(screen.getByText("Approximate: the site gives no exact address.")).toBeTruthy();
+  });
+
   it("links Settings for the admin when the route keys are missing", async () => {
     const mock = vi.fn((url: string, init?: RequestInit) => {
       const r =

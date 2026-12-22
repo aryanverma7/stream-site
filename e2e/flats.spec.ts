@@ -1,7 +1,8 @@
 /**
  * The flats page (the moonlit sea look) against canned answers: signed out, a two-office commute result with both
  * route providers, the photo gallery, the per-site offers, the loading screen and reduced motion.
- * Screenshots go to each test's output folder (test-results/), never into the repo.
+ * Screenshots go to each test's output folder (test-results/), except the views at three widths: those go to
+ * screenshots/flats-sea-*.png for review, which git ignores.
  */
 import path from "node:path";
 import { test as base, expect, type Page } from "@playwright/test";
@@ -393,7 +394,7 @@ for (const [name, size] of [["desktop", { width: 1440, height: 1000 }], ["phone"
   });
 }
 
-/** Every view at three widths: nothing scrolls sideways. The pictures go to screenshots/flats-sea-<view>-<width>.png (not committed). */
+/** Every view at three widths: nothing scrolls sideways. The pictures go to screenshots/flats-sea-<view>-<width>.png (git-ignored). */
 for (const [width, height] of [[390, 844], [1440, 960], [2560, 1300]] as const) {
   test(`flats: every view fits ${width}px`, async ({ page, backend, browserName }) => {
     test.skip(browserName !== "chromium", "layout screenshots: one browser is enough");
@@ -448,6 +449,18 @@ for (const [width, height] of [[390, 844], [1440, 960], [2560, 1300]] as const) 
     await household(page); // the search ends
     await expect(page.getByRole("heading", { name: "3 flats match" })).toBeVisible();
     await fits("results");
+    if (width === 390) {
+      // only the amount is pulled left for the ₹ glyph's blank side: the deposit wrapped under it lines up with the name
+      const [price, deposit, name] = await page.getByRole("article", { name: "Riverview Towers" }).evaluate((card) =>
+        [".p3r-price span", ".p3r-price small", ".p3r-society-name"].map((s) => {
+          const text = document.createRange();
+          text.selectNodeContents(card.querySelector(s)!);
+          return text.getBoundingClientRect().left;
+        }),
+      );
+      expect(deposit).toBeCloseTo(name, 0);
+      expect(price).toBeLessThan(name - 2);
+    }
     await page.getByRole("article", { name: "Sai Residency" }).scrollIntoViewIfNeeded();
     const filter = page.getByLabel("Filter results");
     await filter.fill("nowhere");

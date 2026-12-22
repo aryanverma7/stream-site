@@ -127,11 +127,13 @@ function nearHits(l: Listing) {
   });
 }
 
+const NONE_NEAR = "Nothing listed within 500 m";
+
 /** "Metro 320 m · Grocery 140 m · 7 more nearby" */
 function nearLine(l: Listing): string {
   if (!l.nearby) return "Nearby places not checked";
   const hits = nearHits(l);
-  if (!hits.length) return "Nothing listed within 500 m";
+  if (!hits.length) return l.approx ? `${NONE_NEAR} · approximate` : NONE_NEAR;
   const first = hits.slice(0, 2).map((n) => (n.m == null ? n.label : `${n.label} ${n.m} m`));
   return [...first, hits.length > 2 && `${hits.length - 2} more nearby`, l.approx && "approximate"].filter(Boolean).join(" · ");
 }
@@ -331,7 +333,7 @@ export function FlatDetail({ l, mode, extra = plainFoot }: { l: Listing; mode: M
       <section className="p3r-panel">
         <h3 className="p3r-h">Within 500 m</h3>
         {hits.length === 0 ? (
-          <p className="p3r-meta">{nearLine(l)}.</p>
+          <p className="p3r-meta">{l.nearby ? NONE_NEAR : nearLine(l)}.</p>
         ) : (
           <ul className="p3r-nearlist" aria-label="Within 500 m">
             {hits.map((n) => (
@@ -346,7 +348,7 @@ export function FlatDetail({ l, mode, extra = plainFoot }: { l: Listing; mode: M
             ))}
           </ul>
         )}
-        {l.approx && hits.length > 0 && <p className="p3r-note">Approximate: the site gives no exact address.</p>}
+        {l.approx && l.nearby &&<p className="p3r-note">Approximate: the site gives no exact address.</p>}
       </section>
     </article>
   );

@@ -10,6 +10,7 @@ coverage/
 test-results/
 playwright-report/
 e2e/.media/
+screenshots/flats-sea-*.png
 
 # TypeScript
 *.tsbuildinfo
