@@ -343,9 +343,9 @@ export function useFlatMarks(me: string, onConflict?: () => void) {
       });
       const c = b?.contact as Contact | undefined;
       if (typeof c?.phone !== "string") return "The hub's answer made no sense, so the number may not be saved. Try again.";
-      const apply = () => {
+      // Also what a refused Undo does: only shown again, so a vote made since the save stays.
+      const show = () => {
         setUndone((u) => u.filter((x) => x !== savingOf(c)));
-        setContacts((m) => ({ ...m, [k]: c, [keyOf(c.source, c.listing_id)]: c }));
         setStay((s) => [...s, k]);
       };
       // Undo drops every copy, voted on since or not: the hub forgets the number too.
@@ -353,8 +353,9 @@ export function useFlatMarks(me: string, onConflict?: () => void) {
         setUndone((u) => [...u, savingOf(c)]);
         setStay((s) => s.filter((x) => x !== k));
       };
-      apply();
-      if (gen === searchGen.current) setToast({ text: "Number saved", token: b.undo_token, apply, revert });
+      setContacts((m) => ({ ...m, [k]: c, [keyOf(c.source, c.listing_id)]: c }));
+      show();
+      if (gen === searchGen.current) setToast({ text: "Number saved", token: b.undo_token, apply: show, revert });
       bump();
       return null;
     } catch (e) {

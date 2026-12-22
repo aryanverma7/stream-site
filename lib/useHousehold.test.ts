@@ -172,7 +172,7 @@ describe("useFlatMarks", () => {
     expect(result.current.pending).toHaveLength(0);
   });
 
-  it("a saved number keeps the card shown; Undo drops it even after a vote, and a refused Undo puts it back", async () => {
+  it("a saved number keeps the card shown; Undo drops it even after a vote, and a refused Undo puts it back with the vote", async () => {
     let undoStatus = 200;
     hub((url) =>
       url === "/api/flats/contacts/add"
@@ -190,9 +190,12 @@ describe("useFlatMarks", () => {
     expect(result.current.view(L).contact).toBeNull();
     expect(result.current.book).toHaveLength(0);
     await add();
+    await act(() => result.current.vote(result.current.view(L).contact!, "broker"));
     undoStatus = 409;
     await act(() => result.current.undo());
-    expect(result.current.view(L)).toMatchObject({ contact: { added: true }, hidden: false });
+    const voted = { added: true, my_vote: "broker", votes: { owner: 1, broker: 2, unsure: 0 }, likely_broker: true };
+    expect(result.current.view(L)).toMatchObject({ contact: voted, hidden: false });
+    expect(result.current.book).toMatchObject([voted]);
     expect(result.current.toast).toMatchObject({ error: true, text: "Too late" });
   });
 
