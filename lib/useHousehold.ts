@@ -93,6 +93,8 @@ export const EMPTY_COUNTS: HouseholdCounts = { likes: 0, dislikes: 0, my_mark: n
 export const UNDO_MS = 10_000;
 
 export const keyOf = (source: string, id: string) => `${source}:${id}`;
+/** One saving of a number: the same flat's number saved again later is another one. */
+const savingOf = (c: Contact) => `${keyOf(c.source, c.listing_id)}:${c.revealed_at}:${c.phone}`;
 
 /** The counts after this user's mark changes (one like-or-dislike per person). */
 export function applyMark(h: HouseholdCounts, kind: MarkKind): HouseholdCounts {
@@ -171,6 +173,9 @@ export interface Toast {
 export function useFlatMarks(me: string, onConflict?: () => void) {
   const [counts, setCounts] = useState<Record<string, { h: HouseholdCounts; v: number }>>({});
   const [contacts, setContacts] = useState<Record<string, Contact>>({});
+  // Numbers taken back with Undo (savingOf). Skipped wherever contacts are read, since a copy can still come from a
+  // listing opened before the Undo or from a reply sent before it.
+  const [undone, setUndone] = useState<string[]>([]);
   const [stay, setStay] = useState<string[]>([]); // revealed here: the card stays until the next search
   const [toast, setToast] = useState<Toast | null>(null);
   const [busy, setBusy] = useState<string[]>([]); // listings whose Reveal is in flight
@@ -206,13 +211,14 @@ export function useFlatMarks(me: string, onConflict?: () => void) {
   const view = useCallback(
     (l: Listing, readAt = -1): Listing => {
       const k = keyOf(l.source, l.id);
-      const own = l.contact ? contacts[keyOf(l.contact.source, l.contact.listing_id)] ?? l.contact : null;
-      const contact = contacts[k] ?? own;
+      const kept = (c: Contact | null | undefined) => (c && !undone.includes(savingOf(c)) ? c : null);
+      const own = l.contact ? kept(contacts[keyOf(l.contact.source, l.contact.listing_id)]) ?? kept(l.contact) : null;
+      const contact = kept(contacts[k]) ?? own;
       const o = counts[k];
       const household = (o && o.v >= readAt ? o.h : l.household) ?? EMPTY_COUNTS;
       return { ...l, household, contact, hidden: isHidden(household, contact) && !stay.includes(k) };
     },
-    [counts, contacts, stay],
+    [counts, contacts, undone, stay],
   );
 
   /** `fail` undoes `apply` when the hub refuses; `revert` is what Undo does after the hub took it. */
@@ -335,14 +341,16 @@ export function useFlatMarks(me: string, onConflict?: () => void) {
         ...(n.name.trim() ? { name: n.name.trim() } : {}),
         ...(n.role ? { role: n.role } : {}),
       });
-      const c = b.contact as Contact;
+      const c = b?.contact as Contact | undefined;
+      if (typeof c?.phone !== "string") return "The hub's answer made no sense, so the number may not be saved. Try again.";
       const apply = () => {
+        setUndone((u) => u.filter((x) => x !== savingOf(c)));
         setContacts((m) => ({ ...m, [k]: c, [keyOf(c.source, c.listing_id)]: c }));
         setStay((s) => [...s, k]);
       };
       // Undo drops every copy, voted on since or not: the hub forgets the number too.
       const revert = () => {
-        setContacts((m) => Object.fromEntries(Object.entries(m).filter(([, x]) => x.source !== c.source || x.listing_id !== c.listing_id)));
+        setUndone((u) => [...u, savingOf(c)]);
         setStay((s) => s.filter((x) => x !== k));
       };
       apply();
@@ -382,6 +390,7 @@ export function useFlatMarks(me: string, onConflict?: () => void) {
   };
 
   const book = Object.values(contacts)
+    .filter((c) => !undone.includes(savingOf(c)))
     .filter((c, i, all) => all.findIndex((x) => x.source === c.source && x.listing_id === c.listing_id) === i)
     .sort((a, b) => b.revealed_at - a.revealed_at);
   const pending = book.filter((c) => c.revealed_by === me && c.my_vote === null && !c.hidden);

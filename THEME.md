@@ -147,7 +147,8 @@ in the mood of Persona 3: blue, white and cyan only, all original drawing, no ga
   progress has the same moon and rings, small (`.p3r-moonload`). `WidgetLoader` is three glass shards that turn a third at
   a time and snap. The markup is the shared one; other pages keep their own look.
 - **Clicks** (`ripple` in `lib/sakuga.ts`, while `<html>` wears `.p3r-on`): two water rings, a short slash and a few shards,
-  450 ms at most, for a pointer only: a key, also Enter in a text box, draws nothing.
+  450 ms at most. Buttons draw it for a pointer only: a key, also Enter in a text box, draws nothing. Ticking a checkbox
+  draws a small one at the box, by pointer or key.
 - **Motion:** slabs and the undo toast slide in from the left in 200 ms, one 40 ms after another. Reduced motion: a view
   only fades, both loaders and the clicks are still.
 - **Pictures for review:** `e2e/flats.spec.ts` writes the views, both loaders and three moments of a click at 390,

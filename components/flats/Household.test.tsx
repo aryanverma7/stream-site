@@ -252,6 +252,41 @@ describe("flats household", () => {
     await waitFor(() => expect(mock).toHaveBeenCalledWith("/api/flats/undo", expect.objectContaining({ body: JSON.stringify({ undo_token: "u9" }) })));
   });
 
+  it("a number saved on the card and undone in Details is gone there and back on the card", async () => {
+    savingHub();
+    await results();
+    const card = screen.getByRole("article", { name: "Palm Grove" });
+    fireEvent.click(await within(card).findByRole("button", { name: "Save owner's number" }));
+    fireEvent.change(within(card).getByLabelText("Phone number"), { target: { value: "9812345678" } });
+    fireEvent.click(within(card).getByRole("button", { name: "Save" }));
+    await within(card).findByRole("link", { name: "+919812345678" });
+    fireEvent.click(within(card).getByRole("button", { name: "Details" }));
+    await screen.findByRole("button", { name: "Back to results" });
+    expect(screen.getByRole("link", { name: "+919812345678" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(screen.queryByText("+919812345678")).toBeNull();
+    expect(screen.getByRole("button", { name: "Save owner's number" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Back to results" }));
+    const again = await screen.findByRole("article", { name: "Palm Grove" });
+    expect(within(again).queryByText("+919812345678")).toBeNull();
+  });
+
+  it("a save the hub answers with a page instead of JSON: the form says so and keeps what was typed", async () => {
+    const ok = savingHub();
+    global.fetch = asFetchMock(
+      vi.fn((url: string, init?: RequestInit) =>
+        url === "/api/flats/contacts/add" ? Promise.resolve({ ok: true, status: 200, json: () => Promise.reject(new SyntaxError("Unexpected token <")) }) : ok(url, init),
+      ),
+    );
+    await results();
+    const card = screen.getByRole("article", { name: "Palm Grove" });
+    fireEvent.click(await within(card).findByRole("button", { name: "Save owner's number" }));
+    fireEvent.change(within(card).getByLabelText("Phone number"), { target: { value: "9812345678" } });
+    fireEvent.click(within(card).getByRole("button", { name: "Save" }));
+    expect((await within(card).findByRole("alert")).textContent).toMatch(/may not be saved/);
+    expect((within(card).getByLabelText("Phone number") as HTMLInputElement).value).toBe("9812345678");
+  });
+
   it("a reveal flat keeps Get owner's number and offers the same form; an older hub's flat has neither new button", async () => {
     savingHub();
     const lake = await results();
