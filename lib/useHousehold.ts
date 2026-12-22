@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { siteName } from "./flatImport";
 import type { Listing } from "./useFlatSearch";
 
 /** A listing's household view (backend flats/household.py `household()`). */
@@ -372,7 +373,8 @@ export function useFlatMarks(me: string, onSitesChange?: () => void) {
             ...m,
             [k]: { site: b.site ?? l.source, login_id: b.login_id, ask: b.ask, captcha_image: b.captcha_image, message: b.message, phone_last4: b.phone_last4, picture: b.ask === "captcha" },
           }));
-        else setToast({ text: message(e), error: true });
+        // The hub writes the site's key ("Ask kim to sign in to nobroker again").
+        else setToast({ text: message(e).replaceAll(`sign in to ${l.source} `, `sign in to ${siteName(l.source)} `), error: true });
         // The site signed someone out, was disconnected, or the household was deleted: show the household as it is now.
         if (conflict(e)) onSitesChange?.();
       }

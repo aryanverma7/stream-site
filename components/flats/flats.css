@@ -373,10 +373,10 @@ html.p3r-on { scroll-padding-bottom: 6rem; }
 .p3r-contact .p3r-seg button[aria-pressed="false"]:hover { --blade: var(--line); }
 .p3r-contact-top { display: flex; gap: 0.75rem; align-items: flex-start; justify-content: space-between; }
 .p3r-contact-top > .p3r-small { flex: none; }
-.p3r-contact-line { display: flex; flex-wrap: wrap; gap: 0.55rem 0.7rem; align-items: center; }
+.p3r-contact-line { display: flex; flex-wrap: wrap; gap: 0.75rem 0.7rem; align-items: center; }
 .p3r-contact-line b { font-weight: 600; }
 /* Padding, so its focus ring stands clear of the digits. */
-.p3r-contact-line a { margin: 0 -0.1rem; padding: 0.25rem 0.3rem; font: italic 800 1.4rem/1.1 var(--display); font-variant-numeric: tabular-nums; color: var(--moon); }
+.p3r-contact-line a { margin: 0 0.1rem; padding: 0.1rem 0.15rem; font: italic 800 1.4rem/1.1 var(--display); font-variant-numeric: tabular-nums; color: var(--moon); }
 .p3r-contact .p3r-badge:not(.is-warn) { --blade: var(--raise); }
 .p3r-contact > :is(.p3r-label, .p3r-error) { margin: 0; }
 .p3r-panel > :is(form, .p3r-label) { margin-top: 1.25rem; }
@@ -404,6 +404,16 @@ form > .p3r-note + .p3r-row { margin-top: 0.75rem; }
 .p3r .p3r-site input::placeholder { color: var(--fg2); }
 .p3r-site .p3r-small:not(.is-quiet) { margin-left: 0.3rem; }
 .p3r-site .p3r-row > .p3r-small { margin: 0 0.3rem; }
+/* Narrow slab: one control per line, all from the same left edge. */
+.p3r-site { container-type: inline-size; }
+@container (max-width: 18rem) {
+  .p3r-phone { flex-direction: column; align-items: flex-start; }
+  .p3r-phone > input { flex: none; }
+}
+@container (max-width: 23rem) {
+  .p3r-site .p3r-chips { flex-direction: column; align-items: flex-start; }
+  .p3r-site .p3r-chips > .is-quiet { margin-left: -1rem; }
+}
 .p3r-sites-soon { margin-top: 1.25rem; }
 .p3r-site-head { display: grid; gap: 0.15rem; }
 .p3r-site b { font: italic 800 1.25rem/1.2 var(--display); }
@@ -428,7 +438,7 @@ form > .p3r-note + .p3r-row { margin-top: 0.75rem; }
 .p3r-steps li[aria-current] { color: var(--deep); }
 .p3r-steps li[aria-current]::before { background: #fff; }
 .p3r-forget { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--line); }
-.p3r-forget .p3r-chips { margin-top: 0.75rem; }
+.p3r-confirm .p3r-chips { margin-top: 0.75rem; }
 /* A quiet button has no visible edge: its words line up with the text above. */
 :is(.p3r-forget, .p3r-site .p3r-chips) > .is-quiet:first-child { margin-left: -1rem; }
 .p3r-book { display: grid; gap: 1.25rem; }

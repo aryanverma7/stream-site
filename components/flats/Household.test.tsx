@@ -216,9 +216,10 @@ describe("flats household", () => {
     const mock = hub({ [REVEAL]: [[409, NEEDS]], [LOGIN]: [[200, { ...OTP, message: "That code did not work; try again." }], [502, { error: "Could not reach the site; try again" }], [200, { ...OTP, login_id: null, ask: null, contact: REVEALED }]] });
     const card = await results();
     fireEvent.click(await within(card).findByRole("button", { name: "Get owner's number" }));
-    expect(await within(card).findByText("Code sent to ••1234")).toBeTruthy();
+    expect(await within(card).findByText("NoBroker sent a code to ••1234")).toBeTruthy();
     const box = () => within(card).getByLabelText("Code NoBroker sent to your phone") as HTMLInputElement;
     expect(document.activeElement).toBe(box());
+    expect(within(card).queryByText(OTP.message)).toBeNull(); // the title says it already
     expect(within(card).queryByRole("button", { name: "Get owner's number" })).toBeNull();
     typeCode(card, "Code NoBroker sent to your phone", " 1111 ", "Check code");
     expect(await within(card).findByText("That code did not work; try again.")).toBeTruthy();
@@ -229,11 +230,11 @@ describe("flats household", () => {
     expect((await within(card).findByRole("alert")).textContent).toBe("Could not reach the site; try again");
     fireEvent.click(within(card).getByRole("button", { name: "Details" }));
     const detail = await screen.findByRole("article", { name: "Lake View" });
-    expect(within(detail).getByText("Code sent to ••1234")).toBeTruthy();
+    expect(within(detail).getByText("NoBroker sent a code to ••1234")).toBeTruthy();
     typeCode(detail, "Code NoBroker sent to your phone", "3333", "Check code");
     const number = await within(detail).findByRole("link", { name: "+919800000001" });
     await waitFor(() => expect(document.activeElement).toBe(number));
-    expect(within(detail).queryByText("Code sent to ••1234")).toBeNull();
+    expect(within(detail).queryByText("NoBroker sent a code to ••1234")).toBeNull();
   });
 
   it("needs_otp with a picture first, then the code; signed in but no number says why", async () => {
@@ -241,11 +242,11 @@ describe("flats household", () => {
     hub({ [REVEAL]: [[409, picture]], [LOGIN]: [[200, OTP], [200, { ...OTP, login_id: null, ask: null, reveal_error: { error: "NoBroker wants a plan", kind: "paywall" } }]] });
     const card = await results();
     fireEvent.click(await within(card).findByRole("button", { name: "Get owner's number" }));
-    expect(await within(card).findByText("Type the picture, then a code goes to ••1234")).toBeTruthy();
+    expect(await within(card).findByText("Type the NoBroker picture, then a code goes to ••1234")).toBeTruthy();
     expect(within(card).getByRole("img", { name: "NoBroker captcha picture" })).toBeTruthy();
     expect(within(card).getByText("Picture").getAttribute("aria-current")).toBe("step");
     typeCode(card, "Letters in the NoBroker picture", "x7Kp", "Continue");
-    expect(await within(card).findByText("Code sent to ••1234")).toBeTruthy();
+    expect(await within(card).findByText("NoBroker sent a code to ••1234")).toBeTruthy();
     expect(within(card).getByText("Code").getAttribute("aria-current")).toBe("step");
     typeCode(card, "Code NoBroker sent to your phone", "123456", "Check code");
     expect((await within(card).findByRole("alert")).textContent).toBe("Signed in, but no number yet: NoBroker wants a plan");
@@ -257,14 +258,14 @@ describe("flats household", () => {
     const card = await results();
     const get = () => within(card).findByRole("button", { name: "Get owner's number" });
     fireEvent.click(await get());
-    await within(card).findByText("Code sent to ••1234");
+    await within(card).findByText("NoBroker sent a code to ••1234");
     typeCode(card, "Code NoBroker sent to your phone", "1", "Check code");
     expect((await within(card).findByRole("alert")).textContent).toBe("Wrong code too many times; start again.");
     fireEvent.click(await get());
-    await within(card).findByText("Code sent to ••1234");
+    await within(card).findByText("NoBroker sent a code to ••1234");
     expect(within(card).queryByRole("alert")).toBeNull();
     fireEvent.click(within(card).getByRole("button", { name: "Cancel" }));
-    expect(within(card).queryByText("Code sent to ••1234")).toBeNull();
+    expect(within(card).queryByText("NoBroker sent a code to ••1234")).toBeNull();
     expect(document.activeElement).toBe(await get());
   });
 
@@ -296,15 +297,15 @@ describe("flats household", () => {
     const START = "POST /api/flats/mem/sites/nobroker/login";
     const { mock, panel } = await panelWith({ phone_last4: "1234" }, { [START]: [[200, OTP]], [LOGIN]: [[400, { error: "Wrong code too many times; start again." }]] });
     fireEvent.click(within(panel).getByRole("button", { name: "Send code to ••1234" }));
-    expect(await within(panel).findByText("Code sent to ••1234")).toBeTruthy();
+    expect(await within(panel).findByText("NoBroker sent a code to ••1234")).toBeTruthy();
     expect(mock).toHaveBeenCalledWith("/api/flats/mem/sites/nobroker/login", expect.objectContaining({ body: "{}" }));
     typeCode(panel, "Code NoBroker sent to your phone", "1", "Check code");
     expect(await within(panel).findByText("Wrong code too many times; start again.")).toBeTruthy();
-    expect(within(panel).queryByText("Code sent to ••1234")).toBeNull(); // that sign-in is over: start again
+    expect(within(panel).queryByText("NoBroker sent a code to ••1234")).toBeNull(); // that sign-in is over: start again
     fireEvent.click(within(panel).getByRole("button", { name: "Use another number" }));
     fireEvent.change(within(panel).getByLabelText("NoBroker mobile number"), { target: { value: "98765 45678" } });
     fireEvent.click(within(panel).getByRole("button", { name: "Send code" }));
-    expect(await within(panel).findByText("Code sent to ••5678")).toBeTruthy();
+    expect(await within(panel).findByText("NoBroker sent a code to ••5678")).toBeTruthy();
     fireEvent.click(within(panel).getByRole("button", { name: "Cancel" }));
     expect(document.body.innerHTML).not.toContain("45678");
   });
@@ -317,16 +318,43 @@ describe("flats household", () => {
       "DELETE /api/flats/mem/sites": [[200, { ok: true }]],
     });
     const deletes = () => mock.mock.calls.filter(([, i]) => i?.method === "DELETE").map(([u]) => u);
-    fireEvent.click(within(panel).getByRole("button", { name: "Disconnect my NoBroker" }));
+    const ask = () => fireEvent.click(within(panel).getByRole("button", { name: "Disconnect my NoBroker" }));
+    ask();
+    const confirm = within(panel).getByRole("group", { name: "Disconnect my NoBroker" });
+    expect(confirm.textContent).toContain("your household can no longer use it. It can still use sam's.");
+    const keep = within(confirm).getByRole("button", { name: "Keep it" });
+    expect(document.activeElement).toBe(keep);
+    fireEvent.click(keep);
+    expect(document.activeElement).toBe(within(panel).getByRole("button", { name: "Disconnect my NoBroker" }));
+    expect(deletes()).toEqual([]);
+    ask();
+    fireEvent.click(within(panel).getByRole("button", { name: "Disconnect it" }));
     expect(await within(panel).findByText("Connected by sam, shared with your household")).toBeTruthy();
     fireEvent.click(within(panel).getByRole("button", { name: "Forget my sign-ins" }));
-    expect(document.activeElement).toBe(within(panel).getByRole("button", { name: "Keep them" }));
-    fireEvent.click(within(panel).getByRole("button", { name: "Keep them" }));
+    expect(within(panel).getByText("Forget your sign-in to NoBroker? The hub deletes your session and phone number, and your household can no longer use it.")).toBeTruthy();
+    expect(document.activeElement).toBe(within(panel).getByRole("button", { name: "Keep it" }));
+    fireEvent.click(within(panel).getByRole("button", { name: "Keep it" }));
     expect(deletes()).toEqual(["/api/flats/mem/sites/nobroker"]);
     fireEvent.click(within(panel).getByRole("button", { name: "Forget my sign-ins" }));
-    fireEvent.click(within(panel).getByRole("button", { name: "Forget them" }));
-    expect(await within(panel).findByText("Your sign-ins are forgotten.")).toBeTruthy();
+    fireEvent.click(within(panel).getByRole("button", { name: "Forget it" }));
+    expect(await within(panel).findByText("Your sign-in is forgotten.")).toBeTruthy();
     expect(deletes()).toEqual(["/api/flats/mem/sites/nobroker", "/api/flats/mem/sites"]);
+  });
+
+  it("Forget my sign-ins with two of them speaks of both", async () => {
+    const two = [own({ phone_last4: "1234" }), own({ site: "magicbricks", phone_last4: "1234" })];
+    const { panel } = await panelWith({}, { "GET /api/flats/mem/sites": [[200, { sites: two }]] });
+    fireEvent.click(within(panel).getByRole("button", { name: "Forget my sign-ins" }));
+    expect(within(panel).getByText("Forget your sign-ins to NoBroker and MagicBricks? The hub deletes your sessions and phone numbers, and your household can no longer use them.")).toBeTruthy();
+    expect(within(panel).getByRole("button", { name: "Forget them" })).toBeTruthy();
+    expect(within(panel).getByRole("button", { name: "Keep them" })).toBeTruthy();
+  });
+
+  it("a member's ended sign-in: says whom to ask, with the site's proper name", async () => {
+    hub({ [REVEAL]: [[409, { error: "Ask kim to sign in to nobroker again" }]] });
+    const card = await results();
+    fireEvent.click(await within(card).findByRole("button", { name: "Get owner's number" }));
+    expect(await screen.findByText("Ask kim to sign in to NoBroker again")).toBeTruthy();
   });
 
   const SAVED = { ...CONTACT, source: "acres99", listing_id: "5", name: "Asha", phone: "+919812345678", revealed_by: "sam", likely_broker: false, mismatch: false, votes: { owner: 0, broker: 0, unsure: 0 }, title: "Palm Grove", added: true };

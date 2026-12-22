@@ -14,6 +14,9 @@ const VERDICTS: [Verdict, string][] = [
   ["unsure", "Not sure"],
 ];
 
+/** Keeps a count on the line of its label. */
+const NBSP = "\u00a0";
+
 /** A revealed number with the crowd's verdict, and "Who answered?" for the person who called it. */
 export function ContactBox({ c, marks, onHide }: { c: Contact; marks: FlatMarks; onHide?: () => void }) {
   return (
@@ -36,7 +39,7 @@ export function ContactBox({ c, marks, onHide }: { c: Contact; marks: FlatMarks;
         )}
       </div>
       <p className="p3r-meta">
-        {c.added ? "Saved" : "Revealed"} by {c.revealed_by} · Owner {c.votes.owner} · Broker {c.votes.broker} · Not sure {c.votes.unsure}
+        {c.added ? "Saved" : "Revealed"} by {c.revealed_by} · Owner{NBSP}{c.votes.owner} · Broker{NBSP}{c.votes.broker} · Not{NBSP}sure{NBSP}{c.votes.unsure}
       </p>
       <span className="p3r-label">Who answered?</span>
       <div className="p3r-seg" role="group" aria-label="Who answered?">
@@ -268,10 +271,13 @@ function StepForm({ site, step, error, busy = false, boxed = false, onAnswer, on
           <li aria-current={otp ? "step" : undefined}>Code</li>
         </ol>
       )}
-      <p className="p3r-step-head">{otp ? `Code sent to ${phone}` : `Type the picture, then a code goes to ${phone}`}</p>
-      <p id={`${id}-m`} className={`p3r-meta${step.again ? " is-again" : ""}`}>
-        {step.message}
-      </p>
+      <p id={`${id}-h`} className="p3r-step-head">{otp ? `${name} sent a code to ${phone}` : `Type the ${name} picture, then a code goes to ${phone}`}</p>
+      {/* The first message only repeats the title; asked again, it says what was wrong. */}
+      {step.again && (
+        <p id={`${id}-m`} className="p3r-meta is-again">
+          {step.message}
+        </p>
+      )}
       {/* eslint-disable-next-line @next/next/no-img-element -- the site's captcha, a data URL, typed by the person */}
       {!otp && step.captcha_image && <img className="p3r-captcha" src={step.captcha_image} alt={`${name} captcha picture`} />}
       <input
@@ -282,7 +288,7 @@ function StepForm({ site, step, error, busy = false, boxed = false, onAnswer, on
         autoCapitalize="off"
         spellCheck={false}
         aria-label={otp ? `Code ${name} sent to your phone` : `Letters in the ${name} picture`}
-        aria-describedby={error ? `${id}-m ${id}-e` : `${id}-m`}
+        aria-describedby={[`${id}-h`, step.again && `${id}-m`, error && `${id}-e`].filter(Boolean).join(" ")}
         aria-invalid={!!error}
         value={code}
         maxLength={20}
@@ -330,6 +336,8 @@ function SiteRow({ s, hh, why }: { s: SiteConn; hh: Household; why?: string }) {
   }, [why, focus]);
   const [phone, setPhone] = useState("");
   const [typing, setTyping] = useState(false); // asked for the phone box where it is not the first thing offered
+  const [leaving, setLeaving] = useState(false); // Disconnect was pressed: asks first
+  const leave = useRef<HTMLButtonElement>(null);
   const step = hh.steps[s.site];
   useStepFocus(step, focus);
   const name = siteName(s.site);
@@ -380,7 +388,7 @@ function SiteRow({ s, hh, why }: { s: SiteConn; hh: Household; why?: string }) {
       {step && <StepForm site={s.site} step={step} onAnswer={(text) => void hh.answer(s.site, text)} onCancel={() => hh.cancel(s.site)} />}
       {form && (
         <form
-          className="p3r-row"
+          className="p3r-row p3r-phone"
           onSubmit={async (e) => {
             e.preventDefault();
             if (!(await hh.connect(s.site, phone))) return; // refused: what was typed stays, to correct
@@ -406,17 +414,29 @@ function SiteRow({ s, hh, why }: { s: SiteConn; hh: Household; why?: string }) {
           </button>
         </div>
       )}
-      {mine && (
-        <button
-          type="button"
-          className="p3r-small"
-          aria-label={`Disconnect my ${name}`}
-          onClick={async () => {
-            if (await hh.forget(s.site)) row.current?.focus();
-          }}
-        >
+      {mine && !leaving && (
+        <button ref={leave} type="button" className="p3r-small" aria-label={`Disconnect my ${name}`} onClick={() => setLeaving(true)}>
           Disconnect
         </button>
+      )}
+      {mine && leaving && (
+        <Confirm
+          label={`Disconnect my ${name}`}
+          yes="Disconnect it"
+          no="Keep it"
+          onYes={async () => {
+            const gone = await hh.forget(s.site);
+            flushSync(() => setLeaving(false));
+            (gone ? row : leave).current?.focus();
+          }}
+          onNo={() => {
+            flushSync(() => setLeaving(false));
+            leave.current?.focus();
+          }}
+        >
+          Disconnect your sign-in to {name}? The hub deletes your session and phone number, and your household can no longer use it.
+          {others.length > 0 && ` It can still use ${names(others.map((x) => `${x}'s`))}.`}
+        </Confirm>
       )}
       {hh.siteMsg[s.site] && (
         <p className="p3r-note" role="status">
@@ -424,6 +444,26 @@ function SiteRow({ s, hh, why }: { s: SiteConn; hh: Household; why?: string }) {
         </p>
       )}
     </li>
+  );
+}
+
+/** A question in place of the button that asked it; the safe answer has the focus. */
+function Confirm({ label, yes, no, onYes, onNo, children }: { label: string; yes: string; no: string; onYes: () => void; onNo: () => void; children: ReactNode }) {
+  const keep = useRef<HTMLButtonElement>(null);
+  const id = useId();
+  useEffect(() => keep.current?.focus(), []);
+  return (
+    <div className="p3r-confirm" role="group" aria-label={label}>
+      <p id={id}>{children}</p>
+      <div className="p3r-chips">
+        <button type="button" className="p3r-small is-danger" onClick={onYes}>
+          {yes}
+        </button>
+        <button ref={keep} type="button" className="p3r-small" aria-describedby={id} onClick={onNo}>
+          {no}
+        </button>
+      </div>
+    </div>
   );
 }
 
@@ -436,30 +476,32 @@ function ForgetSignIns({ hh }: { hh: Household }) {
     box.current?.querySelector<HTMLElement>("[data-focus]")?.focus();
   };
   const mine = hh.sites.filter(isMine);
+  const one = mine.length === 1;
+  const [forgotOne, setForgotOne] = useState(false);
   if (!mine.length && state !== "done") return null;
   return (
     <div ref={box} className="p3r-forget">
       {state === "asking" ? (
-        <div role="group" aria-label="Forget my sign-ins">
-          <p>
-            Forget your sign-in to {names(mine.map((s) => siteName(s.site)))}? The hub deletes your sessions and phone numbers, and your household can no longer use them.
-          </p>
-          <div className="p3r-chips">
-            <button type="button" className="p3r-small is-danger" onClick={async () => show((await hh.forget()) ? "done" : "")}>
-              Forget them
-            </button>
-            <button type="button" className="p3r-small" data-focus onClick={() => show("")}>
-              Keep them
-            </button>
-          </div>
-        </div>
+        <Confirm
+          label="Forget my sign-ins"
+          yes={one ? "Forget it" : "Forget them"}
+          no={one ? "Keep it" : "Keep them"}
+          onYes={async () => {
+            setForgotOne(one);
+            show((await hh.forget()) ? "done" : "");
+          }}
+          onNo={() => show("")}
+        >
+          Forget your {one ? "sign-in" : "sign-ins"} to {names(mine.map((s) => siteName(s.site)))}? The hub deletes your{" "}
+          {one ? "session and phone number, and your household can no longer use it." : "sessions and phone numbers, and your household can no longer use them."}
+        </Confirm>
       ) : mine.length ? (
         <button type="button" className="p3r-small is-quiet" data-focus onClick={() => show("asking")}>
           Forget my sign-ins
         </button>
       ) : (
         <p className="p3r-meta" role="status" tabIndex={-1} data-focus>
-          Your sign-ins are forgotten.
+          {forgotOne ? "Your sign-in is forgotten." : "Your sign-ins are forgotten."}
         </p>
       )}
     </div>

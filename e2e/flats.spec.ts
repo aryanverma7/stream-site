@@ -619,8 +619,10 @@ for (const [width, height] of [[390, 844], [1440, 960], [2560, 1300]] as const) 
     });
     const otp = { login_id: "L1", ask: "otp", captcha_image: null, message: "The site sent a code by SMS; type it in." };
     const picture = { login_id: "L1", ask: "captcha", captcha_image: CAPTCHA, message: "Type the characters in the picture." };
+    let kimOut = false;
     await page.route("**/api/flats/contacts/reveal", (r) => {
       const { source } = r.request().postDataJSON();
+      if (kimOut) return r.fulfill({ status: 409, json: { error: `Ask kim to sign in to ${source} again` } });
       const step = source === "magicbricks" ? picture : otp;
       return r.fulfill({ status: 409, json: { ...step, error: step.message, kind: "needs_otp", site: source, phone_last4: "1234" } });
     });
@@ -647,12 +649,21 @@ for (const [width, height] of [[390, 844], [1440, 960], [2560, 1300]] as const) 
     await page.goto(backend.origin + "/flats");
     await commuteSearch(page);
 
-    // the code only, on the card
+    // kim's sign-in ended: only kim can bring it back
     const card = page.getByRole("article", { name: "Riverview Towers" });
+    kimOut = true;
+    await card.getByRole("button", { name: "Get owner's number" }).click();
+    await expect(page.getByText("Ask kim to sign in to NoBroker again")).toBeVisible();
+    await card.getByRole("button", { name: "Get owner's number" }).scrollIntoViewIfNeeded();
+    await pic("ask-kim");
+    await page.getByRole("button", { name: "Dismiss" }).click();
+    kimOut = false;
+
+    // the code only, on the card
     await card.getByRole("button", { name: "Get owner's number" }).click();
     const code = page.getByLabel("Code NoBroker sent to your phone");
     await expect(code).toBeFocused();
-    await expect(card.getByText("Code sent to ••1234")).toBeVisible();
+    await expect(card.getByText("NoBroker sent a code to ••1234")).toBeVisible();
     await card.getByRole("form").scrollIntoViewIfNeeded();
     await pic("otp-card");
     await code.fill("000000");
@@ -661,7 +672,7 @@ for (const [width, height] of [[390, 844], [1440, 960], [2560, 1300]] as const) 
     await expect(code).toBeFocused();
     // the same box in Details, and the number in its place
     await card.getByRole("button", { name: "Details" }).click();
-    await expect(page.getByText("Code sent to ••1234")).toBeVisible();
+    await expect(page.getByText("NoBroker sent a code to ••1234")).toBeVisible();
     await page.getByRole("form", { name: "Sign in to NoBroker" }).scrollIntoViewIfNeeded();
     await code.fill("123");
     await pic("otp-detail");
@@ -675,6 +686,7 @@ for (const [width, height] of [[390, 844], [1440, 960], [2560, 1300]] as const) 
     const third = page.getByRole("article").nth(2);
     await third.getByRole("button", { name: "Get owner's number" }).click();
     await expect(page.getByLabel("Letters in the MagicBricks picture")).toBeFocused();
+    await expect(third.getByText("Type the MagicBricks picture, then a code goes to ••1234")).toBeVisible();
     await third.getByRole("form").scrollIntoViewIfNeeded();
     await pic("captcha-card");
     await page.keyboard.type("x7KpQ");
@@ -695,13 +707,30 @@ for (const [width, height] of [[390, 844], [1440, 960], [2560, 1300]] as const) 
     await pic("household-code", true);
     await panel.getByRole("button", { name: "Cancel", exact: true }).click();
     await panel.getByRole("button", { name: "Use another number" }).click();
-    await expect(panel.getByLabel("NoBroker mobile number")).toBeFocused();
+    const mobile = panel.getByLabel("NoBroker mobile number");
+    await expect(mobile).toBeFocused();
+    // the whole placeholder fits: typed as text, it does not overflow the field
+    await mobile.fill("10-digit mobile");
+    expect(await mobile.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await mobile.fill("");
+    await pic("household-phone", true);
     await panel.getByRole("button", { name: "Forget my sign-ins" }).click();
-    await expect(panel.getByRole("button", { name: "Keep them" })).toBeFocused();
+    await expect(panel.getByRole("button", { name: "Keep it" })).toBeFocused();
     await pic("forget", true);
-    await panel.getByRole("button", { name: "Forget them" }).click();
-    await expect(panel.getByText("Your sign-ins are forgotten.")).toBeVisible();
+    await panel.getByRole("button", { name: "Forget it" }).click();
+    await expect(panel.getByText("Your sign-in is forgotten.")).toBeVisible();
     await expect(panel.getByRole("button", { name: /^Send code to/ })).toHaveCount(0);
+
+    // one's own connected account, shared by kim too: Disconnect asks first
+    sites = [site("nobroker", { status: "connected", phone_last4: "1234", plan: "Free", shared_by: ["kim"] }), site("magicbricks", {})];
+    await page.reload();
+    await expect(panel.getByText("Connected by you and kim, shared with your household")).toBeVisible();
+    await pic("connected", true);
+    await panel.getByRole("button", { name: "Disconnect my NoBroker" }).click();
+    await expect(panel.getByRole("button", { name: "Keep it" })).toBeFocused();
+    await pic("disconnect", true);
+    await page.keyboard.press("Enter");
+    await expect(panel.getByRole("button", { name: "Disconnect my NoBroker" })).toBeFocused();
   });
 }
 
