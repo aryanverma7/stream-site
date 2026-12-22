@@ -186,6 +186,7 @@ html.p3r-on { scroll-padding-bottom: 6rem; }
 .p3r-small.is-main { --blade: var(--moon); --echo: 0 0 0 0 transparent; color: var(--ink); }
 .p3r-small.is-quiet { --blade: transparent; --echo: 0 0 0 0 transparent; color: var(--fg2); text-decoration: underline; text-underline-offset: 4px; }
 .p3r-small.is-quiet:hover { --blade: transparent; color: #fff; }
+.p3r-small.is-danger { --blade: #2a1424; --echo: inset 0 0 0 1px #b77f8a; color: var(--bad); }
 .p3r-small.is-called { --blade: transparent; --echo: 0 0 0 0 transparent; color: var(--good); }
 /* The primary button. */
 .p3r-go { display: inline-flex; align-items: center; justify-content: center; height: 3.25rem; margin-right: 0.5rem; padding: 0 2.2rem; --blade: #fff; --echo: 8px 8px 0 var(--blue); font: italic 900 1.45rem/1 var(--display); text-transform: uppercase; text-decoration: none; white-space: nowrap; color: var(--deep); }
@@ -388,19 +389,48 @@ form > .p3r-note + .p3r-row { margin-top: 0.75rem; }
 .p3r-invites { display: grid; gap: 1rem; margin-bottom: 1.25rem; }
 .p3r-invites .p3r-ok { margin-top: 0; }
 .p3r-invites .p3r-row { margin-top: 0.75rem; }
-.p3r-site { display: grid; gap: 0.6rem; padding: 0.85rem 0; border-top: 1px solid var(--line); }
-.p3r-sites { margin-top: 0.5rem; }
+/* A site is a dark slab with its moon: full and glowing while the household is connected, a half for a code on its way,
+   a bare ring for nobody. The shape is a layer behind, so focus rings are never cut. */
+.p3r-sites { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(21rem, 100%), 1fr)); gap: 1rem; align-items: start; margin-top: 0.75rem; }
+.p3r-site { --moonface: transparent; --moonrim: var(--line2); position: relative; isolation: isolate; display: grid; gap: 0.7rem; justify-items: start; padding: 1rem 1.1rem 1.1rem 4rem; }
+.p3r-site > :is(form, .p3r-ok) { justify-self: stretch; }
+.p3r-site::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--field); clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 16px 100%, 0 calc(100% - 16px)); }
+.p3r-site::after { content: ""; position: absolute; left: 1.1rem; top: 1.15rem; width: 1.75rem; height: 1.75rem; border-radius: 50%; border: 2px solid var(--moonrim); background: var(--moonface); }
+.p3r-site.is-connected { --moonface: radial-gradient(circle at 36% 34%, #fff, #dff6ff 45%, #9fdcf7); --moonrim: #dff6ff; }
+.p3r-site.is-connected::after { box-shadow: 0 0 0 4px rgba(95, 212, 255, 0.22), 0 0 18px rgba(95, 212, 255, 0.45); }
+.p3r-site:has(.p3r-step) { --moonface: linear-gradient(90deg, #dff6ff 50%, transparent 50%); --moonrim: var(--moon); }
+.p3r-site.is-blocked { --moonrim: var(--bad); }
+.p3r .p3r-site input { background: var(--raise); }
+.p3r .p3r-site input::placeholder { color: var(--fg2); }
+.p3r-site .p3r-small:not(.is-quiet) { margin-left: 0.3rem; }
+.p3r-site .p3r-row > .p3r-small { margin: 0 0.3rem; }
 .p3r-sites-soon { margin-top: 1.25rem; }
-.p3r-site:last-child { padding-bottom: 0; }
-.p3r-site-head { display: flex; flex-wrap: wrap; gap: 0.1rem 0.75rem; align-items: baseline; }
-.p3r-site-head b { font-weight: 600; }
+.p3r-site-head { display: grid; gap: 0.15rem; }
+.p3r-site b { font: italic 800 1.25rem/1.2 var(--display); }
 .p3r-site-head span { font-size: 0.9375rem; color: var(--fg2); }
 .p3r-site.is-connected .p3r-site-head span { color: var(--good); }
 .p3r-site.is-blocked .p3r-site-head span { color: var(--bad); }
 .p3r-site :is(.p3r-note, .p3r-ok) { margin: 0; }
 .p3r-site .p3r-chips { padding: 0; }
-.p3r-step { display: grid; gap: 0.6rem; }
-.p3r-captcha { max-width: 220px; background: #fff; }
+.p3r-step { display: grid; gap: 0.7rem; }
+.p3r-step > .p3r-error { margin: 0; }
+.p3r-step-head { font: italic 800 1.2rem/1.2 var(--display); text-wrap: balance; }
+.p3r-step .is-again { color: var(--warn); font-weight: 600; }
+.p3r-step .p3r-row > .p3r-small { flex: 1 1 auto; }
+/* The code is the one thing to type: large, spaced digits. */
+.p3r .p3r-step .p3r-code { height: 3.5rem; font: italic 800 1.75rem/1 var(--display); letter-spacing: 0.22em; font-variant-numeric: tabular-nums; }
+.p3r-captcha { display: block; box-sizing: border-box; width: 100%; max-width: 18rem; height: 5rem; padding: 0.4rem; object-fit: contain; background: #fff; box-shadow: 6px 6px 0 var(--blue); margin-bottom: 0.35rem; }
+/* Picture, then code: the one being done is the white blade. */
+.p3r-steps { display: flex; margin: 0 0.3rem; padding: 0; list-style: none; counter-reset: step; }
+.p3r-steps li { position: relative; isolation: isolate; counter-increment: step; padding: 0.2rem 0.9rem; font: italic 700 0.9375rem/1.4 var(--display); color: var(--fg2); }
+.p3r-steps li::before { content: ""; position: absolute; inset: 0; z-index: -1; transform: skewX(-12deg); background: var(--line); }
+.p3r-steps li::after { content: none; }
+.p3r-steps li[aria-current] { color: var(--deep); }
+.p3r-steps li[aria-current]::before { background: #fff; }
+.p3r-forget { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+.p3r-forget .p3r-chips { margin-top: 0.75rem; }
+/* A quiet button has no visible edge: its words line up with the text above. */
+:is(.p3r-forget, .p3r-site .p3r-chips) > .is-quiet:first-child { margin-left: -1rem; }
 .p3r-book { display: grid; gap: 1.25rem; }
 .p3r-ok + .p3r-book { margin-top: 1.25rem; }
 .p3r-book .p3r-contact { margin-top: 0; }

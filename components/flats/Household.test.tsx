@@ -23,7 +23,7 @@ const MEM = {
   members: [{ username: "sam", role: "owner" }, { username: "kim", role: "contributor" }],
 };
 const SITES = [
-  { site: "nobroker", status: "connected", detail: null, phone_last4: "0001", plan: "Relax", retry_after: null },
+  { site: "nobroker", status: "connected", detail: null, phone_last4: "0001", plan: "Relax", retry_after: null, shared_by: ["kim"] },
   { site: "magicbricks", status: "blocked", detail: "403 on validate-mobile", phone_last4: null, plan: null, retry_after: 1500 },
 ];
 const SHOWN = [flat("1", "Lake View", { household: { ...HH, likes: 1, viewed_by: ["kim"] } }), flat("2", "Hill Crest")];
@@ -127,7 +127,7 @@ describe("flats household", () => {
   it("Get owner's number reveals where the site is signed in, else goes to the sign-in, and is absent where there is none", () => {
     const reveal = vi.fn();
     const signIn = vi.fn();
-    const marks = { busy: [], reveal } as unknown as FlatMarks;
+    const marks = { busy: [], asks: {}, reveal } as unknown as FlatMarks;
     const lake = flat("1", "Lake View") as unknown as Listing;
     const button = () => screen.getByRole("button", { name: "Get owner's number" });
     const { rerender } = render(<CardHousehold l={lake} marks={marks} canReveal={false} />);
@@ -145,7 +145,7 @@ describe("flats household", () => {
     const ok = backend(me, mem);
     const json = (status: number, body: unknown) => Promise.resolve({ ok: true, status, json: () => Promise.resolve(body) });
     const mock = vi.fn((url: string, init?: RequestInit) => {
-      if (url === "/api/flats/mem/sites") return json(200, { sites: [{ ...SITES[0], status: "signed_out", phone_last4: null, plan: null }] });
+      if (url === "/api/flats/mem/sites") return json(200, { sites: [{ ...SITES[0], status: "signed_out", phone_last4: null, plan: null, shared_by: [] }] });
       if (url === "/api/flats/mem" && init?.method === "POST") return json(201, { mem: { ...MEM, name: "Our flat hunt" } });
       return ok(url, init);
     });
@@ -167,14 +167,13 @@ describe("flats household", () => {
     expect(screen.queryByText(/To get an owner's number/)).toBeNull();
   });
 
-  it("Get owner's number, not the household's owner: says whom to ask", async () => {
+  it("Get owner's number, not the household's owner: the same phone box, for a sign-in of one's own", async () => {
     signedOutSite("kim", memFor("kim"));
     render(<FlatsPage />);
     fireEvent.click(await screen.findByRole("button", { name: "Our lists" }));
     const card = await screen.findByRole("article", { name: "Lake View" });
     fireEvent.click(await within(card).findByRole("button", { name: "Get owner's number" }));
-    const line = await screen.findByText("Ask sam to sign in to NoBroker.");
-    expect(document.activeElement).toBe(line.closest("li"));
+    expect(document.activeElement).toBe(await screen.findByLabelText("NoBroker mobile number"));
   });
 
   it("Get owner's number with no household: one click creates it, then the wanted site has the focus", async () => {
@@ -189,6 +188,145 @@ describe("flats household", () => {
     const box = await screen.findByLabelText("NoBroker mobile number");
     await waitFor(() => expect(document.activeElement).toBe(box));
     expect(mock).toHaveBeenCalledWith("/api/flats/mem", expect.objectContaining({ body: JSON.stringify({ name: "Our flat hunt" }) }));
+  });
+
+  /** The page with its own answers for some requests, "METHOD path" to [status, body], a list being used up in order. */
+  function hub(own: Record<string, [number, unknown][]>, me = "sam") {
+    const ok = backend(me);
+    const mock = vi.fn((url: string, init?: RequestInit) => {
+      const all = own[`${init?.method ?? "GET"} ${url}`];
+      if (!all) return ok(url, init);
+      const [status, body] = all.length > 1 ? all.shift()! : all[0];
+      return Promise.resolve({ ok: status < 300, status, json: () => Promise.resolve(body) });
+    });
+    global.fetch = asFetchMock(mock);
+    return mock;
+  }
+  const REVEAL = "POST /api/flats/contacts/reveal";
+  const LOGIN = "POST /api/flats/mem/sites/nobroker/login/L1";
+  const OTP = { login_id: "L1", ask: "otp", captcha_image: null, message: "NoBroker sent a code by SMS; type it in." };
+  const NEEDS = { ...OTP, error: OTP.message, kind: "needs_otp", site: "nobroker", phone_last4: "1234" };
+  const REVEALED = { ...CONTACT, listing_id: "1" };
+  const typeCode = (card: HTMLElement, label: string, text: string, button: string) => {
+    fireEvent.change(within(card).getByLabelText(label), { target: { value: text } });
+    fireEvent.click(within(card).getByRole("button", { name: button }));
+  };
+
+  it("needs_otp: the code is typed on the card, a wrong one asks again, the right one brings the number", async () => {
+    const mock = hub({ [REVEAL]: [[409, NEEDS]], [LOGIN]: [[200, { ...OTP, message: "That code did not work; try again." }], [502, { error: "Could not reach the site; try again" }], [200, { ...OTP, login_id: null, ask: null, contact: REVEALED }]] });
+    const card = await results();
+    fireEvent.click(await within(card).findByRole("button", { name: "Get owner's number" }));
+    expect(await within(card).findByText("Code sent to ••1234")).toBeTruthy();
+    const box = () => within(card).getByLabelText("Code NoBroker sent to your phone") as HTMLInputElement;
+    expect(document.activeElement).toBe(box());
+    expect(within(card).queryByRole("button", { name: "Get owner's number" })).toBeNull();
+    typeCode(card, "Code NoBroker sent to your phone", " 1111 ", "Check code");
+    expect(await within(card).findByText("That code did not work; try again.")).toBeTruthy();
+    expect(mock).toHaveBeenCalledWith("/api/flats/mem/sites/nobroker/login/L1", expect.objectContaining({ body: JSON.stringify({ answer: "1111" }) }));
+    expect(box().value).toBe("");
+    // a lost network keeps the box; the same code box is there in Details too
+    typeCode(card, "Code NoBroker sent to your phone", "2222", "Check code");
+    expect((await within(card).findByRole("alert")).textContent).toBe("Could not reach the site; try again");
+    fireEvent.click(within(card).getByRole("button", { name: "Details" }));
+    const detail = await screen.findByRole("article", { name: "Lake View" });
+    expect(within(detail).getByText("Code sent to ••1234")).toBeTruthy();
+    typeCode(detail, "Code NoBroker sent to your phone", "3333", "Check code");
+    const number = await within(detail).findByRole("link", { name: "+919800000001" });
+    await waitFor(() => expect(document.activeElement).toBe(number));
+    expect(within(detail).queryByText("Code sent to ••1234")).toBeNull();
+  });
+
+  it("needs_otp with a picture first, then the code; signed in but no number says why", async () => {
+    const picture = { ...NEEDS, ask: "captcha", captcha_image: "data:image/png;base64,AA==", message: "Type the characters in the picture." };
+    hub({ [REVEAL]: [[409, picture]], [LOGIN]: [[200, OTP], [200, { ...OTP, login_id: null, ask: null, reveal_error: { error: "NoBroker wants a plan", kind: "paywall" } }]] });
+    const card = await results();
+    fireEvent.click(await within(card).findByRole("button", { name: "Get owner's number" }));
+    expect(await within(card).findByText("Type the picture, then a code goes to ••1234")).toBeTruthy();
+    expect(within(card).getByRole("img", { name: "NoBroker captcha picture" })).toBeTruthy();
+    expect(within(card).getByText("Picture").getAttribute("aria-current")).toBe("step");
+    typeCode(card, "Letters in the NoBroker picture", "x7Kp", "Continue");
+    expect(await within(card).findByText("Code sent to ••1234")).toBeTruthy();
+    expect(within(card).getByText("Code").getAttribute("aria-current")).toBe("step");
+    typeCode(card, "Code NoBroker sent to your phone", "123456", "Check code");
+    expect((await within(card).findByRole("alert")).textContent).toBe("Signed in, but no number yet: NoBroker wants a plan");
+    expect(document.activeElement).toBe(within(card).getByRole("button", { name: "Get owner's number" }));
+  });
+
+  it("needs_otp: too many wrong codes closes the box with the reason; Cancel closes it too", async () => {
+    hub({ [REVEAL]: [[409, NEEDS]], [LOGIN]: [[400, { error: "Wrong code too many times; start again." }]] });
+    const card = await results();
+    const get = () => within(card).findByRole("button", { name: "Get owner's number" });
+    fireEvent.click(await get());
+    await within(card).findByText("Code sent to ••1234");
+    typeCode(card, "Code NoBroker sent to your phone", "1", "Check code");
+    expect((await within(card).findByRole("alert")).textContent).toBe("Wrong code too many times; start again.");
+    fireEvent.click(await get());
+    await within(card).findByText("Code sent to ••1234");
+    expect(within(card).queryByRole("alert")).toBeNull();
+    fireEvent.click(within(card).getByRole("button", { name: "Cancel" }));
+    expect(within(card).queryByText("Code sent to ••1234")).toBeNull();
+    expect(document.activeElement).toBe(await get());
+  });
+
+  const own = (x: object) => ({ site: "nobroker", status: "signed_out", detail: null, phone_last4: null, plan: null, retry_after: null, shared_by: [], ...x });
+  async function panelWith(site: object, more: Record<string, [number, unknown][]> = {}, me = "kim") {
+    const mock = hub({ "GET /api/flats/mem/sites": [[200, { sites: [own(site)] }]], ...more }, me);
+    render(<FlatsPage />);
+    fireEvent.click(await screen.findByRole("button", { name: "Household" }));
+    const panel = await screen.findByRole("region", { name: "Household" });
+    await within(panel).findByText("NoBroker");
+    return { mock, panel };
+  }
+
+  it("a site someone else connected: says who, cannot be disconnected, and one's own sign-in is optional", async () => {
+    const { panel } = await panelWith({ shared_by: ["sam"] });
+    expect(within(panel).getByText("Connected by sam, shared with your household")).toBeTruthy();
+    expect(within(panel).queryByRole("button", { name: /Disconnect/ })).toBeNull();
+    expect(within(panel).queryByRole("button", { name: "Forget my sign-ins" })).toBeNull();
+    expect(within(panel).queryByLabelText("NoBroker mobile number")).toBeNull();
+    fireEvent.click(within(panel).getByRole("button", { name: "Add my own sign-in" }));
+    expect(document.activeElement).toBe(within(panel).getByLabelText("NoBroker mobile number"));
+    fireEvent.click(screen.getByRole("button", { name: "Our lists" }));
+    const card = await screen.findByRole("article", { name: "Lake View" });
+    fireEvent.click(within(card).getByRole("button", { name: "Get owner's number" })); // asked for, not sent to the sign-in
+    expect(await screen.findByText("No")).toBeTruthy();
+  });
+
+  it("a signed-out site with a known number: one click sends the code there, or another number is typed", async () => {
+    const START = "POST /api/flats/mem/sites/nobroker/login";
+    const { mock, panel } = await panelWith({ phone_last4: "1234" }, { [START]: [[200, OTP]], [LOGIN]: [[400, { error: "Wrong code too many times; start again." }]] });
+    fireEvent.click(within(panel).getByRole("button", { name: "Send code to ••1234" }));
+    expect(await within(panel).findByText("Code sent to ••1234")).toBeTruthy();
+    expect(mock).toHaveBeenCalledWith("/api/flats/mem/sites/nobroker/login", expect.objectContaining({ body: "{}" }));
+    typeCode(panel, "Code NoBroker sent to your phone", "1", "Check code");
+    expect(await within(panel).findByText("Wrong code too many times; start again.")).toBeTruthy();
+    expect(within(panel).queryByText("Code sent to ••1234")).toBeNull(); // that sign-in is over: start again
+    fireEvent.click(within(panel).getByRole("button", { name: "Use another number" }));
+    fireEvent.change(within(panel).getByLabelText("NoBroker mobile number"), { target: { value: "98765 45678" } });
+    fireEvent.click(within(panel).getByRole("button", { name: "Send code" }));
+    expect(await within(panel).findByText("Code sent to ••5678")).toBeTruthy();
+    fireEvent.click(within(panel).getByRole("button", { name: "Cancel" }));
+    expect(document.body.innerHTML).not.toContain("45678");
+  });
+
+  it("Forget my sign-ins asks first; Disconnect takes only one's own away", async () => {
+    const connected = own({ status: "connected", phone_last4: "1234", shared_by: ["sam"] });
+    const { mock, panel } = await panelWith(connected, {
+      "GET /api/flats/mem/sites": [[200, { sites: [connected] }], [200, { sites: [own({ phone_last4: "1234", shared_by: ["sam"] })] }], [200, { sites: [own({ shared_by: ["sam"] })] }]],
+      "DELETE /api/flats/mem/sites/nobroker": [[200, { ok: true }]],
+      "DELETE /api/flats/mem/sites": [[200, { ok: true }]],
+    });
+    const deletes = () => mock.mock.calls.filter(([, i]) => i?.method === "DELETE").map(([u]) => u);
+    fireEvent.click(within(panel).getByRole("button", { name: "Disconnect my NoBroker" }));
+    expect(await within(panel).findByText("Connected by sam, shared with your household")).toBeTruthy();
+    fireEvent.click(within(panel).getByRole("button", { name: "Forget my sign-ins" }));
+    expect(document.activeElement).toBe(within(panel).getByRole("button", { name: "Keep them" }));
+    fireEvent.click(within(panel).getByRole("button", { name: "Keep them" }));
+    expect(deletes()).toEqual(["/api/flats/mem/sites/nobroker"]);
+    fireEvent.click(within(panel).getByRole("button", { name: "Forget my sign-ins" }));
+    fireEvent.click(within(panel).getByRole("button", { name: "Forget them" }));
+    expect(await within(panel).findByText("Your sign-ins are forgotten.")).toBeTruthy();
+    expect(deletes()).toEqual(["/api/flats/mem/sites/nobroker", "/api/flats/mem/sites"]);
   });
 
   const SAVED = { ...CONTACT, source: "acres99", listing_id: "5", name: "Asha", phone: "+919812345678", revealed_by: "sam", likely_broker: false, mismatch: false, votes: { owner: 0, broker: 0, unsure: 0 }, title: "Palm Grove", added: true };
@@ -390,7 +528,7 @@ describe("flats household", () => {
     render(<FlatsPage />);
     fireEvent.click(await screen.findByRole("button", { name: "Household" }));
     const panel = await screen.findByRole("region", { name: "Household" });
-    expect(within(panel).getByText("Everyone in this household uses your site accounts.")).toBeTruthy();
+    expect(within(panel).getByText(/^Each person signs in with their own number/)).toBeTruthy();
     expect(within(panel).getByText("Members · 3 of 4")).toBeTruthy(); // a pending invite holds a place
     fireEvent.change(within(panel).getByLabelText("GitHub username to invite"), { target: { value: "lee" } });
     fireEvent.click(within(panel).getByRole("button", { name: "Invite" }));
@@ -400,7 +538,8 @@ describe("flats household", () => {
     expect(mock).toHaveBeenCalledWith("/api/flats/mem/invites", expect.objectContaining({ body: JSON.stringify({ username: "lee" }) }));
     fireEvent.click(within(panel).getByRole("button", { name: "Cancel the invite to ana" }));
     await waitFor(() => expect(within(panel).queryByText("ana")).toBeNull());
-    expect(within(panel).getByText("Connected · phone ••0001 · plan Relax")).toBeTruthy();
+    expect(within(panel).getByText("Connected by you and kim, shared with your household")).toBeTruthy();
+    expect(within(panel).getByText("Your phone ••0001 · plan Relax")).toBeTruthy();
     expect(within(panel).getByText("Paused for 25 min")).toBeTruthy();
     fireEvent.click(within(panel).getByRole("button", { name: "Try again" }));
     await waitFor(() => expect(mock).toHaveBeenCalledWith("/api/flats/mem/sites/magicbricks/retry", expect.anything()));
@@ -412,14 +551,13 @@ describe("flats household", () => {
     await waitFor(() => expect(within(book).queryByText(/waiting for your answer/)).toBeNull());
   });
 
-  it("a member sees whose accounts they use and no owner controls", async () => {
+  it("a member has their own sign-ins but no controls over the members", async () => {
     backend("kim");
     render(<FlatsPage />);
     fireEvent.click(await screen.findByRole("button", { name: "Household" }));
     const panel = await screen.findByRole("region", { name: "Household" });
-    expect(within(panel).getByText("Everyone in this household uses sam's site accounts.")).toBeTruthy();
     expect(within(panel).queryByLabelText("GitHub username to invite")).toBeNull();
-    expect(within(panel).queryByRole("button", { name: "Try again" })).toBeNull();
+    expect(within(panel).getByRole("button", { name: "Try again" })).toBeTruthy();
   });
 
   it("an invited person sees the invite and accepts it; with no household the lists are empty, not an error", async () => {
@@ -433,9 +571,9 @@ describe("flats household", () => {
     fireEvent.click(screen.getByRole("button", { name: "Household" }));
     const panel = await screen.findByRole("region", { name: "Household" });
     expect(within(panel).getByText("lee invited you to Lee's hunt")).toBeTruthy();
-    expect(within(panel).getByText("Accepting shares your likes and dislikes with the household.")).toBeTruthy();
+    expect(within(panel).getByText("Accepting shares your likes, dislikes and site sign-ins with the household.")).toBeTruthy();
     fireEvent.click(within(panel).getByRole("button", { name: "Accept" }));
-    expect(await within(panel).findByText("Everyone in this household uses lee's site accounts.")).toBeTruthy();
+    expect(await within(panel).findByText("Members · 2 of 4")).toBeTruthy();
     expect(within(panel).queryByText("lee invited you to Lee's hunt")).toBeNull();
     expect(mock).toHaveBeenCalledWith("/api/flats/mem/invites/7/accept", expect.objectContaining({ method: "POST" }));
   });
@@ -460,7 +598,7 @@ describe("flats household", () => {
   it("a failed re-read keeps the household on screen, with the error and Retry above it", () => {
     const reload = vi.fn();
     const hh = { mem: MEM, invites: [], sites: [], steps: {}, siteMsg: {}, error: null, loadError: "Database is busy", reload } as unknown as Household;
-    render(<HouseholdPanel hh={hh} me="sam" />);
+    render(<HouseholdPanel hh={hh} />);
     expect(screen.getByText(/Couldn't read your household: Database is busy/)).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Our hunt" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));

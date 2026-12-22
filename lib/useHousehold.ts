@@ -71,6 +71,8 @@ export interface SiteConn {
   phone_last4: string | null;
   plan: string | null;
   retry_after: number | null;
+  /** The other members whose sign-in here works for the whole household; absent on an older hub. */
+  shared_by?: string[];
 }
 
 /** A sign-in step: `ask` null means signed in. The image is shown for the person to type; never filled in. */
@@ -79,6 +81,18 @@ export interface Step {
   ask: "otp" | "captcha" | null;
   captcha_image: string | null;
   message: string;
+  /** The end of the number the code goes to: all the page ever keeps of it. */
+  phone_last4?: string | null;
+  /** This sign-in began with a picture, so it has two steps. */
+  picture?: boolean;
+  /** The last answer was wrong: `message` says so. */
+  again?: boolean;
+}
+
+/** The code a flat's number is waiting for. `ask` null: it ended without the number, and `error` says why. */
+export interface Ask extends Step {
+  site: string;
+  error?: string;
 }
 
 export type MarkKind = "like" | "dislike" | "clear";
@@ -138,6 +152,15 @@ const MARK_TEXT: Record<MarkKind, string> = { like: "Liked", dislike: "Marked no
 /** The sites whose owners' numbers a household can get, for someone in no household yet (the hub lists them only to a member). */
 export const SIGN_IN_SITES = ["nobroker", "magicbricks"];
 
+interface ErrorBody {
+  error?: string;
+  retry_after?: number | null;
+}
+function errorText(b: ErrorBody, status: number): string {
+  const wait = typeof b.retry_after === "number" && b.retry_after > 0 ? ` (try again in ${waitText(b.retry_after)})` : "";
+  return `${b.error ?? `Failed (${status})`}${wait}`;
+}
+
 async function call(url: string, method = "GET", body?: unknown) {
   const res = await fetch(url, {
     method,
@@ -145,15 +168,16 @@ async function call(url: string, method = "GET", body?: unknown) {
     ...(body === undefined ? {} : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
   });
   const b = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    const wait = typeof b.retry_after === "number" && b.retry_after > 0 ? ` (try again in ${waitText(b.retry_after)})` : "";
-    throw Object.assign(new Error(`${b.error ?? `Failed (${res.status})`}${wait}`), { status: res.status });
-  }
+  if (!res.ok) throw Object.assign(new Error(errorText(b, res.status)), { status: res.status, body: b });
   return b;
 }
 const message = (e: unknown) => (e instanceof Error ? e.message : "Failed");
 /** A 409: the household or a site sign-in changed under this request (e.g. cancelled by Disconnect or a delete). */
 const conflict = (e: unknown) => (e as { status?: number }).status === 409;
+/** The hub dropped this sign-in (too many wrong codes, expired, refused, cancelled): only a new one helps. Its 409s for
+ * "still waiting" and "already checking", and a lost network, leave it open for another try. */
+const loginEnded = (e: unknown) => [400, 404, 409].includes((e as { status?: number }).status ?? 0) && !/^(still waiting|already checking)/i.test(message(e));
+const loginUrl = (site: string, id: string | null) => `/api/flats/mem/sites/${site}/login/${encodeURIComponent(id ?? "")}`;
 /** A 403 on a household read: this user is in no household yet, so the list is honestly empty. */
 const noHousehold = (e: unknown) => (e as { status?: number }).status === 403;
 
@@ -170,7 +194,7 @@ export interface Toast {
  * rolled back if the hub refuses; a change the hub took shows "<what> · Undo" for 10 s. `version` goes up after each
  * change the hub took, so lists can re-read.
  */
-export function useFlatMarks(me: string, onConflict?: () => void) {
+export function useFlatMarks(me: string, onSitesChange?: () => void) {
   const [counts, setCounts] = useState<Record<string, { h: HouseholdCounts; v: number }>>({});
   const [contacts, setContacts] = useState<Record<string, Contact>>({});
   // Numbers taken back with Undo (savingOf). Skipped wherever contacts are read, since a copy can still come from a
@@ -180,6 +204,7 @@ export function useFlatMarks(me: string, onConflict?: () => void) {
   const [toast, setToast] = useState<Toast | null>(null);
   const [busy, setBusy] = useState<string[]>([]); // listings whose Reveal is in flight
   const inFlight = useRef(new Set<string>());
+  const [asks, setAsks] = useState<Record<string, Ask>>({}); // by listing: shown on its card and in Details alike
   const [version, setVersion] = useState(0);
   const [bookError, setBookError] = useState<string | null>(null);
   const versionRef = useRef(0);
@@ -309,25 +334,74 @@ export function useFlatMarks(me: string, onConflict?: () => void) {
     );
   };
 
-  const reveal = async (l: Listing) => {
-    const k = keyOf(l.source, l.id);
-    if (inFlight.current.has(k)) return; // this listing's reveal is already on its way
+  /** One request to the site per listing at a time: its reveal, or the answer to its code. */
+  const once = async (k: string, f: () => Promise<void>) => {
+    if (inFlight.current.has(k)) return;
     inFlight.current.add(k);
     setBusy([...inFlight.current]);
     try {
-      const b = await call("/api/flats/contacts/reveal", "POST", { source: l.source, id: l.id });
-      setContacts((m) => ({ ...m, [k]: b.contact, [keyOf(b.contact.source, b.contact.listing_id)]: b.contact }));
-      setStay((s) => [...s, k]);
-      bump();
-    } catch (e) {
-      setToast({ text: message(e), error: true });
-      // e.g. the site was disconnected or the household deleted while the site answered: show the household as it is now.
-      if (conflict(e)) onConflict?.();
+      await f();
     } finally {
       inFlight.current.delete(k);
       setBusy([...inFlight.current]);
     }
   };
+  const revealed = (k: string, c: Contact) => {
+    setContacts((m) => ({ ...m, [k]: c, [keyOf(c.source, c.listing_id)]: c }));
+    setStay((s) => [...s, k]);
+    bump();
+  };
+  const dropAsk = (k: string) =>
+    setAsks((m) => {
+      const rest = { ...m };
+      delete rest[k];
+      return rest;
+    });
+
+  const reveal = (l: Listing) => {
+    const k = keyOf(l.source, l.id);
+    return once(k, async () => {
+      dropAsk(k); // why the last try ended
+      try {
+        revealed(k, (await call("/api/flats/contacts/reveal", "POST", { source: l.source, id: l.id })).contact);
+      } catch (e) {
+        const b = (e as { body?: Ask & { kind?: string } }).body;
+        // The sign-in has ended and the site was already asked for a code: it is typed right here.
+        if (b?.kind === "needs_otp" && b.login_id && b.ask)
+          setAsks((m) => ({
+            ...m,
+            [k]: { site: b.site ?? l.source, login_id: b.login_id, ask: b.ask, captcha_image: b.captcha_image, message: b.message, phone_last4: b.phone_last4, picture: b.ask === "captcha" },
+          }));
+        else setToast({ text: message(e), error: true });
+        // The site signed someone out, was disconnected, or the household was deleted: show the household as it is now.
+        if (conflict(e)) onSitesChange?.();
+      }
+    });
+  };
+
+  /** The code or the picture's text for a flat's number. The last answer brings the number itself, or why there is none. */
+  const answerAsk = (l: Listing, text: string) => {
+    const k = keyOf(l.source, l.id);
+    const a = asks[k];
+    if (!a?.ask) return;
+    // A sign-in cancelled on the page meanwhile stays closed.
+    const next = (n: Ask) => setAsks((m) => (m[k]?.login_id === a.login_id ? { ...m, [k]: n } : m));
+    return once(k, async () => {
+      try {
+        const b = await call(loginUrl(a.site, a.login_id), "POST", { answer: text });
+        if (b.ask) return next({ ...a, login_id: b.login_id, ask: b.ask, captcha_image: b.captcha_image, message: b.message, again: b.ask === a.ask, error: undefined });
+        if (b.contact) {
+          dropAsk(k);
+          revealed(k, b.contact);
+        } else next({ ...a, ask: null, error: `Signed in, but no number yet: ${errorText(b.reveal_error ?? {}, 200)}` });
+        onSitesChange?.();
+      } catch (e) {
+        next({ ...a, ask: loginEnded(e) ? null : a.ask, error: message(e) });
+        if (conflict(e)) onSitesChange?.();
+      }
+    });
+  };
+  const cancelAsk = (l: Listing) => dropAsk(keyOf(l.source, l.id));
 
   /** Save a number read on the site. Null when the hub took it, else why not (the form shows it and keeps what was typed). */
   const addContact = async (l: Listing, n: NewContact): Promise<string | null> => {
@@ -404,7 +478,7 @@ export function useFlatMarks(me: string, onConflict?: () => void) {
     searchGen.current++;
   };
 
-  return { view, mark, called, hideContact, viewed, reveal, addContact, vote, undo, toast, dismiss: () => setToast(null), busy, version, loadBook, bookError, book, pending, newSearch };
+  return { view, mark, called, hideContact, viewed, reveal, asks, answerAsk, cancelAsk, addContact, vote, undo, toast, dismiss: () => setToast(null), busy, version, loadBook, bookError, book, pending, newSearch };
 }
 
 export type FlatMarks = ReturnType<typeof useFlatMarks>;
@@ -467,7 +541,10 @@ export function useFlatLists(version: number) {
   return { ...read, error, retry: () => setAttempt((n) => n + 1) };
 }
 
-/** The household (mem), its members and the owner's site sign-ins. */
+/** Whether the hub keeps a sign-in (or just the number) of this person's own at that site. */
+export const isMine = (s: SiteConn) => s.status === "connected" || !!s.phone_last4 || (s.status === "blocked" && !!s.detail);
+
+/** The household (mem), its members, and the site sign-ins: this person's own, and who else shares one. */
 export function useHousehold() {
   const [mem, setMem] = useState<Mem | null | undefined>(undefined);
   const [invites, setInvites] = useState<Invite[]>([]);
@@ -495,7 +572,7 @@ export function useHousehold() {
       if (!alive.current) return;
       setMem(b.mem ?? null);
       setInvites(b.invites ?? []);
-      if (b.mem) await loadSites();
+      await loadSites(); // also in no household: one's own sign-ins can still be forgotten
     } catch (e) {
       if (alive.current) setLoadError(message(e));
     }
@@ -540,11 +617,11 @@ export function useHousehold() {
       delete rest[site];
       return rest;
     });
-  const step = async (site: string, f: () => Promise<Step>) => {
+  const step = async (site: string, last4: string | null | undefined, f: () => Promise<Step>) => {
     setSiteMsg((m) => ({ ...m, [site]: "" }));
     try {
       const s = await f();
-      if (s.ask) setSteps((m) => ({ ...m, [site]: s }));
+      if (s.ask) setSteps((m) => ({ ...m, [site]: { ...s, phone_last4: last4, picture: m[site]?.picture || s.ask === "captcha", again: m[site]?.ask === s.ask } }));
       else {
         cancel(site);
         setSiteMsg((m) => ({ ...m, [site]: s.message || "Connected" }));
@@ -556,15 +633,33 @@ export function useHousehold() {
         cancel(site);
         setSiteMsg((m) => ({ ...m, [site]: "This sign-in was cancelled: the site was disconnected or the household deleted meanwhile." }));
         await load();
-        return;
+        return false;
       }
+      if (loginEnded(e)) cancel(site);
       setSiteMsg((m) => ({ ...m, [site]: message(e) }));
+      await loadSites();
+      return false;
     }
     await loadSites();
+    return true;
   };
-  const connect = (site: string, phone: string) => step(site, () => call(`/api/flats/mem/sites/${site}/login`, "POST", { phone }));
+  /** Without a phone the code goes to the number the hub remembers. */
+  const connect = (site: string, phone?: string) =>
+    step(site, phone ? phone.replace(/\D/g, "").slice(-4) : sites.find((s) => s.site === site)?.phone_last4, () =>
+      call(`/api/flats/mem/sites/${site}/login`, "POST", phone ? { phone } : {}),
+    );
   const answer = (site: string, text: string) =>
-    step(site, () => call(`/api/flats/mem/sites/${site}/login/${encodeURIComponent(steps[site]?.login_id ?? "")}`, "POST", { answer: text }));
+    step(site, steps[site]?.phone_last4, () => call(loginUrl(site, steps[site]?.login_id ?? null), "POST", { answer: text }));
+  /** Forget this person's own sign-in at one site, or at all of them: the session and the number. */
+  const forget = (site?: string) =>
+    act(async () => {
+      await call(`/api/flats/mem/sites${site ? `/${site}` : ""}`, "DELETE");
+      if (site) cancel(site);
+      else setSteps({});
+      setSiteMsg({});
+      await loadSites();
+      return {};
+    });
   const retry = async (site: string) => {
     try {
       await call(`/api/flats/mem/sites/${site}/retry`, "POST");
@@ -575,10 +670,10 @@ export function useHousehold() {
     await loadSites();
   };
 
-  /** Whether this user may reveal a contact from that site (the household has it signed in). */
-  const canReveal = (source: string) => !!mem && sites.some((s) => s.site === source && (s.status === "connected" || s.status === "blocked"));
+  /** Whether a number can be asked for from that site: anyone in the household is connected, or a code brings this person's own sign-in back. */
+  const canReveal = (source: string) => !!mem && sites.some((s) => s.site === source && (isMine(s) || !!s.shared_by?.length));
 
-  return { mem, invites, sites, steps, siteMsg, error, loadError, reload: load, create, invite, cancelInvite, accept, decline, removeMember, connect, answer, cancel, retry, canReveal };
+  return { mem, invites, sites, steps, siteMsg, error, loadError, reload: load, create, invite, cancelInvite, accept, decline, removeMember, connect, answer, cancel, forget, retry, canReveal };
 }
 
 export type Household = ReturnType<typeof useHousehold>;

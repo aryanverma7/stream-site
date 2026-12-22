@@ -223,7 +223,7 @@ async function household(page: Page) {
     r.fulfill({
       json: {
         sites: [
-          { site: "nobroker", status: "connected", detail: null, phone_last4: "4821", plan: "Relax", retry_after: null },
+          { site: "nobroker", status: "connected", detail: null, phone_last4: "4821", plan: "Relax", retry_after: null, shared_by: ["kim"] },
           { site: "magicbricks", status: "blocked", detail: "403 on validate-mobile", phone_last4: null, plan: null, retry_after: 1500 },
           { site: "acres99", status: "signed_out", detail: null, phone_last4: null, plan: null, retry_after: null },
           { site: "housing", status: "signed_out", detail: null, phone_last4: null, plan: null, retry_after: null },
@@ -252,7 +252,7 @@ for (const [name, size] of [["desktop", { width: 1440, height: 1000 }], ["phone"
 
     await page.getByRole("button", { name: "Household" }).click();
     const panel = page.getByRole("region", { name: "Household" });
-    await expect(panel.getByText("Everyone in this household uses your site accounts.")).toBeVisible();
+    await expect(panel.getByText("Connected by you and kim, shared with your household")).toBeVisible();
     await expect(panel.getByText("Members · 3 of 4")).toBeVisible();
     await expect(panel.getByRole("button", { name: "Cancel the invite to ana" })).toBeVisible();
     await expect(panel.getByText("Paused for 25 min")).toBeVisible();
@@ -311,11 +311,11 @@ for (const [name, size] of [["desktop", { width: 1440, height: 1000 }], ["phone"
     await page.getByRole("button", { name: "Household" }).click();
     const panel = page.getByRole("region", { name: "Household" });
     await expect(panel.getByText("kim invited you to Koramangala hunt")).toBeVisible();
-    await expect(panel.getByText("Accepting shares your likes and dislikes with the household.")).toBeVisible();
+    await expect(panel.getByText("Accepting shares your likes, dislikes and site sign-ins with the household.")).toBeVisible();
     await page.waitForTimeout(700); // past the view wipe
     await page.screenshot({ path: report(`invite-${name}`), fullPage: true });
     await panel.getByRole("button", { name: "Accept" }).click();
-    await expect(panel.getByText("Everyone in this household uses kim's site accounts.")).toBeVisible();
+    await expect(panel.getByText("Members · 2 of 4")).toBeVisible();
     await page.screenshot({ path: report(`invite-accepted-${name}`), fullPage: true });
   });
 }
@@ -599,6 +599,109 @@ for (const [width, height] of [[1440, 960], [390, 844]] as const) {
     await expect(book.getByText("Added by hand")).toBeVisible();
     await book.scrollIntoViewIfNeeded();
     await pic("book");
+  });
+}
+
+/** Task 167: a number behind an ended sign-in (code only, or a picture first), and the household's shared sign-ins. */
+const CAPTCHA = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 60"><rect width="200" height="60" fill="#f3f1ea"/><path d="M0 40 200 14M0 12l200 34" stroke="#99a" stroke-width="2"/><text x="24" y="43" font-family="serif" font-size="38" letter-spacing="10" fill="#223">x7KpQ</text></svg>`)}`;
+for (const [width, height] of [[390, 844], [1440, 960], [2560, 1300]] as const) {
+  test(`flats: sign in once, then only a code, ${width}`, async ({ page, backend, browserName }) => {
+    test.setTimeout(90_000);
+    await page.setViewportSize({ width, height });
+    await household(page);
+    const listings = RESULT.listings.map((l, i) => ({ ...l, source: i === 2 ? "magicbricks" : "nobroker", contact_mode: "reveal", household: HH, contact: null, hidden: false }));
+    await page.route("**/api/flats/search/j1", (r) => r.fulfill({ json: { status: "done", progress: [], result: { ...RESULT, listings, hidden_count: 0 }, error: null } }));
+    const site = (name: string, x: object) => ({ site: name, status: "signed_out", detail: null, phone_last4: null, plan: null, retry_after: null, shared_by: [], ...x });
+    let sites = [site("nobroker", { phone_last4: "1234", detail: "NoBroker does not know this sign-in any more; connect it again." }), site("magicbricks", { shared_by: ["kim"] })];
+    await page.route("**/api/flats/mem/sites", (r) => {
+      if (r.request().method() === "DELETE") sites = [site("nobroker", {}), site("magicbricks", { shared_by: ["kim"] })];
+      return r.fulfill({ json: r.request().method() === "DELETE" ? { ok: true } : { sites } });
+    });
+    const otp = { login_id: "L1", ask: "otp", captcha_image: null, message: "The site sent a code by SMS; type it in." };
+    const picture = { login_id: "L1", ask: "captcha", captcha_image: CAPTCHA, message: "Type the characters in the picture." };
+    await page.route("**/api/flats/contacts/reveal", (r) => {
+      const { source } = r.request().postDataJSON();
+      const step = source === "magicbricks" ? picture : otp;
+      return r.fulfill({ status: 409, json: { ...step, error: step.message, kind: "needs_otp", site: source, phone_last4: "1234" } });
+    });
+    await page.route("**/api/flats/mem/sites/*/login", (r) => r.fulfill({ json: otp }));
+    await page.route("**/api/flats/mem/sites/*/login/L1", (r) => {
+      const { answer } = r.request().postDataJSON();
+      const source = r.request().url().includes("magicbricks") ? "magicbricks" : "nobroker";
+      if (answer === "x7KpQ") return r.fulfill({ json: otp });
+      if (answer !== "123456") return r.fulfill({ json: { ...otp, message: "That code did not work; try again." } });
+      return r.fulfill({ json: { login_id: null, ask: null, captcha_image: null, message: "Signed in.", contact: { ...CONTACT, source, listing_id: source === "magicbricks" ? "3" : "1" } } });
+    });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const pic = async (name: string, full = false) => {
+      await page.evaluate(() => document.fonts.ready);
+      await page.waitForTimeout(500); // past the view's fade
+      expect.soft(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), name).toBe(0);
+      if (browserName !== "chromium") return;
+      await page.screenshot({ path: path.join(__dirname, "..", "screenshots", `flats-sea-signin-${name}-${width}.png`), fullPage: full });
+      expect.soft(await contrastViolations(page), name).toEqual([]);
+      // contrastViolations draws the sky flat for good; the next picture wants the sea back
+      await page.evaluate(() => document.querySelectorAll("style").forEach((s) => s.textContent?.includes("--test-sky") && s.remove()));
+      await page.evaluate(() => delete (window as { axe?: unknown }).axe);
+    };
+    await page.goto(backend.origin + "/flats");
+    await commuteSearch(page);
+
+    // the code only, on the card
+    const card = page.getByRole("article", { name: "Riverview Towers" });
+    await card.getByRole("button", { name: "Get owner's number" }).click();
+    const code = page.getByLabel("Code NoBroker sent to your phone");
+    await expect(code).toBeFocused();
+    await expect(card.getByText("Code sent to ••1234")).toBeVisible();
+    await card.getByRole("form").scrollIntoViewIfNeeded();
+    await pic("otp-card");
+    await code.fill("000000");
+    await page.keyboard.press("Enter");
+    await expect(card.getByText("That code did not work; try again.")).toBeVisible();
+    await expect(code).toBeFocused();
+    // the same box in Details, and the number in its place
+    await card.getByRole("button", { name: "Details" }).click();
+    await expect(page.getByText("Code sent to ••1234")).toBeVisible();
+    await page.getByRole("form", { name: "Sign in to NoBroker" }).scrollIntoViewIfNeeded();
+    await code.fill("123");
+    await pic("otp-detail");
+    await code.fill("123456");
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("link", { name: "+919800000001" })).toBeFocused();
+    await pic("number");
+    await page.getByRole("button", { name: "Back to results" }).click();
+
+    // a picture first, then the code
+    const third = page.getByRole("article").nth(2);
+    await third.getByRole("button", { name: "Get owner's number" }).click();
+    await expect(page.getByLabel("Letters in the MagicBricks picture")).toBeFocused();
+    await third.getByRole("form").scrollIntoViewIfNeeded();
+    await pic("captcha-card");
+    await page.keyboard.type("x7KpQ");
+    await page.keyboard.press("Enter");
+    await expect(page.getByLabel("Code MagicBricks sent to your phone")).toBeFocused();
+    await pic("captcha-code");
+    await page.keyboard.type("123456");
+    await page.keyboard.press("Enter");
+    await expect(third.getByRole("link", { name: "+919800000001" })).toBeFocused();
+
+    // the household: a known number, a shared sign-in, forgetting
+    await page.getByRole("button", { name: "Household", exact: true }).click();
+    const panel = page.getByRole("region", { name: "Household" });
+    await expect(panel.getByText("Connected by kim, shared with your household")).toBeVisible();
+    await pic("household", true);
+    await panel.getByRole("button", { name: "Send code to ••1234" }).click();
+    await expect(code).toBeFocused();
+    await pic("household-code", true);
+    await panel.getByRole("button", { name: "Cancel", exact: true }).click();
+    await panel.getByRole("button", { name: "Use another number" }).click();
+    await expect(panel.getByLabel("NoBroker mobile number")).toBeFocused();
+    await panel.getByRole("button", { name: "Forget my sign-ins" }).click();
+    await expect(panel.getByRole("button", { name: "Keep them" })).toBeFocused();
+    await pic("forget", true);
+    await panel.getByRole("button", { name: "Forget them" }).click();
+    await expect(panel.getByText("Your sign-ins are forgotten.")).toBeVisible();
+    await expect(panel.getByRole("button", { name: /^Send code to/ })).toHaveCount(0);
   });
 }
 
