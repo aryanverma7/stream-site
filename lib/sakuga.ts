@@ -287,51 +287,50 @@ export function speckle(x: number, y: number, { n = 10, s = 14, life = 0.3 } = {
   });
 }
 
-/* ---------- Flat cel variants, used while the page wears .p3r-on (the flat finder) ---------- */
+/* ---------- Moonlit water variants, used while the page wears .p3r-on (the flat finder) ---------- */
 const moon = () => document.documentElement.classList.contains("p3r-on");
-const MOONLIGHT = "#9be0ff";
-const INK = "#02030a";
+const MOONLIGHT = "#5fd4ff";
 
 /**
- * Slash shard burst: a hard pale-blue slash cuts across the point, then flat white, blue and ink glass shards fly out
- * and fall. Flat fills only (no blur, no glow), like the page. `n` 0 skips the slash's shards (a small click).
+ * A drop on water: two rings spread from the point (white, then moonlight behind it), a short white slash cuts across
+ * and `n` glass shards fly off. `r` is how far the outer ring gets. Flat colours only (no blur, no glow), like the page.
  */
-export function shatter(x: number, y: number, { len = 90, n = 9, life = 0.5, thick = 12 } = {}) {
-  const ang = -0.35;
-  const bits = Array.from({ length: n }, (_, i) => ({
-    a: rnd(-Math.PI, 0.3) + (i % 2 ? Math.PI : 0),
-    d: rnd(len * 0.35, len * 0.75),
-    s: rnd(4, 9),
-    r: rnd(TAU),
-    f: [MOONLIGHT, "#ffffff", INK][i % 3],
-  }));
+export function ripple(x: number, y: number, { r = 60, n = 5, life = 0.45 } = {}) {
+  const bits = Array.from({ length: n }, (_, i) => ({ a: (i / n) * TAU + rnd(0.4), s: rnd(5, 9), turn: rnd(TAU), f: i % 2 ? "#ffffff" : MOONLIGHT }));
   add(life, (k) => {
     const c = g!;
-    c.save();
-    // the slash: grows from nothing to full length fast, then thins away
-    const g1 = out(clamp(k / 0.35)), w = thick * (1 - clamp((k - 0.3) / 0.5));
-    if (w > 0.3) {
-      c.save();
-      c.translate(x, y);
-      c.rotate(ang);
-      c.fillStyle = MOONLIGHT;
+    c.translate(x, y);
+    for (const [late, far, w, colour] of [[0.12, 1, 3, MOONLIGHT], [0, 0.62, 5, "#ffffff"]] as const) {
+      const q = clamp((k - late) / (1 - late));
+      if (!q) continue;
+      c.globalAlpha = 1 - q * q;
+      c.strokeStyle = colour;
+      c.lineWidth = w * (1 - q) + 0.5;
       c.beginPath();
-      c.moveTo(-len * 0.5 * g1, -w * 0.3);
-      c.lineTo(len * 0.5 * g1, -w * 0.5);
-      c.lineTo(len * 0.5 * g1 - w, w * 0.5);
-      c.lineTo(-len * 0.5 * g1 - w * 0.6, w * 0.3);
+      c.ellipse(0, 0, r * far * out(q), r * far * out(q), 0, 0, TAU);
+      c.stroke();
+    }
+    c.globalAlpha = 1 - inn(k);
+    // the slash: full length at once, then thins away
+    const half = r * 0.75 * out(clamp(k / 0.25)), w = r * 0.15 * (1 - clamp((k - 0.2) / 0.5));
+    if (w > 0.2) {
+      c.save();
+      c.rotate(-0.46);
+      c.fillStyle = "#ffffff";
+      c.beginPath();
+      c.moveTo(-half, w * 0.3);
+      c.lineTo(half, -w * 0.5);
+      c.lineTo(half - w, w * 0.5);
+      c.lineTo(-half + w * 0.5, w * 0.8);
       c.closePath();
       c.fill();
-      c.fillStyle = "#ffffff";
-      c.fillRect(-len * 0.5 * g1, -1, len * g1 * 0.9, 2);
       c.restore();
     }
-    c.globalAlpha = 1 - inn(clamp((k - 0.4) / 0.6));
     for (const b of bits) {
-      const q = out(k), px = x + Math.cos(b.a) * b.d * q, py = y + Math.sin(b.a) * b.d * q + 30 * k * k;
+      const d = r * lerp(0.4, 1.15, out(k));
       c.save();
-      c.translate(px, py);
-      c.rotate(b.r + k * 4);
+      c.translate(Math.cos(b.a) * d, Math.sin(b.a) * d);
+      c.rotate(b.turn + k * 2);
       c.fillStyle = b.f;
       c.beginPath();
       c.moveTo(0, -b.s);
@@ -339,14 +338,8 @@ export function shatter(x: number, y: number, { len = 90, n = 9, life = 0.5, thi
       c.lineTo(-b.s * 0.45, b.s * 0.3);
       c.closePath();
       c.fill();
-      if (b.f === "#ffffff") {
-        c.strokeStyle = INK;
-        c.lineWidth = 1;
-        c.stroke();
-      }
       c.restore();
     }
-    c.restore();
   });
 }
 
@@ -474,14 +467,9 @@ function onClick(e: MouseEvent) {
     return;
   }
   if (moon()) {
-    const main = t.closest?.(".p3r-go, .p3r-menu button") as HTMLButtonElement | null;
-    if (main && !main.disabled) {
-      const c = centre(main);
-      shatter(c.x, c.y, { len: Math.max(80, Math.min(220, c.w * 0.9)), n: 11, thick: Math.max(10, c.h * 0.35) });
-      return;
-    }
-    const plain = t.closest?.("button") as HTMLButtonElement | null;
-    if (plain && !plain.disabled && e.detail > 0) shatter(e.clientX, e.clientY, { len: 34, n: 5, thick: 6, life: 0.4 });
+    // detail 0 is a key: Enter in a text box also clicks its form's submit button, and typing draws nothing
+    const btn = e.detail > 0 && t.closest?.("button, a.p3r-go");
+    if (btn) ripple(e.clientX, e.clientY, btn.matches(".p3r-go, .p3r-menu button") ? { r: 78, n: 6 } : { r: 40, n: 4, life: 0.4 });
     return;
   }
   const tab = t.closest?.('[role="tab"], .menu-pop');
@@ -516,7 +504,7 @@ function onChange(e: Event) {
     return;
   }
   if (moon()) {
-    if (box.checked) shatter(c.x, c.y, { len: 30, n: 4, thick: 5, life: 0.4 });
+    if (box.checked) ripple(c.x, c.y, { r: 30, n: 4, life: 0.4 });
     return;
   }
   if (box.checked) {
@@ -539,10 +527,7 @@ function onAdded(list: MutationRecord[]) {
         tear(r, { n: 4 });
         continue;
       }
-      if (moon()) {
-        shatter(r.left, r.top + r.height / 2, { len: 40, n: 5, thick: 7, life: 0.45 });
-        continue;
-      }
+      if (moon()) continue; // its toast only slides in
       burst(r.left, r.top + r.height / 2, { r: 22, spikes: 9, life: 0.3 });
       sfx("!", r.left - 2, r.top - 4, { size: 26, life: 0.6 });
     }

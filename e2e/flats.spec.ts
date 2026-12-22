@@ -87,6 +87,8 @@ async function signedIn(page: Page, job: Record<string, unknown> = { status: "do
 }
 
 async function commuteSearch(page: Page) {
+  await expect(page.getByRole("form", { name: "Search" })).toBeVisible();
+  await page.evaluate(() => document.fonts.ready); // a font arriving mid-click moves the button from under it
   await page.getByRole("button", { name: "Between two offices" }).click();
   await page.getByRole("combobox", { name: "City" }).fill("Bangalore");
   await page.getByLabel("Office 1 address").fill("Outer Ring Road, Bellandur");
@@ -339,9 +341,27 @@ async function contrastViolations(page: Page) {
   for (const sky of [light, SKY.dark]) {
     const v = await page.evaluate(async (sky) => {
       document.documentElement.style.setProperty("--test-sky", sky);
-      type Axe = { run: (c: Document, o: object) => Promise<{ violations: { nodes: { target: unknown[]; failureSummary?: string }[] }[] }> };
+      // The slabs, blades and strips are pseudo elements too: for the run, each one's colour (a gradient's lightest end
+      // with the light sky, its darkest with the dark one) becomes its element's own background.
+      const flat: [HTMLElement, string][] = [];
+      for (const el of document.querySelectorAll<HTMLElement>(".p3r-main *")) {
+        const layers = ["::before", "::after"].map((p) => getComputedStyle(el, p)).filter((c) => c.content !== "none" && Number(c.zIndex) < 0);
+        const top = layers.sort((a, b) => Number(b.zIndex) - Number(a.zIndex))[0];
+        if (!top) continue;
+        const stops = top.backgroundImage.match(/rgba?\([^)]*\)/g);
+        const colour = stops ? stops[sky === "#040d22" ? stops.length - 1 : 0] : top.backgroundColor;
+        if (colour !== "rgba(0, 0, 0, 0)") flat.push([el, colour]);
+      }
+      const off = document.head.appendChild(document.createElement("style"));
+      off.textContent = ".p3r-main *::before, .p3r-main *::after { content: none !important; }";
+      for (const [el, colour] of flat) el.style.backgroundColor = colour;
+      type Nodes = { nodes: { target: unknown[]; failureSummary?: string }[] }[];
+      type Axe = { run: (c: Document, o: object) => Promise<{ violations: Nodes; passes: Nodes }> };
       const r = await (window as unknown as { axe: Axe }).axe.run(document, { runOnly: { type: "rule", values: ["color-contrast"] } });
-      return r.violations.flatMap((x) => x.nodes.map((n) => `sky ${sky}: ${n.target.join(" ")}: ${n.failureSummary}`));
+      off.remove();
+      for (const [el] of flat) el.style.backgroundColor = "";
+      const bad = r.violations.flatMap((x) => x.nodes.map((n) => `sky ${sky}: ${n.target.join(" ")}: ${n.failureSummary}`));
+      return r.passes.some((x) => x.nodes.length > 3) ? bad : [...bad, `sky ${sky}: axe could judge almost nothing`];
     }, sky);
     found.push(...v);
   }
@@ -495,6 +515,93 @@ for (const [width, height] of [[1440, 960], [390, 844]] as const) {
   });
 }
 
+for (const [width, height] of [[1440, 960], [390, 844]] as const) {
+  test(`flats: an owner's number saved by hand, with and without a household, ${width}`, async ({ page, backend, browserName }) => {
+    await page.setViewportSize({ width, height });
+    const listings = RESULT.listings.map((l, i) => ({ ...l, ...(i === 1 ? { source: "acres99", url: "https://www.99acres.com/x" } : {}), contact_mode: i === 1 ? "manual" : "reveal", household: HH, contact: null, hidden: false }));
+    await signedIn(page, { status: "done", progress: [], result: { ...RESULT, listings, hidden_count: 0 }, error: null });
+    const saved = { ...CONTACT, source: "acres99", listing_id: "2", name: "Asha", phone: "+919812345678", votes: { owner: 0, broker: 0, unsure: 0 }, mismatch: false, title: "Sai Residency", added: true };
+    let mem: unknown = null;
+    const mine = { id: 1, name: "Our flat hunt", owner: "aryan", my_role: "owner", max_members: 4, members: [{ username: "aryan", role: "owner" }], invites: [] };
+    await page.route("**/api/flats/mem", (r) => {
+      if (r.request().method() === "POST") mem = mine;
+      return r.fulfill({ json: { mem, invites: [] } });
+    });
+    await page.route("**/api/flats/mem/sites", (r) => r.fulfill({ json: { sites: SIGNED_OUT } }));
+    await page.route("**/api/flats/contacts", (r) => r.fulfill({ json: { contacts: [] } }));
+    await page.route("**/api/flats/viewed", (r) => r.fulfill({ json: { undo_token: "u1" } }));
+    await page.route("**/api/flats/contacts/add", (r) =>
+      r.request().postDataJSON().phone.length === 10
+        ? r.fulfill({ json: { contact: saved, undo_token: "u2" } })
+        : r.fulfill({ status: 400, json: { error: "Give a 10-digit phone number" } }),
+    );
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const pic = async (name: string) => {
+      await page.evaluate(() => document.fonts.ready);
+      await page.waitForTimeout(500); // past the view's fade
+      expect.soft(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), name).toBe(0);
+      if (browserName === "chromium") await page.screenshot({ path: path.join(__dirname, "..", "screenshots", `flats-sea-addnumber-${name}-${width}.png`) });
+    };
+    await page.goto(backend.origin + "/flats");
+    await commuteSearch(page);
+    const card = page.getByRole("article", { name: "Sai Residency" });
+    const ask = card.getByRole("button", { name: "Save owner's number" });
+    await ask.click();
+    await expect(page.getByRole("button", { name: "Create" })).toBeFocused();
+    await expect(page.getByText(/^To save an owner's number, create a household first/)).toBeVisible();
+    await pic("nohousehold");
+    await page.keyboard.press("Enter");
+    await expect(page.getByText("Members · 1 of 4")).toBeVisible();
+    await page.goBack();
+
+    await ask.click();
+    const phone = card.getByLabel("Phone number");
+    await expect(phone).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(phone).toHaveCount(0);
+    await expect(ask).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(ask).toBeHidden(); // its form is open
+    // the open form makes its own card taller, not its neighbours: their marks still end the text
+    const hole = await page.getByRole("article", { name: "Riverview Towers" }).evaluate((el) => {
+      const box = (s: string) => el.querySelector(s)!.getBoundingClientRect();
+      return box(".p3r-foot button").top - box(".p3r-near").bottom;
+    });
+    expect(hole).toBeLessThan(40);
+    await phone.fill("98123");
+    await card.getByLabel("Name (optional)").fill("Asha");
+    await card.getByLabel("Role (optional)").selectOption("owner");
+    await card.getByRole("form").scrollIntoViewIfNeeded();
+    await pic("form");
+    await card.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(card.getByRole("alert")).toHaveText("Give a 10-digit phone number");
+    await expect(phone).toHaveValue("98123");
+    await pic("error");
+    await phone.fill("9812345678");
+    await page.keyboard.press("Enter");
+    await expect(card.getByRole("link", { name: "+919812345678" })).toBeFocused();
+    await expect(page.getByRole("status").filter({ hasText: "Number saved" }).getByRole("button", { name: "Undo" })).toBeVisible();
+    await pic("saved");
+
+    // the detail view of a flat the hub can reveal: the quiet way to the same form
+    await page.getByRole("article", { name: "Riverview Towers" }).getByRole("button", { name: "Details" }).click();
+    await expect(page.getByRole("button", { name: "Get owner's number" })).toBeVisible();
+    const have = page.getByRole("button", { name: "I have it already" });
+    await have.scrollIntoViewIfNeeded();
+    await pic("reveal");
+    await have.click();
+    await expect(page.getByLabel("Phone number")).toBeFocused();
+    await pic("detail");
+
+    await page.getByRole("button", { name: "Household", exact: true }).click();
+    const book = page.getByRole("region", { name: "Contact book" });
+    await expect(book.getByText("Sai Residency · 99acres")).toBeVisible();
+    await expect(book.getByText("Added by hand")).toBeVisible();
+    await book.scrollIntoViewIfNeeded();
+    await pic("book");
+  });
+}
+
 /** Every view at three widths: nothing scrolls sideways. The pictures go to screenshots/flats-sea-<view>-<width>.png (git-ignored). */
 for (const [width, height] of [[390, 844], [1440, 960], [2560, 1300]] as const) {
   test(`flats: every view fits ${width}px`, async ({ page, backend, browserName }) => {
@@ -551,7 +658,7 @@ for (const [width, height] of [[390, 844], [1440, 960], [2560, 1300]] as const) 
     await expect(page.getByRole("heading", { name: "3 flats match" })).toBeVisible();
     await fits("results");
     if (width === 390) {
-      // only the amount is pulled left for the ₹ glyph's blank side: the deposit wrapped under it lines up with the name
+      // the amount, the deposit wrapped under it and the name share one left edge
       const [price, deposit, name] = await page.getByRole("article", { name: "Riverview Towers" }).evaluate((card) =>
         [".p3r-price span", ".p3r-price small", ".p3r-society-name"].map((s) => {
           const text = document.createRange();
@@ -560,7 +667,7 @@ for (const [width, height] of [[390, 844], [1440, 960], [2560, 1300]] as const) 
         }),
       );
       expect(deposit).toBeCloseTo(name, 0);
-      expect(price).toBeLessThan(name - 2);
+      expect(price).toBeCloseTo(name, 0);
     }
     await page.getByRole("article", { name: "Sai Residency" }).scrollIntoViewIfNeeded();
     const filter = page.getByLabel("Filter results");
@@ -607,7 +714,80 @@ for (const [width, height] of [[390, 844], [1440, 960], [2560, 1300]] as const) 
   });
 }
 
-test("flats: reduced motion has no rising or ripples, only a fade", async ({ page, backend }) => {
+/** Task 164: both loaders in motion and three moments of a click, at each width. The page's clock is held so a frame is a frame. */
+for (const [width, height] of [[390, 844], [1440, 960], [2560, 1300]] as const) {
+  test(`flats: loaders and the click ripple, ${width}`, async ({ page, backend, browserName }) => {
+    test.skip(browserName !== "chromium", "pictures: one browser is enough");
+    const pic = (name: string) => page.screenshot({ path: path.join(__dirname, "..", "screenshots", `flats-sea-${name}-${width}.png`) });
+    const canvasInk = () =>
+      page.evaluate(() => {
+        const c = document.querySelector<HTMLCanvasElement>("canvas.sakuga-fx");
+        return c ? c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data.some((v) => v > 0) : false;
+      });
+    await page.setViewportSize({ width, height });
+    await household(page);
+    await page.route("**/api/flats/me", () => {});
+    await page.goto(backend.origin + "/flats");
+    await expect(page.getByRole("status", { name: "Checking who you are" })).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    await page.waitForTimeout(1500); // the moon is up
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+    await pic("pageloader");
+
+    await household(page);
+    await page.route("**/api/flats/lists?**", () => {});
+    await page.goto(backend.origin + "/flats#/lists");
+    await page.reload(); // the hash alone would not load the page again
+    await expect(page.getByRole("status", { name: "Reading your lists…" })).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    await page.waitForTimeout(700);
+    await pic("widgetloader");
+
+    await page.getByRole("button", { name: "Find flats" }).click();
+    await expect(page.getByRole("form", { name: "Search" })).toBeVisible();
+    await page.waitForTimeout(800); // that click's own ripple is over
+    await page.getByRole("combobox", { name: "City" }).fill("Pune");
+    await page.keyboard.press("Enter"); // typing, and Enter with no area to search
+    await page.waitForTimeout(100);
+    expect(await canvasInk(), "typing draws nothing").toBe(false);
+    await page.clock.install();
+    await page.clock.pauseAt(Date.now() + 60_000);
+    await page.getByRole("button", { name: "Buy", exact: true }).click();
+    let at = 0;
+    for (const ms of [80, 200, 340]) {
+      await page.clock.runFor(ms - at);
+      at = ms;
+      expect(await canvasInk(), `${ms} ms`).toBe(true);
+      await pic(`click-${ms}`);
+    }
+    await page.clock.runFor(500 - at);
+    expect(await canvasInk(), "over in half a second").toBe(false);
+  });
+}
+
+test("flats: a long society name wraps and the price panel stays in the page's flow on a phone", async ({ page, backend }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const name = "Prestige Lakeside Habitat Whitefield Extension Residents Association";
+  const result = { ...RESULT, listings: [flat({ society_name: name })] };
+  await signedIn(page, { status: "done", progress: [], result, error: null });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto(backend.origin + "/flats");
+  await commuteSearch(page);
+  const wide = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  const card = page.getByRole("article", { name });
+  await expect(card).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  const inside = (sel: string) => page.locator(sel).first().evaluate((el) => el.scrollWidth <= el.clientWidth);
+  expect(await inside(".p3r-society-name")).toBe(true);
+  expect(await wide()).toBe(0);
+  await card.getByRole("button", { name: "Details" }).click();
+  await expect(page.getByRole("heading", { name })).toBeVisible();
+  expect(await inside(".p3r-viewname")).toBe(true);
+  expect(await wide()).toBe(0);
+  await expect(page.locator(".p3r-side")).toHaveCSS("position", "relative");
+});
+
+test("flats: reduced motion has no sliding or ripples, only a fade", async ({ page, backend }) => {
   await signedIn(page);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto(backend.origin + "/flats");

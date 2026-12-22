@@ -9,7 +9,7 @@ import { SITE_NAMES } from "./flatImport";
  */
 export type FlatRoute =
   | { view: "search" | "results" | "lists" }
-  /** `site`: the sign-in row that "Get owner's number" asked for. */
+  /** `site`: the sign-in row that "Get owner's number" asked for, or "save": saving a number needs a household first. */
   | { view: "household"; site?: string }
   | { view: "flat"; source: string; id: string };
 
@@ -17,7 +17,7 @@ export function parseFlatHash(hash: string): FlatRoute {
   if (hash === "#/results") return { view: "results" };
   if (hash === "#/lists") return { view: "lists" };
   const hh = /^#\/household(?:\/(\w+))?$/.exec(hash);
-  if (hh) return hh[1] && Object.hasOwn(SITE_NAMES, hh[1]) ? { view: "household", site: hh[1] } : { view: "household" };
+  if (hh) return hh[1] && (hh[1] === "save" || Object.hasOwn(SITE_NAMES, hh[1])) ? { view: "household", site: hh[1] } : { view: "household" };
   const flat = /^#\/flat\/([^/]+)\/(.+)$/.exec(hash);
   if (flat) {
     try {

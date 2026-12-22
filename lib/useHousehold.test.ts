@@ -172,6 +172,71 @@ describe("useFlatMarks", () => {
     expect(result.current.pending).toHaveLength(0);
   });
 
+  it("a saved number keeps the card shown; Undo drops it even after a vote, and a refused Undo puts it back with the vote", async () => {
+    let undoStatus = 200;
+    hub((url) =>
+      url === "/api/flats/contacts/add"
+        ? [200, { contact: { ...C, added: true }, undo_token: "u1" }]
+        : url === "/api/flats/undo"
+          ? [undoStatus, { error: "Too late" }]
+          : [200, { votes: { owner: 1, broker: 2, unsure: 0 }, likely_broker: true }],
+    );
+    const { result } = renderHook(() => useFlatMarks("sam"));
+    const add = () => act(async () => void (await result.current.addContact(L, { phone: "9800000001", name: "", role: "" })));
+    await add();
+    expect(result.current.view(L)).toMatchObject({ contact: { added: true }, hidden: false });
+    await act(() => result.current.vote(result.current.view(L).contact!, "broker"));
+    await act(() => result.current.undo());
+    expect(result.current.view(L).contact).toBeNull();
+    expect(result.current.book).toHaveLength(0);
+    await add();
+    await act(() => result.current.vote(result.current.view(L).contact!, "broker"));
+    undoStatus = 409;
+    await act(() => result.current.undo());
+    const voted = { added: true, my_vote: "broker", votes: { owner: 1, broker: 2, unsure: 0 }, likely_broker: true };
+    expect(result.current.view(L)).toMatchObject({ contact: voted, hidden: false });
+    expect(result.current.book).toMatchObject([voted]);
+    expect(result.current.toast).toMatchObject({ error: true, text: "Too late" });
+  });
+
+  it("a vote answered after the number's Undo does not bring the number back, on the card or in the book", async () => {
+    let answer: () => void = () => {};
+    const json = (body: unknown) => ({ ok: true, status: 200, json: () => Promise.resolve(body) });
+    global.fetch = asFetchMock(
+      vi.fn((url: string) =>
+        url === "/api/flats/votes"
+          ? new Promise((done) => (answer = () => done(json({ votes: { owner: 1, broker: 2, unsure: 0 }, likely_broker: true }))))
+          : Promise.resolve(json(url === "/api/flats/contacts/add" ? { contact: { ...C, added: true }, undo_token: "u1" } : { ok: true })),
+      ),
+    );
+    const { result } = renderHook(() => useFlatMarks("sam"));
+    await act(async () => void (await result.current.addContact(L, { phone: "9800000001", name: "", role: "" })));
+    let voting: Promise<void> = Promise.resolve();
+    act(() => void (voting = result.current.vote(result.current.view(L).contact!, "broker")));
+    await act(() => result.current.undo());
+    await act(async () => {
+      answer();
+      await voting;
+    });
+    expect(result.current.view(L).contact).toBeNull();
+    expect(result.current.book).toHaveLength(0);
+  });
+
+  it.each([
+    ["not JSON", () => Promise.reject(new SyntaxError("Unexpected token <"))],
+    ["null", () => Promise.resolve(null)],
+    ["without a contact", () => Promise.resolve({ undo_token: "u1" })],
+    ["a contact with no phone", () => Promise.resolve({ contact: {}, undo_token: "u1" })],
+  ])("a save answered 200 but %s is an error for the form, and nothing is saved here", async (_what, json) => {
+    global.fetch = asFetchMock(vi.fn(() => Promise.resolve({ ok: true, status: 200, json })));
+    const { result } = renderHook(() => useFlatMarks("sam"));
+    let error: string | null = null;
+    await act(async () => void (error = await result.current.addContact(L, { phone: "9800000001", name: "", role: "" })));
+    expect(error).toBe("The hub's answer made no sense, so the number may not be saved. Try again.");
+    expect(result.current.view(L).contact).toBeNull();
+    expect(result.current.toast).toBeNull();
+  });
+
   it("each card's reveal is busy on its own: another one finishing leaves it busy, and a second click sends nothing", async () => {
     const answers: Record<string, () => void> = {};
     const mock = vi.fn((_url: string, init?: RequestInit) => {
