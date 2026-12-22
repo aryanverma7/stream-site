@@ -234,7 +234,11 @@ describe("flats household", () => {
     fireEvent.click(screen.getByRole("button", { name: "Change search" }));
     fireEvent.click(within(screen.getByRole("group", { name: "Rent or buy" })).getByRole("button", { name: "Buy" }));
     fireEvent.click(screen.getByRole("button", { name: "Last results" }));
-    expect(within(screen.getByRole("article", { name: "Lake View" })).getByText("₹30,000")).toBeTruthy();
+    const again = screen.getByRole("article", { name: "Lake View" });
+    expect(within(again).getByText("₹30,000")).toBeTruthy();
+    fireEvent.click(within(again).getByRole("button", { name: /Details/ }));
+    expect(await screen.findByText(/^per month/)).toBeTruthy();
+    expect(screen.queryByText(/^total price/)).toBeNull();
   });
 
   it("opening a listing marks it viewed; Mark called gives a toast", async () => {

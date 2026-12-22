@@ -371,7 +371,7 @@ function Finder({ me, route, hash }: { me: FlatMe; route: FlatRoute; hash: strin
         {view === "detail" && shown && (
           <>
             <ViewHead heading={heading} title={flatName(shown)} sub={flatPlace(shown)} action={origin?.from === "lists" ? "Back to lists" : "Back to results"} onAction={back} />
-            <FlatDetail l={shown} mode={shown.mode ?? s.query.mode} extra={extra(shown, { detail: true })} />
+            <FlatDetail l={shown} mode={shown.mode ?? (s.lastQuery ?? s.query).mode} extra={extra(shown, { detail: true })} />
           </>
         )}
         {view === "lists" && (
