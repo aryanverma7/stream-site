@@ -339,7 +339,14 @@ function SiteRow({ s, hh, why }: { s: SiteConn; hh: Household; why?: string }) {
   const [leaving, setLeaving] = useState(false); // Disconnect was pressed: asks first
   const leave = useRef<HTMLButtonElement>(null);
   const step = hh.steps[s.site];
+  const busy = hh.busySites.includes(s.site);
   useStepFocus(step, focus);
+  const send = async (number?: string) => {
+    const ok = await hh.connect(s.site, number);
+    // The button was disabled while sending, which drops its focus: a refusal gives it back to the row.
+    if (!ok && document.activeElement === document.body) focus();
+    return ok;
+  };
   const name = siteName(s.site);
   const mine = s.status === "connected";
   const others = s.shared_by ?? [];
@@ -385,28 +392,28 @@ function SiteRow({ s, hh, why }: { s: SiteConn; hh: Household; why?: string }) {
           </button>
         </div>
       )}
-      {step && <StepForm site={s.site} step={step} onAnswer={(text) => void hh.answer(s.site, text)} onCancel={() => hh.cancel(s.site)} />}
+      {step && <StepForm site={s.site} step={step} busy={busy} onAnswer={(text) => void hh.answer(s.site, text)} onCancel={() => hh.cancel(s.site)} />}
       {form && (
         <form
           className="p3r-row p3r-phone"
           onSubmit={async (e) => {
             e.preventDefault();
-            if (!(await hh.connect(s.site, phone))) return; // refused: what was typed stays, to correct
+            if (!(await send(phone))) return; // refused: what was typed stays, to correct
             setPhone(""); // the hub has it now: the page keeps no whole number
             setTyping(false);
           }}
         >
           <input type="tel" inputMode="numeric" autoComplete="off" placeholder="10-digit mobile" aria-label={`${name} mobile number`} aria-describedby={why && whyId} value={phone} onChange={(e) => setPhone(e.target.value)} />
-          <button type="submit" className="p3r-small" disabled={!phone.trim()}>
-            Send code
+          <button type="submit" className="p3r-small" disabled={busy || !phone.trim()}>
+            {busy ? "Sending…" : "Send code"}
           </button>
         </form>
       )}
       {offer && !form && (
         <div className="p3r-chips">
           {s.phone_last4 && (
-            <button type="button" className={`p3r-small${others.length ? "" : " is-main"}`} onClick={() => void hh.connect(s.site)}>
-              Send code to ••{s.phone_last4}
+            <button type="button" className={`p3r-small${others.length ? "" : " is-main"}`} disabled={busy} onClick={() => void send()}>
+              {busy ? "Sending…" : `Send code to ••${s.phone_last4}`}
             </button>
           )}
           <button type="button" className="p3r-small is-quiet" onClick={openForm}>
@@ -478,6 +485,7 @@ function ForgetSignIns({ hh }: { hh: Household }) {
   const mine = hh.sites.filter(isMine);
   const one = mine.length === 1;
   const [forgotOne, setForgotOne] = useState(false);
+  if (mine.length && state === "done") setState(""); // signed in again: the old line must not come back later
   if (!mine.length && state !== "done") return null;
   return (
     <div ref={box} className="p3r-forget">

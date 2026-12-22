@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { FlatsPage } from "./FlatsPage";
 import { CardHousehold, ContactBook, HouseholdPanel } from "./Household";
 import type { FlatMarks, Household } from "@/lib/useHousehold";
@@ -339,6 +339,102 @@ describe("flats household", () => {
     fireEvent.click(within(panel).getByRole("button", { name: "Forget it" }));
     expect(await within(panel).findByText("Your sign-in is forgotten.")).toBeTruthy();
     expect(deletes()).toEqual(["/api/flats/mem/sites/nobroker", "/api/flats/mem/sites"]);
+  });
+
+  /** Holds back the replies to one request, "METHOD path"; each `reply` answers the oldest one waiting. */
+  function held(mock: ReturnType<typeof hub>, key: string) {
+    const real = mock.getMockImplementation()!;
+    const waiting: { ok: (r: { ok: boolean; status: number; json: () => Promise<unknown> }) => void; fail: (e: Error) => void }[] = [];
+    let sent = 0;
+    mock.mockImplementation((url, init) => {
+      if (`${init?.method ?? "GET"} ${url}` !== key) return real(url, init);
+      sent++;
+      return new Promise((ok, fail) => waiting.push({ ok, fail })) as ReturnType<typeof real>;
+    });
+    return {
+      sent: () => sent,
+      reply: (status: number, body: unknown) => act(async () => waiting.shift()!.ok({ ok: status < 300, status, json: () => Promise.resolve(body) })),
+      lose: () => act(async () => waiting.shift()!.fail(new Error("Failed to fetch"))),
+    };
+  }
+  const START = "POST /api/flats/mem/sites/nobroker/login";
+
+  it.each([
+    ["Send code to ••1234", "1234"],
+    ["Send code", null],
+  ])("a double click on '%s' sends one request, and the button works again after an error or a lost network", async (label, phone_last4) => {
+    const { mock, panel } = await panelWith({ phone_last4 });
+    const login = held(mock, START);
+    if (!phone_last4) fireEvent.change(within(panel).getByLabelText("NoBroker mobile number"), { target: { value: "9876545678" } });
+    const send = () => within(panel).getByRole("button", { name: label }) as HTMLButtonElement;
+    // Both clicks in one act: the second comes before the page has drawn the disabled button.
+    const twice = () => act(() => { const b = send(); b.click(); b.click(); });
+    twice();
+    expect(login.sent()).toBe(1);
+    expect((within(panel).getByRole("button", { name: "Sending…" }) as HTMLButtonElement).disabled).toBe(true);
+    await login.reply(502, { error: "The site did not answer" });
+    expect(within(panel).getByText("The site did not answer")).toBeTruthy();
+    expect(send().disabled).toBe(false);
+    twice();
+    expect(login.sent()).toBe(2);
+    await login.lose();
+    expect(send().disabled).toBe(false);
+    twice();
+    expect(login.sent()).toBe(3);
+    await login.reply(200, OTP);
+    expect(within(panel).getByLabelText("Code NoBroker sent to your phone")).toBeTruthy();
+  });
+
+  it.each(["otp", "captcha"])("a double answer to the %s step sends one request; Cancel while it waits keeps the box closed", async (kind) => {
+    const { mock, panel } = await panelWith({ phone_last4: "1234" }, { [START]: [[200, { ...OTP, ask: kind }]] });
+    const answer = held(mock, LOGIN);
+    const [label, button] = kind === "otp" ? ["Code NoBroker sent to your phone", "Check code"] : ["Letters in the NoBroker picture", "Continue"];
+    fireEvent.click(within(panel).getByRole("button", { name: "Send code to ••1234" }));
+    const form = (await within(panel).findByLabelText(label)).closest("form")!;
+    fireEvent.change(within(form).getByLabelText(label), { target: { value: "42" } });
+    act(() => { const b = within(form).getByRole("button", { name: button }); b.click(); b.click(); });
+    expect(answer.sent()).toBe(1);
+    expect((within(form).getByRole("button", { name: "Checking…" }) as HTMLButtonElement).disabled).toBe(true);
+    await answer.reply(409, { error: "Still waiting for the site" });
+    typeCode(panel, label, "42", button); // the box works again
+    expect(answer.sent()).toBe(2);
+    fireEvent.click(within(panel).getByRole("button", { name: "Cancel" }));
+    await answer.reply(200, OTP);
+    expect(within(panel).queryByRole("form", { name: "Sign in to NoBroker" })).toBeNull();
+    expect((within(panel).getByRole("button", { name: "Send code to ••1234" }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("a code asked for before Forget my sign-ins never opens its box afterwards", async () => {
+    const { mock, panel } = await panelWith({}, {
+      "GET /api/flats/mem/sites": [[200, { sites: [own({ phone_last4: "1234" })] }], [200, { sites: [own({})] }]],
+      "DELETE /api/flats/mem/sites": [[200, { ok: true }]],
+    });
+    const login = held(mock, START);
+    fireEvent.click(within(panel).getByRole("button", { name: "Send code to ••1234" }));
+    fireEvent.click(within(panel).getByRole("button", { name: "Forget my sign-ins" }));
+    fireEvent.click(within(panel).getByRole("button", { name: "Forget it" }));
+    await within(panel).findByText("Your sign-in is forgotten.");
+    await login.reply(200, OTP);
+    expect(within(panel).queryByRole("form", { name: "Sign in to NoBroker" })).toBeNull();
+  });
+
+  it("the forgotten line does not return when a later sign-in is disconnected", async () => {
+    const connected = own({ status: "connected", phone_last4: "5678" });
+    const { panel } = await panelWith({}, {
+      "GET /api/flats/mem/sites": [[200, { sites: [own({ phone_last4: "1234" })] }], [200, { sites: [own({})] }], [200, { sites: [connected] }], [200, { sites: [own({})] }]],
+      "DELETE /api/flats/mem/sites": [[200, { ok: true }]],
+      "DELETE /api/flats/mem/sites/nobroker": [[200, { ok: true }]],
+      [START]: [[200, { login_id: null, ask: null, captcha_image: null, message: "Connected" }]],
+    });
+    fireEvent.click(within(panel).getByRole("button", { name: "Forget my sign-ins" }));
+    fireEvent.click(within(panel).getByRole("button", { name: "Forget it" }));
+    expect(await within(panel).findByText("Your sign-in is forgotten.")).toBeTruthy();
+    fireEvent.change(within(panel).getByLabelText("NoBroker mobile number"), { target: { value: "9876545678" } });
+    fireEvent.click(within(panel).getByRole("button", { name: "Send code" }));
+    fireEvent.click(await within(panel).findByRole("button", { name: "Disconnect my NoBroker" }));
+    fireEvent.click(within(panel).getByRole("button", { name: "Disconnect it" }));
+    expect(await within(panel).findByText("Not connected")).toBeTruthy();
+    expect(within(panel).queryByText("Your sign-in is forgotten.")).toBeNull();
   });
 
   it("Forget my sign-ins with two of them speaks of both", async () => {

@@ -252,7 +252,6 @@ html.p3r-on { scroll-padding-bottom: 6rem; }
 .p3r-error .p3r-small { margin-left: 0.5rem; }
 .p3r-ok { --edge: #5fa793; --fill: #0c2a37; margin-top: 1rem; color: var(--fg); }
 .p3r-problems, .p3r-srcbad { --edge: #a88a5c; --fill: #231d1c; }
-.p3r-info { font-size: 0.9375rem; color: var(--fg2); }
 .p3r-empty { display: grid; gap: 0.75rem; justify-items: start; max-width: 36rem; margin-top: 1.25rem; }
 .p3r-empty :is(.p3r-h, .p3r-note) { margin: 0; }
 .p3r-empty .p3r-small { margin: 0.5rem 0 0 0.3rem; }
@@ -431,10 +430,9 @@ form > .p3r-note + .p3r-row { margin-top: 0.75rem; }
 .p3r .p3r-step .p3r-code { height: 3.5rem; font: italic 800 1.75rem/1 var(--display); letter-spacing: 0.22em; font-variant-numeric: tabular-nums; }
 .p3r-captcha { display: block; box-sizing: border-box; width: 100%; max-width: 18rem; height: 5rem; padding: 0.4rem; object-fit: contain; background: #fff; box-shadow: 6px 6px 0 var(--blue); margin-bottom: 0.35rem; }
 /* Picture, then code: the one being done is the white blade. */
-.p3r-steps { display: flex; margin: 0 0.3rem; padding: 0; list-style: none; counter-reset: step; }
-.p3r-steps li { position: relative; isolation: isolate; counter-increment: step; padding: 0.2rem 0.9rem; font: italic 700 0.9375rem/1.4 var(--display); color: var(--fg2); }
+.p3r-steps { display: flex; margin: 0 0.3rem; padding: 0; list-style: none; }
+.p3r-steps li { position: relative; isolation: isolate; padding: 0.2rem 0.9rem; font: italic 700 0.9375rem/1.4 var(--display); color: var(--fg2); }
 .p3r-steps li::before { content: ""; position: absolute; inset: 0; z-index: -1; transform: skewX(-12deg); background: var(--line); }
-.p3r-steps li::after { content: none; }
 .p3r-steps li[aria-current] { color: var(--deep); }
 .p3r-steps li[aria-current]::before { background: #fff; }
 .p3r-forget { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--line); }

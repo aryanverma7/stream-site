@@ -613,22 +613,50 @@ export function useHousehold() {
   const decline = (id: number) => act(() => call(`/api/flats/mem/invites/${id}/decline`, "POST"));
   const removeMember = (username: string) => act(() => call(`/api/flats/mem/members/${encodeURIComponent(username)}`, "DELETE"));
 
-  const cancel = (site: string) =>
+  /** The sign-in request each site is waiting on: one at a time. Dropped by Cancel or Forget, its late reply is ignored. */
+  const inFlight = useRef(new Map<string, symbol>());
+  const [busySites, setBusySites] = useState<string[]>([]);
+  const release = (site?: string) => {
+    if (site) inFlight.current.delete(site);
+    else inFlight.current.clear();
+    setBusySites([...inFlight.current.keys()]);
+  };
+  const cancel = (site: string) => {
+    release(site);
     setSteps((m) => {
       const rest = { ...m };
       delete rest[site];
       return rest;
     });
+  };
   const step = async (site: string, last4: string | null | undefined, f: () => Promise<Step>) => {
+    if (inFlight.current.has(site)) return false;
+    const mine = Symbol(site);
+    const dropped = () => inFlight.current.get(site) !== mine;
+    inFlight.current.set(site, mine);
+    setBusySites([...inFlight.current.keys()]);
     setSiteMsg((m) => ({ ...m, [site]: "" }));
     try {
       const s = await f();
-      if (s.ask) setSteps((m) => ({ ...m, [site]: { ...s, phone_last4: last4, picture: m[site]?.picture || s.ask === "captcha", again: m[site]?.ask === s.ask } }));
-      else {
+      if (!s.ask) await loadSites(); // signed in: still busy until the row says so, or it would offer to send again
+      if (dropped()) {
+        if (s.ask) await loadSites();
+        return true;
+      }
+      if (s.ask) {
+        release(site);
+        setSteps((m) => ({ ...m, [site]: { ...s, phone_last4: last4, picture: m[site]?.picture || s.ask === "captcha", again: m[site]?.ask === s.ask } }));
+      } else {
         cancel(site);
         setSiteMsg((m) => ({ ...m, [site]: s.message || "Connected" }));
+        return true;
       }
     } catch (e) {
+      if (dropped()) {
+        await loadSites();
+        return false;
+      }
+      release(site);
       // The hub's 409 "This sign-in was cancelled": Disconnect or a household delete came first, so re-read the
       // household. (Its other 409, "Still waiting for the site", keeps the step.)
       if (conflict(e) && /cancelled/i.test(message(e))) {
@@ -657,7 +685,10 @@ export function useHousehold() {
     act(async () => {
       await call(`/api/flats/mem/sites${site ? `/${site}` : ""}`, "DELETE");
       if (site) cancel(site);
-      else setSteps({});
+      else {
+        release();
+        setSteps({});
+      }
       setSiteMsg({});
       await loadSites();
       return {};
@@ -675,7 +706,7 @@ export function useHousehold() {
   /** Whether a number can be asked for from that site: anyone in the household is connected, or a code brings this person's own sign-in back. */
   const canReveal = (source: string) => !!mem && sites.some((s) => s.site === source && (isMine(s) || !!s.shared_by?.length));
 
-  return { mem, invites, sites, steps, siteMsg, error, loadError, reload: load, create, invite, cancelInvite, accept, decline, removeMember, connect, answer, cancel, forget, retry, canReveal };
+  return { mem, invites, sites, steps, busySites, siteMsg, error, loadError, reload: load, create, invite, cancelInvite, accept, decline, removeMember, connect, answer, cancel, forget, retry, canReveal };
 }
 
 export type Household = ReturnType<typeof useHousehold>;
