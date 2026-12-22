@@ -1,7 +1,7 @@
 "use client";
 
 import { Backdrop } from "./Backdrop";
-import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import "./flats.css";
 import { SITE_NAMES, siteName, useFlatImport } from "@/lib/flatImport";
 import {
@@ -20,7 +20,8 @@ import {
   type SortKey,
   type SourceStatus,
 } from "@/lib/useFlatSearch";
-import { inList, LIST_KINDS, useFlatLists, useFlatMarks, useHousehold, type FlatMarks, type ListKind } from "@/lib/useHousehold";
+import { flatHash, forgetScroll, goFlat, restoreScroll, useFlatRoute, type FlatRoute } from "@/lib/useFlatRoute";
+import { inList, LIST_KINDS, SIGN_IN_SITES, useFlatLists, useFlatMarks, useHousehold, type FlatMarks, type ListKind } from "@/lib/useHousehold";
 import { FlatCard, FlatDetail, flatName, flatPlace, FURNISHING_LABEL, words, type Extra } from "./FlatCard";
 import { CardHousehold, ContactBook, HouseholdPanel, ReadError, UndoToast } from "./Household";
 import { ImportPanel } from "./ImportPanel";
@@ -91,7 +92,6 @@ export function problemLines(errors: Record<string, string>, sources?: Record<st
   return [...lines, ...out];
 }
 
-type View = "search" | "results" | "detail" | "lists" | "household";
 type Section = "search" | "lists" | "household";
 
 const SECTIONS: [Section, string][] = [
@@ -99,6 +99,9 @@ const SECTIONS: [Section, string][] = [
   ["lists", "Our lists"],
   ["household", "Household"],
 ];
+
+const SECTION_HASH: Record<Section, string> = { search: "", lists: "#/lists", household: "#/household" };
+const TITLE = "Flat finder";
 
 const TOUR_KEY = "flats.tour.done";
 const tourDue = () => {
@@ -144,13 +147,23 @@ export function FirstVisit() {
 /** The flat finder: sign-in, then search -> results -> one listing. The sea steps back (`data-view="work"`) behind anything to read. */
 export function FlatsPage() {
   const me = useFlatMe();
-  const [view, setView] = useState<View>("search");
+  const { route, hash } = useFlatRoute();
   // The click effects (lib/sakuga) switch to their moonlight variants while <html> wears .p3r-on (not .p3r, or every .p3r rule would hit the root).
   useEffect(() => {
     document.documentElement.classList.add("p3r-on");
     return () => document.documentElement.classList.remove("p3r-on");
   }, []);
-  const moon = !me || view === "search";
+  // The tab's title and the browser's own scroll memory are given back on leaving.
+  useEffect(() => {
+    const before = { title: document.title, scroll: window.history.scrollRestoration };
+    document.title = TITLE;
+    window.history.scrollRestoration = "manual";
+    return () => {
+      document.title = before.title;
+      window.history.scrollRestoration = before.scroll;
+    };
+  }, []);
+  const moon = !me || route.view === "search";
   return (
     <div className="p3r" data-view={moon ? "search" : "work"}>
       {/* React hoists this into <head>; only this page loads these faces. */}
@@ -162,7 +175,7 @@ export function FlatsPage() {
         ) : me === null ? (
           <SignedOut />
         ) : (
-          <Finder me={me} view={view} setView={setView} />
+          <Finder me={me} route={route} hash={hash} />
         )}
       </main>
     </div>
@@ -194,14 +207,24 @@ function SignedOut() {
   );
 }
 
-function Finder({ me, view, setView }: { me: FlatMe; view: View; setView: (v: View) => void }) {
-  const s = useFlatSearch();
+function Finder({ me, route, hash }: { me: FlatMe; route: FlatRoute; hash: string }) {
+  const s = useFlatSearch({ user: me.username });
   const imp = useFlatImport();
   const hh = useHousehold();
   const marks = useFlatMarks(me.username, hh.reload);
   const { loadBook } = marks;
-  const [detail, setDetail] = useState<Listing | null>(null);
-  const [detailFrom, setDetailFrom] = useState<"results" | "lists">("results");
+  // The flats opened since the page loaded, by hash, as they were in the view they were opened from.
+  const [opened, setOpened] = useState<Record<string, { l: Listing; from: "results" | "lists" }>>({});
+  const origin = opened[hash];
+  const flat = route.view === "flat" ? (origin?.l ?? s.job?.result?.listings.find((l) => l.source === route.source && l.id === route.id)) : undefined;
+  const hasJob = !!s.job || s.running;
+  // A flat that is not loaded shows the results (a resumed search may still bring it), and results need a search.
+  const view = flat ? "detail" : route.view === "flat" || route.view === "results" ? (hasJob ? "results" : "search") : route.view;
+  const lost = !s.running && ((route.view === "flat" && !flat) || (route.view === "results" && !hasJob));
+  useEffect(() => {
+    if (lost) goFlat(hasJob ? "#/results" : "", true);
+  }, [lost, hasJob]);
+  const want = route.view === "household" ? route.site : undefined;
   // Kept here, not in Results, so coming back from a listing keeps the sort, filter, hidden toggle and list tab.
   const [sort, setSort] = useState<SortKey | null>(null);
   const [text, setText] = useState("");
@@ -212,24 +235,29 @@ function Finder({ me, view, setView }: { me: FlatMe; view: View; setView: (v: Vi
   }, [hh.mem, loadBook]);
   const heading = useRef<HTMLHeadingElement>(null);
   const first = useRef(true);
+  // Results and lists come back where they were left (lists once they are read, in Lists); the other views start at the top.
+  useLayoutEffect(() => {
+    if (first.current) return;
+    if (view === "results") restoreScroll("#/results");
+    else window.scrollTo({ top: 0, behavior: "instant" });
+  }, [view, hash]);
   // A view change moves focus to the new view's heading, so a screen reader hears where it landed.
   useEffect(() => {
     if (first.current) {
       first.current = false;
       return;
     }
-    heading.current?.focus();
-  }, [view]);
-  const go = (v: View) => {
-    setView(v);
-    window.scrollTo({ top: 0 });
-  };
+    // A wanted sign-in row takes the focus itself (HouseholdPanel).
+    if (!want) heading.current?.focus({ preventScroll: true });
+  }, [view, hash, want]);
   const open = (l: Listing, from: "results" | "lists") => {
-    setDetail(l);
-    setDetailFrom(from);
+    setOpened((m) => ({ ...m, [flatHash(l)]: { l, from } }));
     marks.viewed(l);
-    go("detail");
+    goFlat(flatHash(l));
   };
+  // The entry before a flat opened here is the view it came from. After a reload that is not known: replace, so Back never loops.
+  const back = () => (origin ? window.history.back() : goFlat("#/results", true));
+  const signInSites = hh.mem ? hh.sites.map((x) => x.site) : hh.mem === null ? SIGN_IN_SITES : [];
   const extra = (l: Listing, o: { clearDislike?: boolean; detail?: boolean } = {}): Extra =>
     function withHousehold(buttons) {
       return (
@@ -238,20 +266,20 @@ function Finder({ me, view, setView }: { me: FlatMe; view: View; setView: (v: Vi
           marks={marks}
           canReveal={hh.canReveal(l.source)}
           {...o}
-          revealHint={o.detail && hh.sites.some((x) => x.site === l.source) ? "To see the owner's number, sign in to this site under Household." : undefined}
+          onSignIn={signInSites.includes(l.source) ? () => goFlat(`#/household/${l.source}`) : undefined}
         >
           {buttons}
         </CardHousehold>
       );
     };
-  const section: Section = view === "lists" || view === "household" ? view : view === "detail" && detailFrom === "lists" ? "lists" : "search";
+  const section: Section = view === "lists" || view === "household" ? view : view === "detail" && origin?.from === "lists" ? "lists" : "search";
   // A page from the bookmarklet needs an answer on the search view, where the import panel is.
   const arrived = !!(imp.pending || imp.askMode);
   const wasArrived = useRef(false);
   useEffect(() => {
-    if (arrived && !wasArrived.current) setView("search");
+    if (arrived && !wasArrived.current) goFlat("");
     wasArrived.current = arrived;
-  }, [arrived, setView]);
+  }, [arrived]);
   // A Show hidden rerun the hub took but whose job then failed: the toggle goes back off beside the failure.
   // Adjusted during render (React's pattern for state that follows other state), not in an effect.
   const [seenJob, setSeenJob] = useState(s.job);
@@ -259,14 +287,20 @@ function Finder({ me, view, setView }: { me: FlatMe; view: View; setView: (v: Vi
     setSeenJob(s.job);
     if (s.job?.status === "failed" && s.withHidden) setShowHidden(false);
   }
-  const flat = detail && marks.view(detail);
+  const listed = s.job?.status === "done" || s.restarted ? s.job?.result?.listings : undefined;
+  const count = listed?.filter((l) => showHidden || !marks.view(l).hidden).length;
+  const title = s.running ? `Searching… · ${TITLE}` : count === undefined ? TITLE : `${count} flat${count === 1 ? "" : "s"} · ${TITLE}`;
+  useEffect(() => {
+    document.title = title;
+  }, [title]);
+  const shown = flat && marks.view(flat);
 
   return (
     <>
       <header className="p3r-top">
         <Brand />
         <nav aria-label="Flat finder" className="p3r-nav">
-          <Seg className="p3r-menu is-nav" label="Sections" items={SECTIONS} value={section} onPick={(v) => go(v)} />
+          <Seg className="p3r-menu is-nav" label="Sections" items={SECTIONS} value={section} onPick={(v) => goFlat(SECTION_HASH[v])} />
         </nav>
         <div className="p3r-who">
           {me.role === "admin" && <a href="/admin">Control room</a>}
@@ -284,19 +318,20 @@ function Finder({ me, view, setView }: { me: FlatMe; view: View; setView: (v: Vi
               title="Find a flat"
               sub="Searches every site at once and checks the commute. Takes a minute or two."
               action={s.job ? (s.running ? "Watch the search" : "Last results") : undefined}
-              onAction={() => go("results")}
+              onAction={() => goFlat("#/results")}
             />
             <FirstVisit />
             <SearchPanel
               {...s}
               admin={me.role === "admin"}
-              onSearch={async () => {
-                if (await s.search()) {
+              onSearch={async (patch) => {
+                if (await s.search(false, false, patch)) {
                   setSort(null);
                   setText("");
                   setShowHidden(false);
                   marks.newSearch();
-                  go("results");
+                  forgetScroll("#/results");
+                  goFlat("#/results");
                 }
               }}
             />
@@ -330,26 +365,26 @@ function Finder({ me, view, setView }: { me: FlatMe; view: View; setView: (v: Vi
             marks={marks}
             extra={extra}
             onOpen={(l) => open(l, "results")}
-            onSearch={() => go("search")}
+            onSearch={() => goFlat("")}
           />
         )}
-        {view === "detail" && flat && (
+        {view === "detail" && shown && (
           <>
-            <ViewHead heading={heading} title={flatName(flat)} sub={flatPlace(flat)} action={detailFrom === "lists" ? "Back to lists" : "Back to results"} onAction={() => go(detailFrom)} />
-            <FlatDetail l={flat} mode={flat.mode ?? s.query.mode} extra={extra(flat, { detail: true })} />
+            <ViewHead heading={heading} title={flatName(shown)} sub={flatPlace(shown)} action={origin?.from === "lists" ? "Back to lists" : "Back to results"} onAction={back} />
+            <FlatDetail l={shown} mode={shown.mode ?? s.query.mode} extra={extra(shown, { detail: true })} />
           </>
         )}
         {view === "lists" && (
           <>
             <ViewHead heading={heading} title="Our lists" />
-            <Lists marks={marks} tab={tab} setTab={setTab} extra={extra} onOpen={(l) => open(l, "lists")} onFind={() => go("search")} />
+            <Lists marks={marks} tab={tab} setTab={setTab} extra={extra} onOpen={(l) => open(l, "lists")} onFind={() => goFlat("")} />
           </>
         )}
         {view === "household" && (
           <>
             <ViewHead heading={heading} title="Household" />
             <div className="p3r-grid">
-              <HouseholdPanel hh={hh} me={me.username} />
+              <HouseholdPanel hh={hh} me={me.username} want={want} />
               {hh.mem && <ContactBook marks={marks} />}
             </div>
           </>
@@ -396,6 +431,10 @@ function Lists({ marks, tab, setTab, extra, onOpen, onFind }: { marks: FlatMarks
   const of = (k: ListKind) => (lists[k] ?? []).map((l) => ({ ...marks.view(l, readAt), hidden: false })).filter((l) => inList(l, k));
   const items = LIST_KINDS.map(([k, label]) => [k, `${label} (${lists[k] ? of(k).length : "…"})`] as [ListKind, string]);
   const shown = of(tab);
+  const read = !!lists.liked; // all four are read together
+  useLayoutEffect(() => {
+    if (read) restoreScroll("#/lists");
+  }, [read]);
   return (
     <section className="p3r-lists" aria-label="Lists">
       <Seg tabs className="p3r-seg is-tabs" label="Lists" items={items} value={tab} onPick={setTab} />
@@ -536,7 +575,7 @@ function ImportToggle({ imp, open }: { imp: ReturnType<typeof useFlatImport>; op
   );
 }
 
-type SearchProps = ReturnType<typeof useFlatSearch> & { admin: boolean; onSearch: () => void };
+type SearchProps = ReturnType<typeof useFlatSearch> & { admin: boolean; onSearch: (patch: Partial<FlatQuery>) => void };
 
 function SearchPanel({ options, query: q, setQuery, error, sessionExpired, keysMissing, running, onSearch, admin }: SearchProps) {
   const [area, setArea] = useState("");
@@ -548,6 +587,14 @@ function SearchPanel({ options, query: q, setQuery, error, sessionExpired, keysM
     if (a && !q.areas.includes(a) && q.areas.length < 10) setQuery({ areas: [...q.areas, a] });
     setArea("");
   };
+  // What Search sends: the chips and whatever is still typed in the box.
+  const typed = area.trim();
+  const areas = typed && !q.areas.includes(typed) ? [...q.areas, typed] : q.areas;
+  const areaProblem = areas.length > 10 ? `Ten areas at most. Remove one to add ${typed}.` : !commute && !areas.length ? "Add at least one area to search in." : null;
+  const [tried, setTried] = useState(false);
+  const areaRow = useRef<HTMLDivElement>(null);
+  const areaErrorId = useId();
+  const areaError = tried ? areaProblem : null;
   // Filters hidden behind "More filters" that differ from their defaults, so a folded form never hides a narrowing.
   const extras = [
     q.carpet_min || q.carpet_max, q.furnishing.length, q.must_have.length, q.nearby_required.length, q.tenant, q.posted_by,
@@ -566,7 +613,11 @@ function SearchPanel({ options, query: q, setQuery, error, sessionExpired, keysM
       aria-label="Search"
       onSubmit={(e) => {
         e.preventDefault();
-        onSearch();
+        setTried(!!areaProblem);
+        if (areaProblem) return areaRow.current?.querySelector("input")?.focus();
+        setQuery({ areas });
+        setArea("");
+        onSearch({ areas });
       }}
     >
       <div className="p3r-formgrid">
@@ -588,12 +639,17 @@ function SearchPanel({ options, query: q, setQuery, error, sessionExpired, keysM
           label={commute ? "Areas (optional)" : "Areas"}
           note={q.areas.length >= 10 ? "Ten areas at most." : commute ? "Leave empty to search the localities between the offices." : undefined}
         >
-          <div className="p3r-row">
-            <Suggest kind="area" city={q.city} label="Add an area" placeholder="Type an area, press Enter" value={area} onChange={setArea} onPick={addArea} onEnter={addArea} />
+          <div className="p3r-row" ref={areaRow}>
+            <Suggest kind="area" describedBy={areaError ? areaErrorId : undefined} city={q.city} label="Add an area" placeholder="Type an area, press Enter" value={area} onChange={setArea} onPick={addArea} onEnter={addArea} />
             <button type="button" className="p3r-small" onClick={() => addArea()}>
               Add
             </button>
           </div>
+          {areaError && (
+            <p id={areaErrorId} className="p3r-error" role="alert">
+              {areaError}
+            </p>
+          )}
         </Field>
         {q.areas.length > 0 && (
           <div className="s6 p3r-chips p3r-picked">

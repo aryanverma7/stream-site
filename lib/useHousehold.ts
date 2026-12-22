@@ -121,7 +121,10 @@ export function waitText(seconds: number): string {
   return m < 60 ? `${m} min` : `${Math.ceil(m / 60)} h`;
 }
 
-const MARK_TEXT: Record<MarkKind, string> = { like: "Liked", dislike: "Disliked", clear: "Cleared" };
+const MARK_TEXT: Record<MarkKind, string> = { like: "Liked", dislike: "Marked not for us", clear: "Not for us removed" };
+
+/** The sites whose owners' numbers a household can get, for someone in no household yet (the hub lists them only to a member). */
+export const SIGN_IN_SITES = ["nobroker", "magicbricks"];
 
 async function call(url: string, method = "GET", body?: unknown) {
   const res = await fetch(url, {
@@ -263,7 +266,7 @@ export function useFlatMarks(me: string, onConflict?: () => void) {
 
   const mark = (l: Listing, kind: MarkKind) => {
     const before = l.household ?? EMPTY_COUNTS;
-    const text = kind === "clear" ? (before.my_mark === "like" ? "Unliked" : "Dislike cleared") : MARK_TEXT[kind];
+    const text = kind === "clear" && before.my_mark === "like" ? "Unliked" : MARK_TEXT[kind];
     return change(l, text, (h) => applyMark(h, kind), "/api/flats/marks", { source: l.source, id: l.id, kind });
   };
 
@@ -514,7 +517,7 @@ export function useHousehold() {
   const retry = async (site: string) => {
     try {
       await call(`/api/flats/mem/sites/${site}/retry`, "POST");
-      setSiteMsg((m) => ({ ...m, [site]: "Cleared: connect again or reveal a contact." }));
+      setSiteMsg((m) => ({ ...m, [site]: "Cleared: connect again or get an owner's number." }));
     } catch (e) {
       setSiteMsg((m) => ({ ...m, [site]: message(e) }));
     }

@@ -175,6 +175,8 @@ html.p3r-on { scroll-padding-bottom: 6rem; }
 .p3r-picked { margin-top: -0.5rem; }
 .p3r-extra { border-top: 1px solid var(--line); }
 .p3r-form > .p3r-error { margin: 0 1.5rem 1.25rem; }
+.p3r-field .p3r-error { margin-top: 0.5rem; }
+.p3r input[aria-invalid="true"] { border-color: var(--bad) !important; }
 .p3r-actions { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem 1.5rem; border-top: 1px solid var(--line); border-radius: 0 0 6px 6px; background: var(--panel); }
 /* With More filters open the form is taller than the window: Search stays in reach. */
 .p3r-form:has(.p3r-more[aria-expanded="true"]) > .p3r-actions { position: sticky; bottom: 0; z-index: 5; }
@@ -260,6 +262,8 @@ html.p3r-on { scroll-padding-bottom: 6rem; }
 .p3r-price.is-rupee { text-indent: -0.1em; } /* not a margin: a wrapped deposit line stays put */
 .p3r-price small { text-indent: 0; font: 400 0.875rem "Barlow", sans-serif; color: var(--fg2); }
 .p3r-society-name { margin-top: 0.45rem; font-weight: 600; font-size: 1.0625rem; }
+.p3r-card .is-open { cursor: pointer; }
+.p3r-society-name .is-open:hover { text-decoration: underline; text-underline-offset: 3px; }
 .p3r-ver { font-size: 0.8125rem; font-weight: 600; color: var(--good); white-space: nowrap; }
 .p3r-society-name .p3r-ver { margin-left: 0.5rem; }
 .p3r-ver.is-likely {color: var(--warn); }
@@ -272,7 +276,7 @@ html.p3r-on { scroll-padding-bottom: 6rem; }
 .p3r-foot { margin-top: auto; padding: 1rem 0 1.1rem; display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .p3r-foot:empty { display: none; }
 .p3r-foot .p3r-small { flex: 1 1 auto; }
-/* On a card Details is a quiet fill: the bright fill is kept for Search and Reveal contact, one per screen. */
+/* On a card Details is a quiet fill: the bright fill is kept for Search and Get owner's number, one per screen. */
 .p3r-card .p3r-foot .p3r-small { padding: 0 0.75rem; }
 .p3r-card .p3r-small.is-main { background: var(--raise); border-color: var(--line2); color: var(--fg); }
 .p3r-card .p3r-small.is-main:hover { background: var(--moon); color: var(--ink); }
@@ -296,7 +300,6 @@ html.p3r-on { scroll-padding-bottom: 6rem; }
 .p3r-side .p3r-facts { margin-top: 0.75rem; }
 .p3r-side .p3r-foot { padding: 1.1rem 0; }
 .p3r-side .p3r-marks { grid-template-columns: 1fr 1fr; margin: 0 -1.5rem; border-bottom: 1px solid var(--line); }
-.p3r-side .p3r-foot + .p3r-meta { margin-bottom: 1rem; }
 .p3r-side .p3r-h { margin-top: 1.4rem; }
 .p3r-side .p3r-contact { margin-top: 1rem; }
 .p3r-offers { list-style: none; margin: 0; padding: 0; }
@@ -335,13 +338,14 @@ form > .p3r-note + .p3r-row { margin-top: 0.75rem; }
 .p3r-invites .p3r-row { margin-top: 0.75rem; }
 .p3r-site { display: grid; gap: 0.6rem; padding: 0.85rem 0; border-top: 1px solid var(--line); }
 .p3r-sites { margin-top: 0.5rem; }
+.p3r-sites-soon { margin-top: 1.25rem; }
 .p3r-site:last-child { padding-bottom: 0; }
 .p3r-site-head { display: flex; flex-wrap: wrap; gap: 0.1rem 0.75rem; align-items: baseline; }
 .p3r-site-head b { font-weight: 600; }
 .p3r-site-head span { font-size: 0.9375rem; color: var(--fg2); }
 .p3r-site.is-connected .p3r-site-head span { color: var(--good); }
 .p3r-site.is-blocked .p3r-site-head span { color: var(--bad); }
-.p3r-site .p3r-note { margin: 0; }
+.p3r-site :is(.p3r-note, .p3r-ok) { margin: 0; }
 .p3r-step { display: grid; gap: 0.6rem; }
 .p3r-captcha { max-width: 220px; background: #fff; border-radius: 4px; }
 .p3r-book { display: grid; gap: 1.25rem; }

@@ -62,6 +62,7 @@ describe("FlatsPage", () => {
   afterEach(() => {
     vi.restoreAllMocks();
     localStorage.clear();
+    sessionStorage.clear();
     window.location.hash = "";
   });
 
@@ -163,8 +164,8 @@ describe("FlatsPage", () => {
     const at = (el: Element) => order.findIndex((c) => c.contains(el));
     expect([at(screen.getByRole("region", { name: "Photos (2)" })), at(screen.getByText("per month")), at(offers), at(near)]).toEqual([0, 1, 2, 3]);
     fireEvent.click(screen.getByRole("button", { name: "Back to results" }));
-    expect(await screen.findByRole("article", { name: "Riverview Towers" })).toBeTruthy();
-    expect((screen.getByLabelText("Sort") as HTMLSelectElement).value).toBe("price");
+    expect(((await screen.findByLabelText("Sort")) as HTMLSelectElement).value).toBe("price");
+    expect(document.title).toBe("1 flat · Flat finder");
     expect((screen.getByLabelText("Filter results") as HTMLInputElement).value).toBe("river");
 
     // the bookmarklet still gets an answer on Results, and its page brings the search view back
@@ -176,6 +177,71 @@ describe("FlatsPage", () => {
     expect(source.postMessage).toHaveBeenCalledWith("flat-import-ok", "https://www.99acres.com");
     expect(await screen.findByRole("group", { name: "Page received" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Find a flat" })).toBeTruthy();
+  });
+
+  const posts = (mock: ReturnType<typeof backend>) => mock.mock.calls.filter((c) => c[1]?.method === "POST" && c[0] === "/api/flats/search");
+
+  it("Search takes an area still in the box, and with none at all says so by the field and sends nothing", async () => {
+    const mock = backend({ status: 200, body: { username: "sam", role: "flats" } });
+    const { unmount } = render(<FlatsPage />);
+    const box = await screen.findByLabelText("Add an area");
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    const alert = screen.getByRole("alert");
+    expect(alert.textContent).toBe("Add at least one area to search in.");
+    expect(box.getAttribute("aria-describedby")).toBe(alert.id);
+    expect(document.activeElement).toBe(box);
+    expect(posts(mock)).toHaveLength(0);
+
+    fireEvent.change(box, { target: { value: " Agara " } });
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(document.title).toBe("Flat finder");
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    expect(await screen.findByRole("region", { name: "Searching" })).toBeTruthy();
+    expect(document.title).toBe("Searching… · Flat finder");
+    expect(JSON.parse(String(posts(mock)[0][1]!.body)).areas).toEqual(["Agara"]);
+    unmount();
+    expect(document.title).not.toMatch(/Flat finder/);
+  });
+
+  it("an eleventh typed area is refused by the field, not dropped", async () => {
+    localStorage.setItem("flats.lastSearch", JSON.stringify({ areas: [..."abcdefghij"] }));
+    const mock = backend({ status: 200, body: { username: "sam", role: "flats" } });
+    render(<FlatsPage />);
+    fireEvent.change(await screen.findByLabelText("Add an area"), { target: { value: "Agara" } });
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    expect(screen.getByRole("alert").textContent).toBe("Ten areas at most. Remove one to add Agara.");
+    expect(posts(mock)).toHaveLength(0);
+  });
+
+  it("a flat's link opens it once the resumed search has it; an unknown one falls back to the results, or to the search with no job", async () => {
+    backend({ status: 200, body: { username: "sam", role: "flats" } });
+    sessionStorage.setItem("flats.job", JSON.stringify({ id: "j1", user: "sam", query: {}, withHidden: false }));
+    window.location.hash = "#/flat/nobroker/1";
+    const a = render(<FlatsPage />);
+    expect(await screen.findByRole("button", { name: "Back to results" })).toBeTruthy();
+    a.unmount();
+    window.location.hash = "#/flat/nobroker/nope";
+    const b = render(<FlatsPage />);
+    expect(await screen.findByRole("heading", { name: "1 flat matches" })).toBeTruthy();
+    expect(window.location.hash).toBe("#/results");
+    b.unmount();
+    sessionStorage.clear();
+    window.location.hash = "#/flat/nobroker/1";
+    render(<FlatsPage />);
+    expect(await screen.findByRole("form", { name: "Search" })).toBeTruthy();
+    expect(window.location.hash).toBe("");
+  });
+
+  it("card: the photo and the name open it for a pointer; Details is the only control for it", () => {
+    const onOpen = vi.fn();
+    Element.prototype.scrollBy ??= () => {}; // jsdom has none
+    render(<FlatCard l={LISTING as unknown as Listing} mode="rent" i={0} onOpen={onOpen} />);
+    fireEvent.click(screen.getByText("Riverview Towers"));
+    fireEvent.click(screen.getByRole("region", { name: "Photos (2)" }).querySelector("img")!);
+    expect(onOpen).toHaveBeenCalledTimes(2);
+    fireEvent.click(screen.getByRole("button", { name: "Next photo" })); // turns the photo only
+    expect(onOpen).toHaveBeenCalledTimes(2);
+    expect(screen.getAllByRole("button").map((x) => x.textContent)).toEqual(["‹", "›", "Details"]);
   });
 
   it("card: also_on badges link out when an older hub sends no offers; only https links", () => {

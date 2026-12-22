@@ -238,7 +238,10 @@ function NotStated({ l }: { l: Listing }) {
 export type Extra = (buttons: ReactNode) => ReactNode;
 const plainFoot: Extra = (buttons) => <div className="p3r-foot">{buttons}</div>;
 
-/** One listing in the results or a list: only what decides a click. The rest is in FlatDetail. */
+/**
+ * One listing in the results or a list: only what decides a click. The rest is in FlatDetail. Its photo and name open it
+ * too, for a mouse or a finger only: the Details button is the one control a keyboard or a screen reader meets.
+ */
 export function FlatCard({ l, mode, i, onOpen, extra = plainFoot }: { l: Listing; mode: Mode; i: number; onOpen?: () => void; extra?: Extra }) {
   const rise = { ["--i" as string]: i };
   if (l.stub)
@@ -257,7 +260,7 @@ export function FlatCard({ l, mode, i, onOpen, extra = plainFoot }: { l: Listing
   const dep = deposit(l, mode);
   return (
     <article className="p3r-card p3r-in" style={rise} aria-label={l.society_name || l.title || "Listing"}>
-      <div className="p3r-photo">
+      <div className={`p3r-photo${onOpen ? " is-open" : ""}`} onClick={onOpen && ((e) => !(e.target as Element).closest("a, button") && onOpen())}>
         <Gallery l={l} />
         <Badges l={l} />
       </div>
@@ -267,7 +270,10 @@ export function FlatCard({ l, mode, i, onOpen, extra = plainFoot }: { l: Listing
           {dep && <small>{dep}</small>}
         </p>
         <p className="p3r-society-name">
-          {flatName(l)} <Verdict l={l} />
+          <span className={onOpen && "is-open"} onClick={onOpen}>
+            {flatName(l)}
+          </span>{" "}
+          <Verdict l={l} />
         </p>
         {f && <p className="p3r-facts">{f}</p>}
         {place && <p className="p3r-meta">{place}</p>}

@@ -6,6 +6,7 @@ import {
   fetchingWhat,
   formatPrice,
   isNew,
+  JOB_KEY,
   MAX_POLL_FAILS,
   RESTARTED,
   RESTARTED_EMPTY,
@@ -40,6 +41,57 @@ describe("useFlatSearch", () => {
   afterEach(() => {
     vi.restoreAllMocks();
     localStorage.clear();
+    sessionStorage.clear();
+  });
+
+  describe("after a reload", () => {
+    let known = true;
+    const hub = () => {
+      known = true;
+      return backend({
+        "GET /api/flats/options": () => ({ body: OPTIONS }),
+        "POST /api/flats/search": () => ({ status: 202, body: { job: "j1" } }),
+        "GET /api/flats/search/j1": () => (known ? { body: { status: "done", progress: [], result: RESULT, error: null } } : { status: 404, body: {} }),
+      });
+    };
+    const searched = async () => {
+      const h = renderHook(() => useFlatSearch({ pollMs: 5, user: "sam" }));
+      act(() => h.result.current.setQuery({ city: "Pune", areas: ["Baner"] }));
+      await act(async () => void (await h.result.current.search(true)));
+      await waitFor(() => expect(h.result.current.job?.status).toBe("done"));
+      h.unmount();
+    };
+
+    it("picks the job up again with its own query", async () => {
+      hub();
+      await searched();
+      const { result } = renderHook(() => useFlatSearch({ pollMs: 5, user: "sam" }));
+      expect(result.current.running).toBe(true);
+      await waitFor(() => expect(result.current.job?.status).toBe("done"));
+      expect(result.current.lastQuery?.areas).toEqual(["Baner"]);
+      expect(result.current.withHidden).toBe(true);
+    });
+
+    it("clears a job the hub no longer knows without a word", async () => {
+      hub();
+      await searched();
+      known = false;
+      const { result } = renderHook(() => useFlatSearch({ pollMs: 5, user: "sam" }));
+      await waitFor(() => expect(result.current.job).toBeNull());
+      expect(result.current.error).toBeNull();
+      expect(sessionStorage.getItem(JOB_KEY)).toBeNull();
+    });
+
+    it("never resumes another username's job", async () => {
+      const mock = hub();
+      await searched();
+      mock.mockClear();
+      const { result } = renderHook(() => useFlatSearch({ pollMs: 5, user: "kim" }));
+      expect(result.current.job).toBeNull();
+      await waitFor(() => expect(result.current.options).toEqual(OPTIONS));
+      expect(mock.mock.calls.map((c) => c[0])).toEqual(["/api/flats/options"]);
+      expect(sessionStorage.getItem(JOB_KEY)).toBeNull();
+    });
   });
 
   it("search again with the hidden flats repeats the last search's query, not the form's unsaved edits", async () => {

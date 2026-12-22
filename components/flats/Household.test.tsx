@@ -84,6 +84,8 @@ describe("flats household", () => {
   afterEach(() => {
     vi.restoreAllMocks();
     localStorage.clear();
+    sessionStorage.clear();
+    window.location.hash = "";
   });
 
   it("cards: counters, viewed by, hidden flats behind a toggle; dislike hides at once and Undo brings it back", async () => {
@@ -102,7 +104,7 @@ describe("flats household", () => {
     const hill = screen.getByRole("article", { name: "Hill Crest" });
     fireEvent.click(within(hill).getByRole("button", { name: "Not for us (0)" }));
     expect(screen.queryByRole("article", { name: "Hill Crest" })).toBeNull();
-    expect(await screen.findByText("Disliked")).toBeTruthy();
+    expect(await screen.findByText("Marked not for us")).toBeTruthy();
     expect(screen.queryByText("Liked")).toBeNull(); // one toast at a time
     expect(screen.getByRole("button", { name: "Show hidden (2)" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
@@ -119,18 +121,74 @@ describe("flats household", () => {
     expect(within(old).getByText("Likely broker")).toBeTruthy();
     expect(within(old).getByText("Votes say broker")).toBeTruthy();
     // revealing is offered where the household has the site signed in
-    expect(within(screen.getByRole("article", { name: "Lake View" })).getByRole("button", { name: "Reveal contact" })).toBeTruthy();
+    expect(within(screen.getByRole("article", { name: "Lake View" })).getByRole("button", { name: "Get owner's number" })).toBeTruthy();
   }, 15_000); // two searches, each polled
 
-  it("a card that cannot reveal says how to, a card that can shows the button", () => {
-    const marks = { busy: [] } as unknown as FlatMarks;
+  it("Get owner's number reveals where the site is signed in, else goes to the sign-in, and is absent where there is none", () => {
+    const reveal = vi.fn();
+    const signIn = vi.fn();
+    const marks = { busy: [], reveal } as unknown as FlatMarks;
     const lake = flat("1", "Lake View") as unknown as Listing;
-    const { rerender } = render(<CardHousehold l={lake} marks={marks} canReveal={false} revealHint="Sign in under Household." />);
-    expect(screen.getByText("Sign in under Household.")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Reveal contact" })).toBeNull();
-    rerender(<CardHousehold l={lake} marks={marks} canReveal revealHint="Sign in under Household." />);
-    expect(screen.getByRole("button", { name: "Reveal contact" })).toBeTruthy();
-    expect(screen.queryByText("Sign in under Household.")).toBeNull();
+    const button = () => screen.getByRole("button", { name: "Get owner's number" });
+    const { rerender } = render(<CardHousehold l={lake} marks={marks} canReveal={false} />);
+    expect(screen.queryByRole("button", { name: "Get owner's number" })).toBeNull();
+    rerender(<CardHousehold l={lake} marks={marks} canReveal={false} onSignIn={signIn} />);
+    fireEvent.click(button());
+    expect([signIn.mock.calls.length, reveal.mock.calls.length]).toEqual([1, 0]);
+    rerender(<CardHousehold l={lake} marks={marks} canReveal onSignIn={signIn} />);
+    fireEvent.click(button());
+    expect([signIn.mock.calls.length, reveal.mock.calls.length]).toEqual([1, 1]);
+  });
+
+  /** The page with NoBroker not signed in; with `mem` null, Create makes the household. */
+  function signedOutSite(me: string, mem: unknown) {
+    const ok = backend(me, mem);
+    const json = (status: number, body: unknown) => Promise.resolve({ ok: true, status, json: () => Promise.resolve(body) });
+    const mock = vi.fn((url: string, init?: RequestInit) => {
+      if (url === "/api/flats/mem/sites") return json(200, { sites: [{ ...SITES[0], status: "signed_out", phone_last4: null, plan: null }] });
+      if (url === "/api/flats/mem" && init?.method === "POST") return json(201, { mem: { ...MEM, name: "Our flat hunt" } });
+      return ok(url, init);
+    });
+    global.fetch = asFetchMock(mock);
+    return mock;
+  }
+
+  it("Get owner's number, not signed in: the owner lands in that site's phone box with the reason", async () => {
+    signedOutSite("sam", memFor("sam"));
+    const card = await results();
+    fireEvent.click(await within(card).findByRole("button", { name: "Get owner's number" }));
+    const box = await screen.findByLabelText("NoBroker mobile number");
+    expect(document.activeElement).toBe(box);
+    expect(screen.getByText("To get an owner's number, sign in to NoBroker here.")).toBeTruthy();
+    // opened from the menu, the same page asks for nothing
+    fireEvent.click(screen.getByRole("button", { name: "Our lists" }));
+    fireEvent.click(screen.getByRole("button", { name: "Household" }));
+    expect(screen.getByLabelText("NoBroker mobile number")).toBeTruthy();
+    expect(screen.queryByText(/To get an owner's number/)).toBeNull();
+  });
+
+  it("Get owner's number, not the household's owner: says whom to ask", async () => {
+    signedOutSite("kim", memFor("kim"));
+    render(<FlatsPage />);
+    fireEvent.click(await screen.findByRole("button", { name: "Our lists" }));
+    const card = await screen.findByRole("article", { name: "Lake View" });
+    fireEvent.click(await within(card).findByRole("button", { name: "Get owner's number" }));
+    const line = await screen.findByText("Ask sam to sign in to NoBroker.");
+    expect(document.activeElement).toBe(line.closest("li"));
+  });
+
+  it("Get owner's number with no household: one click creates it, then the wanted site has the focus", async () => {
+    const mock = signedOutSite("sam", null);
+    const card = await results();
+    fireEvent.click(await within(card).findByRole("button", { name: "Get owner's number" }));
+    const create = await screen.findByRole("button", { name: "Create" });
+    expect(document.activeElement).toBe(create);
+    expect((screen.getByLabelText("Household name") as HTMLInputElement).value).toBe("Our flat hunt");
+    expect(screen.getByText("MagicBricks")).toBeTruthy();
+    fireEvent.click(create);
+    const box = await screen.findByLabelText("NoBroker mobile number");
+    await waitFor(() => expect(document.activeElement).toBe(box));
+    expect(mock).toHaveBeenCalledWith("/api/flats/mem", expect.objectContaining({ body: JSON.stringify({ name: "Our flat hunt" }) }));
   });
 
   it("Show hidden refused by the hub: the toggle goes back off and the error shows", async () => {
@@ -283,7 +341,7 @@ describe("flats household", () => {
     expect(within(panel).getByLabelText("Household name")).toBeTruthy();
   });
 
-  it("lists: tabs with counts; the Disliked tab clears my dislike", async () => {
+  it("lists: tabs with counts; the Not for us tab removes my mark", async () => {
     backend();
     render(<FlatsPage />);
     fireEvent.click(await screen.findByRole("button", { name: "Our lists" }));
@@ -291,10 +349,10 @@ describe("flats household", () => {
     expect(screen.getByRole("tab", { name: "Called (1)" })).toBeTruthy();
     fireEvent.click(screen.getByRole("tab", { name: "Not for us (1)" }));
     const card = screen.getByRole("article", { name: "Damp Court" });
-    fireEvent.click(within(card).getByRole("button", { name: "Clear my dislike" }));
+    fireEvent.click(within(card).getByRole("button", { name: "Remove my not for us" }));
     expect(screen.queryByRole("article", { name: "Damp Court" })).toBeNull();
     expect(screen.getByRole("tab", { name: "Not for us (0)" })).toBeTruthy();
-    expect(await screen.findByText("Dislike cleared")).toBeTruthy();
+    expect(await screen.findByText("Not for us removed")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
     expect(screen.getByRole("article", { name: "Damp Court" })).toBeTruthy();
   });

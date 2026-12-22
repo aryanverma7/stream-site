@@ -263,13 +263,13 @@ for (const [name, size] of [["desktop", { width: 1440, height: 1000 }], ["phone"
     const card = page.getByRole("article", { name: "Riverview Towers" });
     await expect(card.getByRole("button", { name: "Like (2)" })).toHaveAttribute("aria-pressed", "true");
     await expect(card.getByText("Viewed by aryan, kim")).toBeVisible();
-    await card.getByRole("button", { name: "Reveal contact" }).scrollIntoViewIfNeeded();
+    await card.getByRole("button", { name: "Get owner's number" }).scrollIntoViewIfNeeded();
     await page.locator(".p3r-card").first().screenshot({ path: report(`card-${name}`) });
 
     await expect(page.getByRole("button", { name: "Show hidden (1)" })).toBeVisible(); // the hub's hidden_count
     await page.getByRole("article", { name: "Sai Residency" }).getByRole("button", { name: "Not for us (0)" }).click();
     await expect(page.getByRole("article", { name: "Sai Residency" })).toHaveCount(0);
-    const toast = page.getByRole("status").filter({ hasText: "Disliked" });
+    const toast = page.getByRole("status").filter({ hasText: "Marked not for us" });
     await expect(toast).toBeVisible();
     await expect(page.getByRole("button", { name: "Show hidden (2)" })).toBeVisible();
     await page.screenshot({ path: report(`undo-${name}`) });
@@ -280,7 +280,7 @@ for (const [name, size] of [["desktop", { width: 1440, height: 1000 }], ["phone"
     await page.getByRole("button", { name: "Our lists" }).click();
     await expect(page.getByRole("tab", { name: "Liked (1)", exact: true })).toBeVisible();
     await page.getByRole("tab", { name: "Not for us (1)" }).click();
-    await expect(page.getByRole("button", { name: "Clear my dislike" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Remove my not for us" })).toBeVisible();
     await page.screenshot({ path: report(`lists-${name}`), fullPage: name === "desktop" });
   });
 
@@ -394,6 +394,107 @@ for (const [name, size] of [["desktop", { width: 1440, height: 1000 }], ["phone"
   });
 }
 
+const SIGNED_OUT = ["nobroker", "magicbricks"].map((site) => ({ site, status: "signed_out", detail: null, phone_last4: null, plan: null, retry_after: null }));
+const hash = (page: Page) => new URL(page.url()).hash;
+
+for (const [width, height] of [[1440, 500], [390, 844]] as const) {
+  test(`flats: Back walks flat, results, search; scroll and a reload keep the results, ${width}`, async ({ page, backend }) => {
+    await page.setViewportSize({ width, height }); // short on a desktop, so three cards leave room to scroll
+    await household(page);
+    const listings = RESULT.listings.map((l) => ({ ...l, household: { ...HH, likes: 1 } }));
+    await page.route("**/api/flats/lists?**", (r) => r.fulfill({ json: { listings } }));
+    let posts = 0;
+    page.on("request", (r) => (posts += r.method() === "POST" && r.url().endsWith("/api/flats/search") ? 1 : 0));
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto(backend.origin + "/flats");
+    await commuteSearch(page);
+    const card = page.locator(".p3r-card").filter({ hasText: "Sai Residency" });
+    const y = () => page.evaluate(() => Math.round(window.scrollY));
+    // el.click() in the page: Playwright's own click would scroll first
+    const openFrom = async (what: string) => {
+      await expect(card).toBeVisible();
+      await page.evaluate(() => window.scrollTo(0, 260));
+      expect(await y()).toBe(260);
+      await card.locator(what).first().evaluate((el) => (el as HTMLElement).click());
+      await expect(page.locator(".p3r-detail")).toBeVisible();
+      expect(hash(page)).toBe("#/flat/squareyards/2");
+      expect(await y()).toBe(0);
+    };
+
+    await openFrom(".p3r-foot button.is-main");
+    await page.goBack();
+    await expect(card).toBeVisible();
+    await expect.poll(y).toBe(260);
+    await openFrom(".p3r-society-name span");
+    await page.getByRole("button", { name: "Back to results" }).click();
+    await expect(card).toBeVisible();
+    await expect.poll(y).toBe(260);
+    expect(hash(page)).toBe("#/results");
+    await page.goBack();
+    await expect(page.getByRole("form", { name: "Search" })).toBeVisible();
+    await page.goForward();
+    await expect(card).toBeVisible();
+
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.getByRole("button", { name: "Our lists" }).click();
+    await openFrom(".p3r-photo");
+    await page.goBack();
+    await expect(card).toBeVisible();
+    await expect.poll(y).toBe(260);
+    expect(hash(page)).toBe("#/lists");
+
+    await page.goBack();
+    expect(hash(page)).toBe("#/results");
+    await page.reload();
+    await expect(page.getByRole("heading", { name: "3 flats match" })).toBeVisible();
+    await expect(page).toHaveTitle("3 flats · Flat finder");
+    expect(posts).toBe(1); // picked up, not searched again
+    await page.route("**/api/flats/search/j1", (r) => r.fulfill({ status: 404, json: { error: "Not found" } }));
+    await page.reload();
+    await expect(page.getByRole("form", { name: "Search" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Last results" })).toHaveCount(0);
+    await expect(page.locator(".p3r-error")).toHaveCount(0);
+    await expect(page).toHaveTitle("Flat finder");
+  });
+}
+
+for (const [width, height] of [[1440, 960], [390, 844]] as const) {
+  test(`flats: Get owner's number leads to the sign-in, with and without a household, ${width}`, async ({ page, backend, browserName }) => {
+    await page.setViewportSize({ width, height });
+    await signedIn(page);
+    let mem: unknown = null;
+    const mine = { id: 1, name: "Our flat hunt", owner: "aryan", my_role: "owner", max_members: 4, members: [{ username: "aryan", role: "owner" }], invites: [] };
+    await page.route("**/api/flats/mem", (r) => {
+      if (r.request().method() === "POST") mem = mine;
+      return r.fulfill({ json: { mem, invites: [] } });
+    });
+    await page.route("**/api/flats/mem/sites", (r) => r.fulfill({ json: { sites: SIGNED_OUT } }));
+    await page.route("**/api/flats/contacts", (r) => r.fulfill({ json: { contacts: [] } }));
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const pic = async (name: string) => {
+      await page.evaluate(() => document.fonts.ready);
+      await page.waitForTimeout(500); // past the view's fade
+      expect.soft(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), name).toBe(0);
+      if (browserName === "chromium") await page.screenshot({ path: path.join(__dirname, "..", "screenshots", `flats-sea-${name}-${width}.png`) });
+    };
+    await page.goto(backend.origin + "/flats");
+    await commuteSearch(page);
+    const ask = page.getByRole("article", { name: "Riverview Towers" }).getByRole("button", { name: "Get owner's number" });
+    await ask.click();
+    await expect(page.getByRole("button", { name: "Create" })).toBeFocused();
+    await pic("owner-nohousehold");
+    await page.keyboard.press("Enter");
+    const phone = page.getByLabel("NoBroker mobile number");
+    await expect(phone).toBeFocused();
+    await page.goBack();
+    await ask.click();
+    await expect(phone).toBeFocused();
+    await expect(phone).toBeInViewport();
+    await expect(page.getByText("To get an owner's number, sign in to NoBroker here.")).toBeVisible();
+    await pic("owner-household");
+  });
+}
+
 /** Every view at three widths: nothing scrolls sideways. The pictures go to screenshots/flats-sea-<view>-<width>.png (git-ignored). */
 for (const [width, height] of [[390, 844], [1440, 960], [2560, 1300]] as const) {
   test(`flats: every view fits ${width}px`, async ({ page, backend, browserName }) => {
@@ -476,7 +577,7 @@ for (const [width, height] of [[390, 844], [1440, 960], [2560, 1300]] as const) 
     await fits("focus");
     await filter.fill("");
     await page.getByRole("article", { name: "Sai Residency" }).getByRole("button", { name: "Not for us (0)" }).click();
-    const undo = page.getByRole("status").filter({ hasText: "Disliked" }).getByRole("button", { name: "Undo" });
+    const undo = page.getByRole("status").filter({ hasText: "Marked not for us" }).getByRole("button", { name: "Undo" });
     await expect(undo).toBeVisible();
     await fits("toast");
     await undo.click();
