@@ -24,6 +24,7 @@ export function Suggest({
   label,
   placeholder,
   required,
+  describedBy,
 }: {
   kind: "city" | "area" | "place";
   city?: string;
@@ -34,6 +35,8 @@ export function Suggest({
   label: string;
   placeholder?: string;
   required?: boolean;
+  /** The id of an error about this box; the box is marked invalid while it is set. */
+  describedBy?: string;
 }) {
   const id = useId();
   const [open, setOpen] = useState(false);
@@ -81,6 +84,8 @@ export function Suggest({
         value={value}
         placeholder={placeholder}
         required={required}
+        aria-invalid={describedBy ? true : undefined}
+        aria-describedby={describedBy}
         onChange={(e) => {
           skip.current = null;
           setOpen(true);

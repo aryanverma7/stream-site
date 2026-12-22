@@ -1,23 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-
-/**
- * The flats page's fixed backdrop (original drawing, no game assets): the water surface seen from below (a ray-cast
- * WebGL scene: waves, Snell's window, caustics, light shafts, marine snow), a clock face cropped by the left edge showing the real time, a few pink and white shards, and two huge cropped
- * words (FLATS down the right edge, HOME at the bottom).
- */
+import { useEffect, useRef } from "react";
 
 /*
- * A real 3D scene, ray-cast per pixel: the camera floats DEPTH units under a water surface (y = 0), looking ahead and
- * a little up (PITCH), so the surface stretches away overhead to a hazy horizon. Waves are a height field (directional
- * swells plus ripples whose detail fades with distance, so the far surface never shimmers). Each view ray is refracted
- * out through the surface normal: where waves tilt towards it, the bright sky shows through (Snell's window, sparkling
- * along the crests); elsewhere it is totally reflected and mirrors the deep blue below. Caustics play on the underside,
- * soft light shafts fan down from the surface, distance fog pulls everything to the water's blue, and fine particles
- * drift. Rays are built in CSS pixels from a fixed horizon line, so nothing stretches: a taller window shows more depth.
+ * The flats page's fixed backdrop: a moonlit sea, ray-cast per pixel (original shader, no assets). `uMoon` is 1 on the
+ * search and signed-out views (disc and glitter) and 0 behind text-heavy views.
  */
-const FRAG = `#ifdef GL_FRAGMENT_PRECISION_HIGH
+const FRAG = `
+#ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
 #else
 precision mediump float;
@@ -25,267 +15,205 @@ precision mediump float;
 uniform vec2 uRes;
 uniform float uPx;
 uniform float uT;
-const float DEPTH = 3.2;
-float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+uniform float uMoon; // 1 on the search view, 0 behind results, lists and household (no disc or glitter behind text)
+const float CAM = 2.6;
+const float HORIZON = 300.0;
+const float MOONUP = 138.0;
+float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float noise(vec2 p) {
   vec2 i = floor(p), f = fract(p);
   f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
 }
-float height(vec2 p, float t, float det) {
-  float h = 0.16 * sin(dot(p, vec2(0.42, 0.18)) + t * 0.62)
-    + 0.12 * sin(dot(p, vec2(-0.27, 0.55)) + t * 0.51)
-    + 0.08 * sin(dot(p, vec2(0.83, -0.39)) + t * 0.77)
-    + 0.05 * sin(dot(p, vec2(-1.1, -0.7)) + t * 0.95) * det
-    + 0.035 * sin(dot(p, vec2(1.6, 1.05)) + t * 1.2) * det;
-  vec2 q = p * 2.1 + vec2(t * 0.16, -t * 0.11);
-  float a = 0.075 * det;
-  for (int i = 0; i < 4; i++) {
-    h += a * (noise(q) - 0.5);
-    q = mat2(1.6, 1.2, -1.2, 1.6) * q;
-    a *= 0.5;
+float fbm(vec2 p) { float s = 0.0, a = 0.5; for (int i = 0; i < 4; i++) { s += a * noise(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p; a *= 0.5; } return s; }
+// Sum of directional waves with peaked crests; returns height and slope. Waves finer than a pixel (cut) fade out.
+vec3 sea(vec2 p, float cut, int oct) {
+  float h = 0.0, amp = 0.17, k = 0.55, ang = 0.4;
+  vec2 g = vec2(0.0);
+  for (int i = 0; i < 20; i++) {
+    if (i >= oct) break;
+    float vis = 1.0 - smoothstep(0.35, 1.6, k * cut);
+    vec2 d = vec2(sin(ang), cos(ang));
+    float ph = dot(d, p) * k + uT * sqrt(k * 2.2) + float(i) * 1.7;
+    float e = exp(sin(ph) - 1.0);
+    h += amp * vis * e;
+    g += amp * vis * e * cos(ph) * k * d;
+    p += d * e * cos(ph) * amp * -0.35; // later waves ride on the earlier ones
+    ang += 2.399; k *= 1.25; amp *= 0.80;
   }
-  return h;
+  return vec3(h, g);
 }
-// Dave Hoskins-style tileless caustic net: thin bright lines that wander slowly.
-float caustic(vec2 p, float t) {
-  vec2 i = p;
-  float c = 1.0, inten = 0.005;
-  for (int n = 0; n < 4; n++) {
-    float tt = t * (1.0 - (3.5 / float(n + 1)));
-    i = p + vec2(cos(tt - i.x) + sin(tt + i.y), sin(tt - i.y) + cos(tt + i.x));
-    c += 1.0 / length(vec2(p.x / (sin(i.x + tt) / inten), p.y / (cos(i.y + tt) / inten)));
-  }
-  c /= 4.0;
-  c = 1.17 - pow(c, 1.4);
-  return pow(clamp(c, 0.0, 1.0), 8.0);
+vec3 MOON;
+vec3 sky(vec3 r) {
+  float y = max(r.y, 0.0);
+  vec3 c = mix(vec3(0.115, 0.30, 0.56), vec3(0.012, 0.04, 0.15), pow(clamp(y * 2.1, 0.0, 1.0), 0.55));
+  float m = max(dot(r, MOON), 0.0);
+  return c + vec3(0.30, 0.55, 0.85) * (pow(m, 60.0) * 0.32 + pow(m, 9.0) * 0.16);
 }
 void main() {
   vec2 p = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y) * uPx;
-  float W = uRes.x * uPx, H = uRes.y * uPx;
-  float t = uT;
-  // The horizon sits at 300 css px down (never scaled), so the surface band keeps its size at every window.
-  vec2 uv = vec2(p.x - W * 0.5, 300.0 - p.y) / 620.0;
-  vec3 rd = normalize(vec3(uv.x, uv.y * 1.7 + 0.26, 1.0));
-  vec3 ro = vec3(0.0, -DEPTH, t * 0.35);
-  vec3 deep = vec3(0.0, 0.07, 0.52);
-  vec3 haze = vec3(0.06, 0.42, 0.86);
-  // Under the horizon: the open water, from the haze down to the deep blue (continuous with the fogged surface).
-  vec3 col = mix(haze, deep, pow(clamp(-rd.y * 2.2, 0.0, 1.0), 0.7));
-  float dist = 60.0;
-  if (rd.y > 0.002) {
-    float tt = DEPTH / rd.y;
-    float det = clamp(1.6 / (1.0 + tt * 0.06) - 0.4, 0.0, 1.0);
-    vec3 hp = ro + rd * tt;
-    tt = (DEPTH + height(hp.xz, t, det)) / rd.y;
-    hp = ro + rd * tt;
-    dist = tt;
-    float e = 0.04 + tt * 0.004;
-    float h0 = height(hp.xz, t, det);
-    vec2 g = vec2(height(hp.xz + vec2(e, 0.0), t, det) - h0, height(hp.xz + vec2(0.0, e), t, det) - h0) / e;
-    vec3 n = normalize(vec3(-g.x, 1.0, -g.y));
-    vec3 tr = refract(rd, -n, 1.33);
-    float ct = clamp(dot(tr, n), 0.0, 1.0);
-    float T = dot(tr, tr) > 0.0 ? (1.0 - pow(1.0 - ct, 5.0)) * smoothstep(0.0, 0.55, ct) : 0.0;
-    vec3 sky = mix(vec3(0.45, 0.82, 1.0), vec3(0.95, 1.0, 1.0), smoothstep(0.3, 0.95, tr.y));
-    vec3 sun = normalize(vec3(-0.2, 0.75, 0.6));
-    sky += vec3(1.0, 0.98, 0.9) * pow(max(dot(tr, sun), 0.0), 60.0) * 1.6;
-    // Totally reflected rays mirror the water below: darker straight down, lighter towards the haze.
-    vec3 rf = reflect(rd, -n);
-    vec3 mirror = mix(haze * 0.95, deep * 1.2, clamp(-rf.y * 2.0, 0.0, 1.0));
-    col = mix(mirror, sky, T);
-    col += vec3(0.7, 0.95, 1.0) * caustic(hp.xz * 0.55 + vec2(3.0, 7.0), t * 0.45) * 0.35 * det;
-    col = mix(col, haze, 1.0 - exp(-dist * 0.028));
+  float W = uRes.x * uPx;
+  // The moon keeps a clear spot right of the middle; on a phone it moves towards the edge.
+  float mx = min(W * 0.24, 520.0);
+  float F = 900.0;
+  MOON = normalize(vec3(mx / F, MOONUP / F, 1.0));
+  vec3 rd = normalize(vec3((p.x - W * 0.5) / F, (HORIZON - p.y) / F, 1.0));
+  vec3 col;
+  if (rd.y >= 0.0) {
+    col = sky(rd);
+    vec2 q = p / 42.0; vec2 id = floor(q);
+    float s = hash(id);
+    float r = length(fract(q) - 0.2 - 0.6 * vec2(hash(id + 3.0), hash(id + 9.0))) * 42.0;
+    col += step(0.72, s) * smoothstep(1.3, 0.2, r) * (0.25 + 0.55 * hash(id + 5.0)) * smoothstep(0.0, 0.10, rd.y) * (0.8 + 0.2 * sin(uT * 0.9 + s * 60.0));
+    vec2 mc = p - vec2(W * 0.5 + mx, HORIZON - MOONUP);
+    float md = length(mc);
+    float disc = smoothstep(39.0, 37.5, md) * uMoon;
+    float mare = smoothstep(0.42, 0.68, fbm(mc / 21.0 + 7.3));
+    vec3 face = mix(vec3(0.97, 0.985, 1.0), vec3(0.70, 0.80, 0.92), mare * 0.75) * (1.0 - 0.18 * pow(md / 38.0, 4.0));
+    col = mix(col, face, disc);
+    // thin cloud bands low over the sea, lit from the moon
+    float cl = smoothstep(0.46, 0.80, fbm(vec2(p.x / 330.0 + uT * 0.006, p.y / 46.0))) * smoothstep(0.0, 0.03, rd.y) * smoothstep(0.24, 0.05, rd.y);
+    col = mix(col, vec3(0.16, 0.33, 0.58) + vec3(0.35, 0.45, 0.5) * exp(-md / 130.0), cl * 0.42);
+  } else {
+    float t = CAM / -rd.y;
+    vec3 ro = vec3(0.0, CAM, uT * 0.12);
+    float px = t / F; // world size of a css pixel
+    float cut = px * (1.0 + 0.5 / max(-rd.y, 0.03));
+    // two fixed-point steps land the ray on the wave surface
+    for (int i = 0; i < 2; i++) t = (CAM - (sea((ro + rd * t).xz, cut, 7).x - 0.28)) / -rd.y;
+    vec2 hp = (ro + rd * t).xz;
+    vec3 s = sea(hp, cut, 20);
+    float far = 1.0 - exp(-t * 0.016);
+    // fine wind ripples, near the camera only, in drifting patches
+    float nearF = exp(-t * 0.10);
+    vec2 rp = hp * 5.5 + vec2(uT * 0.35, uT * 0.22);
+    float e = 0.08, r0 = fbm(rp);
+    s.yz += vec2(fbm(rp + vec2(e, 0.0)) - r0, fbm(rp + vec2(0.0, e)) - r0) / e * 0.34 * nearF * (0.35 + 0.65 * noise(hp * 0.35 + uT * 0.05));
+    vec3 n = normalize(vec3(-s.y, 1.0, -s.z));
+    n = normalize(mix(n, vec3(0.0, 1.0, 0.0), far * 0.60));
+    float ndv = max(dot(n, -rd), 0.02);
+    float fr = 0.02 + 0.98 * pow(1.0 - ndv, 5.0);
+    vec3 rf = reflect(rd, n); rf.y = abs(rf.y);
+    // light from inside the wave: thin crests glow teal, troughs stay deep
+    vec3 body = mix(vec3(0.004, 0.030, 0.105), vec3(0.02, 0.19, 0.36), smoothstep(0.12, 0.85, s.x));
+    col = mix(body, sky(rf), fr);
+    // moon glitter: the lobe widens with distance as unseen ripples spread it
+    vec3 hv = normalize(MOON - rd);
+    float nh = max(dot(n, hv), 0.0);
+    float rough = mix(420.0, 150.0, far);
+    float gl = pow(nh, rough) * (0.6 + 2.6 * fr);
+    float glow = pow(nh, 45.0) * 0.17;
+    col += pow(smoothstep(-4.0, 110.0, p.y - HORIZON), 1.3) * uMoon * vec3(0.80, 0.92, 1.0) * (min(gl * 2.0, 1.25) + glow);
+    col = mix(col, sky(normalize(vec3(rd.x, 0.012, rd.z))), 1.0 - smoothstep(0.0, 26.0, p.y - HORIZON));
   }
-  // Light shafts: soft fans from a point above the top edge, drifting slowly, fading with depth.
-  vec2 src = vec2(W * 0.62, -260.0);
-  vec2 d = p - src;
-  float ang = atan(d.x, d.y);
-  float shaft = noise(vec2(ang * 9.0 + t * 0.04, t * 0.03)) * noise(vec2(ang * 23.0 - t * 0.05, 4.0));
-  shaft = smoothstep(0.18, 0.6, shaft);
-  float fall = smoothstep(260.0, 520.0, length(d)) * (1.0 - smoothstep(0.15, 0.95, p.y / H));
-  col += vec3(0.55, 0.85, 1.0) * shaft * fall * 0.22;
-  // Fine particles drifting in the water (two depths, parallax).
-  float snow = 0.0;
-  for (int l = 0; l < 2; l++) {
-    float fl = float(l);
-    float sz = 70.0 + fl * 60.0;
-    vec2 sp = p - vec2(sin(t * 0.08 + fl * 2.0) * 24.0, -t * (3.0 + fl * 4.0));
-    vec2 cell = floor(sp / sz);
-    if (hash(cell + fl * 13.0) > 0.55 && p.y > 260.0) {
-      vec2 cc = vec2(hash(cell + 3.1), hash(cell + 7.7)) * 0.7 + 0.15;
-      float r = length((fract(sp / sz) - cc) * sz);
-      snow += (1.0 - smoothstep(0.6 + fl * 0.6, 2.2 + fl, r)) * (0.12 + 0.1 * fl);
-    }
-  }
-  col += vec3(0.75, 0.92, 1.0) * snow;
-  // A gentle vignette towards the bottom corners, and a soft tone curve so highlights roll off instead of clipping.
-  col *= 1.0 - 0.25 * pow(abs(p.x / W - 0.5) * 2.0, 3.0) * smoothstep(0.4, 1.0, p.y / H);
-  col = 1.0 - exp(-col * 1.35);
+  // calmer and darker towards the bottom so the page's own content leads
+  col *= mix(1.0, 0.62, smoothstep(560.0, 1300.0, p.y));
+  col = col / (1.0 + 0.18 * col);
+  col = pow(col, vec3(0.86));
+  col += (hash(gl_FragCoord.xy) - 0.5) / 255.0; // breaks the banding of the dark sky
   gl_FragColor = vec4(col, 1.0);
-}`;
+}
+`;
 const VERT = "attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}";
-/** Canvas pixels per CSS pixel: half resolution (the light is soft anyway), never above a device pixel ratio of 1. */
-const RES = 0.5;
 
-/**
- * One rAF loop at ~30 fps, paused while the tab is hidden; under reduced motion one still frame. Without WebGL the
- * canvas stays empty and the CSS surface gradient under it is the static fallback. `data-motion` says which ran.
- */
-function WaterCanvas() {
-  const ref = useRef<HTMLCanvasElement>(null);
-  useEffect(() => {
-    const cv = ref.current;
-    if (!cv || typeof WebGLRenderingContext === "undefined") return;
-    const gl = cv.getContext("webgl", { alpha: true, premultipliedAlpha: true, antialias: false });
-    if (!gl) return;
-    const prog = gl.createProgram()!;
-    for (const [type, src] of [[gl.VERTEX_SHADER, VERT], [gl.FRAGMENT_SHADER, FRAG]] as const) {
-      const sh = gl.createShader(type)!;
-      gl.shaderSource(sh, src);
-      gl.compileShader(sh);
-      gl.attachShader(prog, sh);
-    }
-    gl.linkProgram(prog);
-    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return;
-    gl.useProgram(prog);
-    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-    gl.enableVertexAttribArray(0);
-    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-    const uRes = gl.getUniformLocation(prog, "uRes"), uPx = gl.getUniformLocation(prog, "uPx"), uT = gl.getUniformLocation(prog, "uT");
-    const scale = Math.min(window.devicePixelRatio || 1, 1) * RES;
-    const size = () => {
-      cv.width = Math.max(1, Math.ceil(cv.clientWidth * scale));
-      cv.height = Math.max(1, Math.ceil(cv.clientHeight * scale));
-      gl.viewport(0, 0, cv.width, cv.height);
-      gl.uniform2f(uRes, cv.width, cv.height);
-      gl.uniform1f(uPx, 1 / scale);
-    };
-    let raf = 0, last = 0, t = 20;
-    const draw = () => {
-      gl.uniform1f(uT, t);
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
-    };
-    const tick = (now: number) => {
-      raf = requestAnimationFrame(tick);
-      if (now - last < 33) return;
-      t += (Math.min(now - last, 100) / 1000) * 0.6; // slow: 0.6 shader seconds per second
-      last = now;
-      draw();
-    };
-    const onVis = () => {
-      cancelAnimationFrame(raf);
-      if (!document.hidden) {
-        last = performance.now();
-        raf = requestAnimationFrame(tick);
+const MAX_PIXELS = 2.4e6;
+/** Canvas pixels per CSS pixel: the wanted scale, less where the window would need more than 2.4 megapixels. */
+export const canvasScale = (w: number, h: number, wanted: number) => Math.min(wanted, Math.sqrt(MAX_PIXELS / Math.max(1, w * h)));
+/** The next scale after 30 drawn frames: a quarter less when they averaged over 40 ms, never dropped below 0.4. */
+export const nextScale = (scale: number, avgMs: number) => (avgMs > 40.5 && scale > 0.4 ? Math.max(0.4, scale * 0.75) : scale); // 0.5: a 50 Hz screen draws at exactly 40
+
+/** Compiles the scene and runs it; null without WebGL (the CSS gradient under the canvas stays). */
+function startSea(cv: HTMLCanvasElement) {
+  if (typeof WebGLRenderingContext === "undefined") return null;
+  const gl = cv.getContext("webgl", { alpha: true, premultipliedAlpha: true, antialias: false });
+  if (!gl) return null;
+  const prog = gl.createProgram()!;
+  for (const [type, src] of [[gl.VERTEX_SHADER, VERT], [gl.FRAGMENT_SHADER, FRAG]] as const) {
+    const sh = gl.createShader(type)!;
+    gl.shaderSource(sh, src);
+    gl.compileShader(sh);
+    gl.attachShader(prog, sh);
+  }
+  gl.linkProgram(prog);
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return null;
+  gl.useProgram(prog);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  const [uRes, uPx, uT, uMoon] = ["uRes", "uPx", "uT", "uMoon"].map((n) => gl.getUniformLocation(prog, n));
+  const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let raf = 0, last = 0, t = 20, wanted = 1, scale = 1, frames = 0, spent = 0, moon = false;
+
+  const draw = () => {
+    gl.uniform1f(uMoon, moon ? 1 : 0);
+    gl.uniform1f(uT, t);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  };
+  const size = () => {
+    scale = canvasScale(cv.clientWidth, cv.clientHeight, wanted);
+    cv.width = Math.max(1, Math.floor(cv.clientWidth * scale));
+    cv.height = Math.max(1, Math.floor(cv.clientHeight * scale));
+    gl.viewport(0, 0, cv.width, cv.height);
+    gl.uniform2f(uRes, cv.width, cv.height);
+    gl.uniform1f(uPx, 1 / scale);
+    draw();
+  };
+  const tick = (now: number) => {
+    raf = requestAnimationFrame(tick);
+    if (now - last < 25) return; // about 30 fps on 60, 75, 120 and 144 Hz screens
+    const dt = Math.min(now - last, 100);
+    last = now;
+    t += dt / 1000;
+    spent += dt;
+    if (++frames === 30) {
+      const next = nextScale(scale, spent / 30);
+      frames = spent = 0;
+      if (next !== scale) {
+        wanted = next;
+        size();
+        return;
       }
-    };
-    const onResize = () => {
-      size();
-      draw();
-    };
-    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    onResize();
-    cv.dataset.motion = still ? "still" : "loop";
-    window.addEventListener("resize", onResize);
-    if (!still) {
-      document.addEventListener("visibilitychange", onVis);
-      onVis();
     }
-    return () => {
+    draw();
+  };
+  /** Runs the loop only where it is wanted: the moonlit views, motion allowed, tab in front. */
+  const run = () => {
+    cancelAnimationFrame(raf);
+    const loop = moon && !still;
+    cv.dataset.motion = loop ? "loop" : "still";
+    if (!loop || document.hidden) return;
+    frames = spent = 0;
+    last = performance.now();
+    raf = requestAnimationFrame(tick);
+  };
+  window.addEventListener("resize", size);
+  document.addEventListener("visibilitychange", run);
+  return {
+    show(m: boolean) {
+      moon = m;
+      size();
+      run();
+    },
+    stop() {
       cancelAnimationFrame(raf);
-      window.removeEventListener("resize", onResize);
-      document.removeEventListener("visibilitychange", onVis);
-    };
+      window.removeEventListener("resize", size);
+      document.removeEventListener("visibilitychange", run);
+    },
+  };
+}
+
+export function Backdrop({ moon }: { moon: boolean }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const sea = useRef<ReturnType<typeof startSea>>(null);
+  useEffect(() => {
+    sea.current = startSea(ref.current!);
+    return () => sea.current?.stop();
   }, []);
-  return <canvas ref={ref} />;
-}
-
-const NUMERALS = ["XII", "I", "II", "III", "IIII", "V", "VI", "VII", "VIII", "IX", "X", "XI"];
-const TICKS = Array.from({ length: 60 }, (_, i) => i);
-const HANDS = [["hour", 43200, -46, 8], ["minute", 3600, -66, 10], ["second", 60, -82, 16]] as const;
-
-/** Hand angles in degrees, clockwise from 12, for a local time. */
-export function handAngles(d: Date) {
-  const s = d.getSeconds() + d.getMilliseconds() / 1000;
-  const m = d.getMinutes() + s / 60;
-  return { hour: ((d.getHours() % 12) + m / 60) * 30, minute: m * 6, second: s * 6 };
-}
-
-/*
- * The hands start at the time read on mount (client only, so the static export never bakes one in) through the
- * `rotate` property, and a linear CSS animation on `transform` turns them a full circle per 12 h / 60 min / 60 s from
- * there, so they keep real time with no JS loop. Reduced motion drops the animation and leaves them still at that time.
- */
-function Clock() {
-  const [at, setAt] = useState<ReturnType<typeof handAngles> | null>(null);
-  useEffect(() => setAt(handAngles(new Date())), []);
-  return (
-    <svg className="p3r-clock" viewBox="-100 -100 200 200">
-      <circle r="97" />
-      {TICKS.map((i) => (
-        <line key={i} y1={-97} y2={i % 5 ? -92 : -86} className={i % 5 ? undefined : "is-five"} transform={`rotate(${i * 6})`} />
-      ))}
-      {NUMERALS.map((n, i) => {
-        const a = (i / 12) * Math.PI * 2;
-        return (
-          <text key={n} x={(Math.sin(a) * 74).toFixed(1)} y={(-Math.cos(a) * 74).toFixed(1)}>
-            {n}
-          </text>
-        );
-      })}
-      {at &&
-        HANDS.map(([k, period, tip, tail]) => (
-          <g key={k} className={`is-hand is-${k}`} style={{ rotate: `${at[k].toFixed(2)}deg`, animationDuration: `${period}s` }}>
-            <line y1={tail} y2={tip} />
-          </g>
-        ))}
-      <circle className="is-pin" r="2.5" />
-    </svg>
-  );
-}
-
-export function Backdrop() {
+  useEffect(() => sea.current?.show(moon), [moon]);
   return (
     <div className="p3r-sky" aria-hidden="true">
-      <div className="p3r-water">
-        <WaterCanvas />
-      </div>
-      <Clock />
-      <svg className="p3r-shards" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
-        <polygon className="is-pink" points="1190,210 1214,200 1206,232" />
-        <polygon className="is-pink" points="1250,300 1262,290 1268,312" />
-        <polygon className="is-white" points="1120,330 1150,318 1136,350" />
-        <polygon className="is-cyan" points="1300,170 1330,180 1310,196" />
-        <polygon className="is-pink" points="210,560 226,548 230,574" />
-        <polygon className="is-white" points="1340,420 1352,400 1362,428" />
-      </svg>
-      <span className="p3r-bigword is-side">FLATS</span>
+      <canvas ref={ref} />
     </div>
-  );
-}
-
-/** HOME sits at the bottom of the whole page (it scrolls), not of the window, so no fixed edge cuts it mid-page. */
-export function FootWord() {
-  return (
-    <div className="p3r-footword" aria-hidden="true">
-      <span className="p3r-bigword is-foot">HOME</span>
-    </div>
-  );
-}
-
-/** White glass shards scattering off the black title panel. */
-export function TitleShards() {
-  return (
-    <svg className="p3r-titleshards" viewBox="0 0 120 80" aria-hidden="true">
-      <polygon points="8,40 22,30 16,52" />
-      <polygon points="30,14 40,10 36,26" />
-      <polygon points="46,52 60,44 52,64" />
-      <polygon points="66,22 74,20 70,32" />
-      <polygon points="84,46 96,40 90,58" />
-      <polygon points="102,16 108,14 106,24" />
-      <polygon className="is-pink" points="56,6 62,4 60,12" />
-    </svg>
   );
 }

@@ -1,11 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { siteName } from "@/lib/flatImport";
 import type { Listing } from "@/lib/useFlatSearch";
 import { WidgetLoader } from "@/components/WidgetLoader";
 import { Icon } from "./FlatCard";
-import { waitText, type Contact, type FlatMarks, type Household, type SiteConn, type Verdict } from "@/lib/useHousehold";
+import { SIGN_IN_SITES, waitText, type Contact, type FlatMarks, type Household, type SiteConn, type Verdict } from "@/lib/useHousehold";
 
 const VERDICTS: [Verdict, string][] = [
   ["owner", "Owner"],
@@ -37,9 +37,9 @@ export function ContactBox({ c, marks, onHide }: { c: Contact; marks: FlatMarks;
         Revealed by {c.revealed_by} · Owner {c.votes.owner} · Broker {c.votes.broker} · Not sure {c.votes.unsure}
       </p>
       <span className="p3r-label">Who answered?</span>
-      <div className="p3r-verdicts" role="group" aria-label="Who answered?">
+      <div className="p3r-seg" role="group" aria-label="Who answered?">
         {VERDICTS.map(([v, l]) => (
-          <button key={v} type="button" className="p3r-chip" aria-pressed={c.my_vote === v} onClick={() => marks.vote(c, v)}>
+          <button key={v} type="button" aria-pressed={c.my_vote === v} onClick={() => marks.vote(c, v)}>
             {l}
           </button>
         ))}
@@ -48,44 +48,68 @@ export function ContactBox({ c, marks, onHide }: { c: Contact; marks: FlatMarks;
   );
 }
 
-/** The household row on a card: like / dislike with the counts, viewed by, called, and the contact. */
-export function CardHousehold({ l, marks, canReveal, clearDislike = false, revealHint }: { l: Listing; marks: FlatMarks; canReveal: boolean; clearDislike?: boolean; revealHint?: string }) {
+/**
+ * The household's part of a card or of the detail view: who viewed it, the contact, one row of buttons (`children` are
+ * the card's own Details and Open), and the bar of marks along the bottom.
+ */
+export function CardHousehold({
+  l,
+  marks,
+  canReveal,
+  clearDislike = false,
+  onSignIn,
+  detail = false,
+  children,
+}: {
+  l: Listing;
+  marks: FlatMarks;
+  canReveal: boolean;
+  clearDislike?: boolean;
+  /** Where the site can be signed in to but is not: takes the person there. */
+  onSignIn?: () => void;
+  detail?: boolean;
+  children?: ReactNode;
+}) {
   const h = l.household!;
   const busy = marks.busy.includes(`${l.source}:${l.id}`);
+  const called = h.called ? (
+    <span className={detail ? "p3r-small is-called" : "p3r-vote is-called"}>
+      <Icon name="phone" /> <span>Called</span>
+    </span>
+  ) : (
+    <button type="button" className={detail ? "p3r-small" : "p3r-vote"} aria-label="Mark called" onClick={() => marks.called(l)}>
+      <Icon name="phone" /> {detail ? "Mark called" : "Called?"}
+    </button>
+  );
   return (
-    <div className="p3r-hh">
-      <div className="p3r-hh-row">
-        <button type="button" className="p3r-vote" aria-pressed={h.my_mark === "like"} aria-label={`Like (${h.likes})`} onClick={() => marks.mark(l, h.my_mark === "like" ? "clear" : "like")}>
-          <Icon name="up" /> Like <b>{h.likes}</b>
-        </button>
-        <button type="button" className="p3r-vote" aria-pressed={h.my_mark === "dislike"} aria-label={`Not for us (${h.dislikes})`} onClick={() => marks.mark(l, h.my_mark === "dislike" ? "clear" : "dislike")}>
-          <Icon name="down" /> Not for us <b>{h.dislikes}</b>
-        </button>
-        {h.called ? (
-          <span className="p3r-badge is-called">Called</span>
-        ) : (
-          <button type="button" className="p3r-vote" onClick={() => marks.called(l)}>
-            <Icon name="phone" /> Mark called
+    <>
+      {h.viewed_by.length > 0 && <p className="p3r-meta">Viewed by {h.viewed_by.join(", ")}</p>}
+      {l.contact && <ContactBox c={l.contact} marks={marks} />}
+      <div className="p3r-foot">
+        {!detail && children}
+        {!l.contact && (canReveal || onSignIn) && (
+          <button type="button" className={`p3r-small${detail ? " is-main" : ""}`} disabled={busy} onClick={() => (canReveal ? marks.reveal(l) : onSignIn?.())}>
+            {busy ? "Getting the number…" : "Get owner's number"}
           </button>
         )}
-        {l.hidden && <span className="p3r-badge">Hidden</span>}
+        {detail && called}
+        {detail && children}
         {clearDislike && h.my_mark === "dislike" && (
           <button type="button" className="p3r-small" onClick={() => marks.mark(l, "clear")}>
-            Clear my dislike
+            Remove my not for us
           </button>
         )}
       </div>
-      {h.viewed_by.length > 0 && <p className="p3r-meta">Viewed by {h.viewed_by.join(", ")}</p>}
-      {l.contact ? (
-        <ContactBox c={l.contact} marks={marks} />
-      ) : canReveal ? (
-        <button type="button" className="p3r-small p3r-reveal" disabled={busy} onClick={() => marks.reveal(l)}>
-          {busy ? "Revealing…" : "Reveal contact"}
+      <div className="p3r-marks">
+        <button type="button" className="p3r-vote" aria-pressed={h.my_mark === "like"} aria-label={`Like (${h.likes})`} onClick={() => marks.mark(l, h.my_mark === "like" ? "clear" : "like")}>
+          <Icon name="up" /> Like {h.likes}
         </button>
-      ) : (
-        revealHint && <p className="p3r-meta">{revealHint}</p>
-      )}
-    </div>
+        <button type="button" className="p3r-vote" aria-pressed={h.my_mark === "dislike"} aria-label={`Not for us (${h.dislikes})`} onClick={() => marks.mark(l, h.my_mark === "dislike" ? "clear" : "dislike")}>
+          <Icon name="down" /> Not for us {h.dislikes}
+        </button>
+        {!detail && called}
+      </div>
+    </>
   );
 }
 
@@ -111,7 +135,13 @@ export function UndoToast({ marks }: { marks: FlatMarks }) {
   );
 }
 
-function SiteRow({ s, hh, owner }: { s: SiteConn; hh: Household; owner: boolean }) {
+/** `why`: this row is where "Get owner's number" led; the line says what is missing, and the row takes the focus. */
+function SiteRow({ s, hh, owner, why }: { s: SiteConn; hh: Household; owner: boolean; why?: string }) {
+  const row = useRef<HTMLLIElement>(null);
+  const whyId = useId();
+  useEffect(() => {
+    if (why) (row.current?.querySelector("input") ?? row.current)?.focus();
+  }, [why]);
   const [phone, setPhone] = useState("");
   const [code, setCode] = useState("");
   const step = hh.steps[s.site];
@@ -126,13 +156,18 @@ function SiteRow({ s, hh, owner }: { s: SiteConn; hh: Household; owner: boolean 
           ? `Refused${s.detail ? `: ${s.detail}` : ""}`
           : "Not connected";
   return (
-    <li className={`p3r-site is-${s.status}`}>
+    <li ref={row} tabIndex={-1} className={`p3r-site is-${s.status}`}>
       <div className="p3r-site-head">
         <b>{name}</b>
         <span>{status}</span>
       </div>
+      {why && (
+        <p id={whyId} className="p3r-ok">
+          {why}
+        </p>
+      )}
       {waiting && (
-        <div className="p3r-hh-row">
+        <div className="p3r-chips">
           <span className="p3r-meta">{`Paused for ${waitText(s.retry_after!)}${owner ? "" : ". The household owner can try again then."}`}</span>
           {owner && (
             <button type="button" className="p3r-small" onClick={() => hh.retry(s.site)}>
@@ -162,10 +197,10 @@ function SiteRow({ s, hh, owner }: { s: SiteConn; hh: Household; owner: boolean 
               maxLength={20}
               onChange={(e) => setCode(e.target.value)}
             />
-            <button type="submit" className="p3r-small" style={{ flex: "none" }} disabled={!code.trim()}>
+            <button type="submit" className="p3r-small" disabled={!code.trim()}>
               Send
             </button>
-            <button type="button" className="p3r-small" style={{ flex: "none" }} onClick={() => hh.cancel(s.site)}>
+            <button type="button" className="p3r-small" onClick={() => hh.cancel(s.site)}>
               Cancel
             </button>
           </div>
@@ -179,8 +214,8 @@ function SiteRow({ s, hh, owner }: { s: SiteConn; hh: Household; owner: boolean 
             void hh.connect(s.site, phone);
           }}
         >
-          <input type="tel" inputMode="numeric" autoComplete="off" placeholder="10-digit mobile" aria-label={`${name} mobile number`} value={phone} onChange={(e) => setPhone(e.target.value)} />
-          <button type="submit" className="p3r-small" style={{ flex: "none" }} disabled={!phone.trim()}>
+          <input type="tel" inputMode="numeric" autoComplete="off" placeholder="10-digit mobile" aria-label={`${name} mobile number`} aria-describedby={why && whyId} value={phone} onChange={(e) => setPhone(e.target.value)} />
+          <button type="submit" className="p3r-small" disabled={!phone.trim()}>
             Connect
           </button>
         </form>
@@ -202,9 +237,15 @@ export function ReadError({ what, error, onRetry }: { what: string; error: strin
   );
 }
 
-/** Create a household, its members (owner manages), and the owner's site sign-ins. */
-export function HouseholdPanel({ hh, me }: { hh: Household; me: string }) {
-  const [name, setName] = useState("");
+/** Create a household, its members (owner manages), and the owner's site sign-ins. `want`: the site a number was asked from. */
+export function HouseholdPanel({ hh, me, want }: { hh: Household; me: string; want?: string }) {
+  const [name, setName] = useState("Our flat hunt");
+  const create = useRef<HTMLButtonElement>(null);
+  const whyId = useId();
+  const none = hh.mem === null;
+  useEffect(() => {
+    if (none && want) create.current?.focus();
+  }, [none, want]);
   const [user, setUser] = useState("");
   const m = hh.mem;
   const readError = hh.loadError && <ReadError what="your household" error={hh.loadError} onRetry={() => void hh.reload()} />;
@@ -224,7 +265,7 @@ export function HouseholdPanel({ hh, me }: { hh: Household; me: string }) {
               </p>
               <p className="p3r-note">Accepting shares your likes and dislikes with the household.</p>
               <div className="p3r-row">
-                <button type="button" className="p3r-small" onClick={() => hh.accept(i.id)}>
+                <button type="button" className="p3r-small is-main" onClick={() => hh.accept(i.id)}>
                   Accept
                 </button>
                 <button type="button" className="p3r-small" onClick={() => hh.decline(i.id)}>
@@ -237,23 +278,36 @@ export function HouseholdPanel({ hh, me }: { hh: Household; me: string }) {
       )}
       {!m ? (
         <form
-          onSubmit={async (e) => {
+          onSubmit={(e) => {
             e.preventDefault();
-            if (await hh.create(name.trim())) setName("");
+            void hh.create(name.trim());
           }}
         >
+          {want && (
+            <p id={whyId} className="p3r-ok">
+              To get an owner&apos;s number from {siteName(want)}, create a household, then sign in to {siteName(want)}.
+            </p>
+          )}
           <p className="p3r-note">Hunting with someone? A household shares likes, lists, contacts and the owner&apos;s site sign-ins.</p>
-          <div className="p3r-row" style={{ marginTop: "0.75rem" }}>
+          <div className="p3r-row">
             <input type="text" aria-label="Household name" placeholder="Our flat hunt" value={name} onChange={(e) => setName(e.target.value)} />
-            <button type="submit" className="p3r-small" style={{ flex: "none" }} disabled={!name.trim()}>
+            <button ref={create} type="submit" className="p3r-small is-main" disabled={!name.trim()} aria-describedby={want && whyId}>
               Create
             </button>
           </div>
+          <span className="p3r-label p3r-sites-soon">Then sign in to a site to get its owners&apos; numbers</span>
+          <ul className="p3r-sites">
+            {SIGN_IN_SITES.map((x) => (
+              <li key={x} className="p3r-site">
+                <b>{siteName(x)}</b>
+              </li>
+            ))}
+          </ul>
         </form>
       ) : (
         <>
           <p className="p3r-info">Everyone in this household uses {m.owner === me ? "your" : `${m.owner}'s`} site accounts.</p>
-          <span className="p3r-label" style={{ marginTop: "1rem" }}>
+          <span className="p3r-label">
             Members · {m.members.length + pending.length} of {m.max_members}
           </span>
           <ul className="p3r-members">
@@ -287,18 +341,30 @@ export function HouseholdPanel({ hh, me }: { hh: Household; me: string }) {
               }}
             >
               <input type="text" aria-label="GitHub username to invite" placeholder="GitHub username" value={user} onChange={(e) => setUser(e.target.value)} />
-              <button type="submit" className="p3r-small" style={{ flex: "none" }} disabled={!user.trim()}>
+              <button type="submit" className="p3r-small" disabled={!user.trim()}>
                 Invite
               </button>
             </form>
           )}
-          <span className="p3r-label" style={{ marginTop: "1.25rem" }}>
+          <span className="p3r-label">
             Site sign-ins
           </span>
           {owner && <p className="p3r-note">You type every code and picture yourself; the hub never fills them in.</p>}
           <ul className="p3r-sites">
             {hh.sites.map((s) => (
-              <SiteRow key={s.site} s={s} hh={hh} owner={owner} />
+              <SiteRow
+                key={s.site}
+                s={s}
+                hh={hh}
+                owner={owner}
+                why={
+                  want !== s.site || hh.canReveal(s.site)
+                    ? undefined
+                    : owner
+                      ? `To get an owner's number, sign in to ${siteName(s.site)} here.`
+                      : `Ask ${m.owner} to sign in to ${siteName(s.site)}.`
+                }
+              />
             ))}
           </ul>
         </>
@@ -321,7 +387,7 @@ export function ContactBook({ marks }: { marks: FlatMarks }) {
       {marks.bookError && <ReadError what="the contact book" error={marks.bookError} onRetry={() => void marks.loadBook()} />}
       {marks.pending.length > 0 && <p className="p3r-ok">Who answered? {marks.pending.length} waiting for your answer.</p>}
       {marks.bookError && shown.length === 0 ? null : shown.length === 0 ? (
-        <p className="p3r-note">No numbers yet. Reveal one from a listing.</p>
+        <p className="p3r-note">No numbers yet. Get one from a listing.</p>
       ) : (
         <ul className="p3r-book">
           {shown.map((c) => (

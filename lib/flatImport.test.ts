@@ -98,6 +98,17 @@ describe("useFlatImport", () => {
     expect(JSON.parse(fetchMock.mock.calls[0][1].body).mode).toBe("buy");
   });
 
+  it("starts listening when a reused window only changes its hash to #import", () => {
+    window.location.hash = "#/results";
+    const { result } = renderHook(() => useFlatImport());
+    act(() => void send("https://www.99acres.com", PAGE));
+    expect(result.current.pending).toBeNull();
+    window.location.hash = "#import";
+    act(() => void window.dispatchEvent(new HashChangeEvent("hashchange")));
+    act(() => void send("https://www.99acres.com", PAGE));
+    expect(result.current.pending?.url).toBe(PAGE.url);
+  });
+
   it("Discard drops the page without posting", () => {
     window.location.hash = "#import";
     const fetchMock = vi.fn();

@@ -289,11 +289,11 @@ export function speckle(x: number, y: number, { n = 10, s = 14, life = 0.3 } = {
 
 /* ---------- Flat cel variants, used while the page wears .p3r-on (the flat finder) ---------- */
 const moon = () => document.documentElement.classList.contains("p3r-on");
-const RED = "#ff2a4d";
+const MOONLIGHT = "#9be0ff";
 const INK = "#02030a";
 
 /**
- * Red slash shard burst: a hard red slash cuts across the point, then flat white, red and ink glass shards fly out
+ * Slash shard burst: a hard pale-blue slash cuts across the point, then flat white, blue and ink glass shards fly out
  * and fall. Flat fills only (no blur, no glow), like the page. `n` 0 skips the slash's shards (a small click).
  */
 export function shatter(x: number, y: number, { len = 90, n = 9, life = 0.5, thick = 12 } = {}) {
@@ -303,7 +303,7 @@ export function shatter(x: number, y: number, { len = 90, n = 9, life = 0.5, thi
     d: rnd(len * 0.35, len * 0.75),
     s: rnd(4, 9),
     r: rnd(TAU),
-    f: [RED, "#ffffff", INK][i % 3],
+    f: [MOONLIGHT, "#ffffff", INK][i % 3],
   }));
   add(life, (k) => {
     const c = g!;
@@ -314,7 +314,7 @@ export function shatter(x: number, y: number, { len = 90, n = 9, life = 0.5, thi
       c.save();
       c.translate(x, y);
       c.rotate(ang);
-      c.fillStyle = RED;
+      c.fillStyle = MOONLIGHT;
       c.beginPath();
       c.moveTo(-len * 0.5 * g1, -w * 0.3);
       c.lineTo(len * 0.5 * g1, -w * 0.5);

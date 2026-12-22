@@ -134,8 +134,18 @@ export function useFlatImport(win: Window | undefined = typeof window === "undef
   }, []);
 
   useEffect(() => {
-    if (!win || win.location.hash !== "#import") return;
-    return listenForImport(win, (p) => setState({ ...idle, pending: p }));
+    if (!win) return;
+    // The bookmarklet reuses its window: after a reload on another view its next click only changes the hash.
+    let stop: (() => void) | undefined;
+    const check = () => {
+      if (!stop && win.location.hash === "#import") stop = listenForImport(win, (p) => setState({ ...idle, pending: p }));
+    };
+    check();
+    win.addEventListener("hashchange", check);
+    return () => {
+      win.removeEventListener("hashchange", check);
+      stop?.();
+    };
   }, [win]);
 
   const confirm = useCallback(() => state.pending && void send(state.pending.url, state.pending.html, null), [state.pending, send]);

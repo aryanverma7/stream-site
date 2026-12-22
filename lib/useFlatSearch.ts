@@ -268,10 +268,10 @@ export function sanitizeQuery(saved: unknown): FlatQuery {
   return out as unknown as FlatQuery;
 }
 
-/** localStorage, or undefined where reading it throws (site data blocked): then the last search is not remembered. */
-export function safeStorage(): Storage | undefined {
+/** The browser's storage, or undefined where reading it throws (site data blocked): then nothing is remembered. */
+export function safeStorage(kind: "localStorage" | "sessionStorage" = "localStorage"): Storage | undefined {
   try {
-    return globalThis.localStorage;
+    return globalThis[kind];
   } catch {
     return undefined;
   }
@@ -284,6 +284,29 @@ function loadQuery(storage: Storage | undefined): FlatQuery {
     return DEFAULT_QUERY; // a corrupt entry is just no entry
   }
 }
+
+export const JOB_KEY = "flats.job";
+interface SavedJob {
+  id: string;
+  user: string;
+  query: FlatQuery;
+  withHidden: boolean;
+}
+
+/** This tab's last job, so a reload keeps its results; another username's is never used (and is dropped). */
+function loadJob(session: Storage | undefined, user: string): SavedJob | null {
+  try {
+    const j = JSON.parse(session?.getItem(JOB_KEY) ?? "null");
+    if (!j) return null;
+    if (user && j.user === user && typeof j.id === "string") return { id: j.id, user, query: sanitizeQuery(j.query), withHidden: j.withHidden === true };
+    session?.removeItem(JOB_KEY);
+  } catch {
+    /* a corrupt entry is just no entry */
+  }
+  return null;
+}
+
+const STARTED: FlatJob = { status: "running", progress: [], result: null, error: null };
 
 /** Failed polls in a row (network errors, 5xx) after which the job is given up. */
 export const MAX_POLL_FAILS = 20;
@@ -354,21 +377,23 @@ export function arrange(listings: Listing[], sort: SortKey, text: string): Listi
 
 /**
  * The flats page's data: options, the search form (remembered in localStorage when a search starts),
- * starting a search and polling its job every `pollMs` until it is done or failed.
+ * starting a search and polling its job every `pollMs` until it is done or failed. With a `user`, the job is kept in
+ * sessionStorage and picked up again after a reload.
  */
-export function useFlatSearch({ pollMs = 2000, storage = safeStorage() }: { pollMs?: number; storage?: Storage } = {}) {
+export function useFlatSearch({ pollMs = 2000, storage = safeStorage(), session = safeStorage("sessionStorage"), user = "" }: { pollMs?: number; storage?: Storage; session?: Storage; user?: string } = {}) {
+  const [saved] = useState(() => loadJob(session, user));
   const [options, setOptions] = useState<FlatOptions | null>(null);
   const [query, setQueryState] = useState<FlatQuery>(() => loadQuery(storage));
-  const [job, setJob] = useState<FlatJob | null>(null);
+  const [job, setJob] = useState<FlatJob | null>(saved && STARTED);
   const [error, setError] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
   const [reconnecting, setReconnecting] = useState(false);
   const [sessionExpired, setSessionExpired] = useState(false);
   const [restarted, setRestarted] = useState(false); // the hub lost the job; `job` holds what it had sent
   const [keysMissing, setKeysMissing] = useState(false);
-  const [withHidden, setWithHidden] = useState(false); // the running or last search asked for the hidden flats
-  const last = useRef<FlatQuery | null>(null); // the query of the search the hub last took
-  const [lastMode, setLastMode] = useState<FlatQuery["mode"] | null>(null); // its mode, for rendering its results
+  const [withHidden, setWithHidden] = useState(!!saved?.withHidden); // the running or last search asked for the hidden flats
+  const last = useRef<FlatQuery | null>(saved?.query ?? null); // the query of the search the hub last took
+  const [lastQuery, setLastQuery] = useState<FlatQuery | null>(saved?.query ?? null); // the same, for rendering its results
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const alive = useRef(true);
   const gen = useRef(0);
@@ -391,10 +416,11 @@ export function useFlatSearch({ pollMs = 2000, storage = safeStorage() }: { poll
    * Polls one job until the server says done/failed or refuses it. A 404 or any other 4xx (401/403 or a redirect to
    * the login page: the session expired) ends the job. A network error, a 5xx or a 200 whose body is not a job is a
    * blip: keep polling with backoff and say "reconnecting", up to MAX_POLL_FAILS in a row. A newer search (gen) or
-   * unmount ends the loop.
+   * unmount ends the loop. A job `resumed` after a reload is asked for at once, and a 404 on it just clears it: the
+   * hub forgot it while nobody was watching.
    */
   const poll = useCallback(
-    async (id: string, me: number) => {
+    async (id: string, me: number, resumed = false) => {
       const stale = () => !alive.current || gen.current !== me;
       let got: FlatJob | null = null; // the last job this poll received
       const end = (message: string, expired = false) => {
@@ -413,9 +439,10 @@ export function useFlatSearch({ pollMs = 2000, storage = safeStorage() }: { poll
         setRestarted(!!kept.result);
         setJob(kept);
       };
+      const forget = () => session?.removeItem(JOB_KEY);
       let fails = 0;
-      for (;;) {
-        await new Promise<void>((r) => (timer.current = setTimeout(r, pollDelay(pollMs, fails))));
+      for (let first = resumed; ; first = false) {
+        await new Promise<void>((r) => (timer.current = setTimeout(r, first ? 0 : pollDelay(pollMs, fails))));
         if (stale()) return;
         let res: Response | null = null;
         let body: FlatJob | null = null;
@@ -428,8 +455,16 @@ export function useFlatSearch({ pollMs = 2000, storage = safeStorage() }: { poll
         if (stale()) return;
         const status = res?.status ?? 0;
         if (status === 401 || status === 403 || res?.redirected) return end("Your session expired. Log in again.", true);
-        if (status === 404) return lost("Lost the search (the server no longer knows it). Search again.");
-        if (status >= 400 && status < 500) return end(`The hub refused the search (status ${status}). Search again.`);
+        if (status === 404) {
+          forget();
+          if (!resumed || got) return lost("Lost the search (the server no longer knows it). Search again.");
+          setReconnecting(false);
+          return setJob(null);
+        }
+        if (status >= 400 && status < 500) {
+          forget();
+          return end(`The hub refused the search (status ${status}). Search again.`);
+        }
         if (!res?.ok || !body || typeof body.status !== "string") {
           if (++fails >= MAX_POLL_FAILS) return lost("Lost touch with the hub for too long. Search again.");
           setReconnecting(true);
@@ -442,15 +477,20 @@ export function useFlatSearch({ pollMs = 2000, storage = safeStorage() }: { poll
         if (body.status !== "running") return;
       }
     },
-    [pollMs],
+    [pollMs, session],
   );
+
+  useEffect(() => {
+    if (saved) void poll(saved.id, ++gen.current, true);
+  }, [saved, poll]);
 
   /**
    * Starts a search (with the hidden flats too when `showHidden`); true once the hub took it, false when it refused.
-   * `again` repeats the last search's query, not the form's unsaved edits.
+   * `again` repeats the last search's query, not the form's unsaved edits. `patch` is a form change made in this same
+   * click, which `query` does not have yet.
    */
-  const search = useCallback(async (showHidden = false, again = false): Promise<boolean> => {
-    const q = again && last.current ? last.current : query;
+  const search = useCallback(async (showHidden = false, again = false, patch: Partial<FlatQuery> = {}): Promise<boolean> => {
+    const q = again && last.current ? last.current : { ...query, ...patch };
     setStarting(true);
     setError(null);
     setSessionExpired(false);
@@ -480,10 +520,15 @@ export function useFlatSearch({ pollMs = 2000, storage = safeStorage() }: { poll
       // A commute search with no route key: "Add a Google Routes key in Settings"; the page links Settings for the admin.
       if (res.status === 400 && q.search_mode === "commute" && /\bkey\b/i.test(body.error ?? "")) setKeysMissing(true);
       if (!res.ok) throw new Error(body.error ?? `Search failed (${res.status})`);
-      setJob({ status: "running", progress: [], result: null, error: null });
+      setJob(STARTED);
+      try {
+        if (user) session?.setItem(JOB_KEY, JSON.stringify({ id: body.job, user, query: q, withHidden: showHidden } satisfies SavedJob));
+      } catch {
+        /* storage full or blocked: a reload loses the results */
+      }
       setWithHidden(showHidden);
       last.current = q;
-      setLastMode(q.mode);
+      setLastQuery(q);
       setReconnecting(false);
       void poll(body.job, ++gen.current);
       return true;
@@ -493,10 +538,10 @@ export function useFlatSearch({ pollMs = 2000, storage = safeStorage() }: { poll
     } finally {
       setStarting(false);
     }
-  }, [query, storage, poll]);
+  }, [query, storage, session, user, poll]);
 
   const running = starting || job?.status === "running";
-  return { options, query, setQuery, job, error, sessionExpired, restarted, keysMissing, running, reconnecting, search, withHidden, lastMode };
+  return { options, query, setQuery, job, error, sessionExpired, restarted, keysMissing, running, reconnecting, search, withHidden, lastQuery };
 }
 
 export interface FlatMe {

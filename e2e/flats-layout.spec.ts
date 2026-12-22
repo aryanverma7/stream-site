@@ -99,8 +99,8 @@ test("flats layout: at 2560 the listing detail and the household keep a readable
   await page.getByLabel("Add an area").press("Enter");
   await page.getByRole("button", { name: "Search", exact: true }).click();
   await page.getByRole("article", { name: "Riverview Towers" }).getByRole("button", { name: /Details/ }).click();
-  const detail = await page.locator(".p3r-frame.is-detail").boundingBox();
-  expect(detail!.width).toBeLessThanOrEqual(72 * 16 + 1);
+  const detail = await page.locator(".p3r-detail").boundingBox();
+  expect(detail!.width).toBeLessThanOrEqual(90 * 16 + 1);
 
   await page.getByRole("button", { name: "Household", exact: true }).click();
   const panel = await page.getByRole("region", { name: "Household" }).boundingBox();

@@ -108,22 +108,32 @@ from `e2e/mocks.ts` and answers every other `/api` call with canned data in the 
 
 ## Flats page (its own look)
 
-`/flats` (the admin's flat finder) alone does not use the Persona 5 theme. It is styled after Persona 3 Reload:
-an original design in that style, with no Atlus logos, fonts, character art or assets. Every rule lives in
-`components/flats/flats.css` under the root class `.p3r`, so nothing leaks into the rest of the site.
+`/flats` alone does not use the Persona 5 theme. It is a moonlit sea behind flat night-blue panels with pale-blue
+controls: an original design with no game assets. Every rule lives in `components/flats/flats.css` under the root
+class `.p3r` (the prefix is older than the look), so nothing leaks into the rest of the site.
 
-- **Colour:** deep night blue to near-black (`#0a2a5e` .. `#04122b`), electric cyan `#3fd6ff` and aqua `#8ff3ff`,
-  white. Warm yellow-green `#c8f56a` only for the "New" badge.
-- **Water and moonlight:** a large pale moon (radial gradient), thin clock-face rings (inline SVG, turning once
-  every four minutes) and a slow caustic shimmer (layered CSS gradients). `prefers-reduced-motion` stops both.
-- **Type:** Barlow Condensed (bold italic, uppercase) for headings, menus and badges; Barlow for reading. Loaded by
-  a `<link>` the page itself renders (React hoists it to `<head>`), never `next/font`, and only on this page.
-- **Menus:** big slanted condensed italic items; the selected one is a cyan slab with a sharp angled right edge
-  and a white sliver (`.p3r-menu`, `.p3r-go`, chips the same in small).
-- **Panels:** glassy dark-blue panels with a 1 px cyan edge and a cut top-right corner (`clip-path`, the diagonal
-  drawn by `::after`). Listing cards are skewed `.p3r-frame`s instead: an edge-coloured parallelogram holding a dark
-  one. Panels and cards slide in from the left (260 ms, staggered).
-- **Household (task 070):** a "Find flats / Our lists / Household" menu under the title; on each card 👍 n / 👎 n
-  slanted buttons (my mark cyan), "Viewed by", a Called badge, Reveal contact and the contact with its crowd votes; the
-  undo toast is a cyan slanted slab at the bottom centre ("Liked · Undo", 10 s, one at a time).
-- **Focus:** a 2 px aqua outline with a night-blue gap, overriding the site's red one inside `.p3r`.
+- **Tokens** (custom properties on `.p3r`): surfaces `--night #061024`, `--panel #0b1b3a`, `--raise #122a54`,
+  `--field #081530`; borders `--line #2b4a7e`, `--line2 #5f82bb` (controls); text `--fg #eef5ff`, `--fg2 #b4c8e8`,
+  `--onsea #d5e4fb` (secondary text straight on the sea; `--fg` on a phone); accent `--moon #9be0ff` and
+  `--moon2 #c9efff`, with `--ink #04112a` on it; states `--good #8ff0c8`, `--warn #ffd48a`, `--bad #ffb3b8`.
+- **Backdrop** (`Backdrop.tsx`): one fixed WebGL canvas, a ray-cast night sea with its horizon 300 css px down.
+  Scale 1, at most 2.4 megapixels; when 30 frames average over 40 ms the scale drops by a quarter, never below 0.4.
+  About 30 fps, paused in a hidden tab. Without WebGL the CSS gradient on `.p3r-sky` shows.
+- **The moon** (disc and glitter) is there only on search and signed out (`data-view="search"`). Results, a listing,
+  lists and household (`data-view="work"`) get one still frame without it under a 72% night-blue veil, so nothing
+  bright sits behind text. Reduced motion: a still frame everywhere.
+- **Top bar:** one row with the brand, the sections (Find flats, Our lists, Household; the current one has a slanted
+  moon-blue underline) and the account. On a phone the sections take a second row.
+- **Type:** Barlow Condensed (bold italic) for the brand, headings, sections, prices and the slanted button; Barlow for
+  the rest. Loaded by a `<link>` the page itself renders (React hoists it to `<head>`), never `next/font`, and only on
+  this page.
+- **Panels** (`.p3r-panel`, cards alike): flat `--panel`, 1 px `--line` border, 6 px radius. No glass, cut corners or
+  side stripes.
+- **Controls, one of each:** text box and select (`--field`, `--line2` border), segmented control (`.p3r-seg`),
+  secondary button (`.p3r-small`), primary button (the slanted `.p3r-go`, or `.p3r-small.is-main` inside a panel).
+  Radios, checkboxes and the slider are drawn from the tokens, and native again in forced colours.
+- **Focus:** one 2 px `--moon2` outline and no shadow, `!important` because the site-wide ring is. It sits 2 px
+  outside, or inside on cards and photo strips, which clip.
+- **Motion:** views, cards and the undo toast rise 6 px in 200 ms or less; under reduced motion a view only fades.
+- **Pictures for review:** `e2e/flats.spec.ts` writes the views at 390, 1440 and 2560 px to
+  `screenshots/flats-sea-*.png` (git-ignored).

@@ -2,10 +2,10 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import { errorLabel, problemLines, FlatsPage, LoadingScreen, Menu, moonPath, moonPhase, Results } from "./FlatsPage";
-import type { FlatJob } from "@/lib/useFlatSearch";
+import { errorLabel, problemLines, FlatsPage, LoadingScreen, problemSummary, querySummary, Results } from "./FlatsPage";
+import { DEFAULT_QUERY, type FlatJob } from "@/lib/useFlatSearch";
 import type { FlatMarks } from "@/lib/useHousehold";
-import { FlatCard } from "./FlatCard";
+import { FlatCard, FlatDetail } from "./FlatCard";
 import type { Listing } from "@/lib/useFlatSearch";
 import { asFetchMock } from "@/lib/testUtils";
 
@@ -62,6 +62,7 @@ describe("FlatsPage", () => {
   afterEach(() => {
     vi.restoreAllMocks();
     localStorage.clear();
+    sessionStorage.clear();
     window.location.hash = "";
   });
 
@@ -127,21 +128,22 @@ describe("FlatsPage", () => {
     expect(body.nearby_required).toEqual(["metro"]);
 
     const card = await screen.findByRole("article", { name: "Riverview Towers" }, { timeout: 4000 });
-    expect(screen.getByText("Localities searched: HSR Layout, Koramangala")).toBeTruthy();
-    expect(screen.getByRole("complementary", { name: "Problems" }).textContent).toMatch(/Nearby places.*Overpass/);
-    expect(within(card).getByText("₹40,000 – ₹42,000/mo")).toBeTruthy();
-    // one row per person, no provider column
-    const rows = within(card).getAllByRole("row").map((r) => r.textContent);
-    expect(rows).toEqual(["WhoInOutAvg", "Me304035", "Roommate323835"]);
-    expect(within(card).getAllByText("Approximate").length).toBeGreaterThan(0);
+    expect(screen.getByRole("heading", { name: "1 flat matches" })).toBe(document.activeElement); // the focus outlives the loading screen
+    expect(screen.getByText("Rent · HSR Layout, Koramangala")).toBeTruthy(); // the search, with the localities it covered
+    expect(document.querySelector(".p3r")!.getAttribute("data-view")).toBe("work");
+    const problems = screen.getByRole("group", { name: "Problems" });
+    expect(problems.tagName).toBe("DETAILS");
+    expect(problems.querySelector("summary")!.textContent).toBe("1 thing could not be checked: Nearby places");
+    expect(within(problems).getByRole("listitem").textContent).toMatch(/Nearby places.*Overpass/);
+    expect(within(card).getByText("₹40,000 – 42,000")).toBeTruthy();
+    // the card has each person's average; the full table, the reasons and the offers are in the detail view
+    expect(within(card).getByRole("group", { name: "Average commute" }).textContent).toBe("35 min Me35 min Roommate");
+    expect(within(card).queryByRole("table")).toBeNull();
+    expect(within(card).getByText("Metro 320 m · Gym 90 m · approximate")).toBeTruthy();
     // the gallery keeps https photos only and drops a broken one
     const photos = within(card).getByRole("region", { name: "Photos (2)" });
     fireEvent.error(photos.querySelector("img")!);
     expect(within(card).getByRole("region", { name: "Photos (1)" })).toBeTruthy();
-    // nearby: expand for the nearest names
-    fireEvent.click(within(card).getByRole("button", { name: /Metro 1/ }));
-    expect(within(card).getByText("Metro: HSR Metro, 320 m")).toBeTruthy();
-    expect(within(card).getByText("Gym: unnamed, 90 m")).toBeTruthy();
 
     // sort and filter survive a trip to the detail view and back
     fireEvent.change(screen.getByLabelText("Sort"), { target: { value: "price" } });
@@ -152,9 +154,18 @@ describe("FlatsPage", () => {
     expect(items[0].textContent).toContain("MagicBricks");
     expect(items[0].textContent).toContain("Cheapest");
     expect(items[1].textContent).not.toContain("Cheapest");
-    fireEvent.click(screen.getByRole("button", { name: "‹ Results" }));
-    expect(await screen.findByRole("article", { name: "Riverview Towers" })).toBeTruthy();
-    expect((screen.getByLabelText("Sort") as HTMLSelectElement).value).toBe("price");
+    // one row per person, no provider column
+    expect(screen.getAllByRole("row").map((r) => r.textContent)).toEqual(["MinutesInOutAverage", "Me304035", "Roommate323835"]);
+    const near = screen.getByRole("list", { name: "Within 500 m" });
+    expect(within(near).getAllByRole("listitem").map((x) => x.textContent)).toEqual(["HSR MetroMetro, 320 m", "UnnamedGym, 90 m, 2 in all"]);
+    expect(screen.getByRole("heading", { name: "Why we call it a society" })).toBeTruthy();
+    // a phone reads them in page order: photo, price panel, offers, nearby
+    const order = [...document.querySelector(".p3r-detail")!.children];
+    const at = (el: Element) => order.findIndex((c) => c.contains(el));
+    expect([at(screen.getByRole("region", { name: "Photos (2)" })), at(screen.getByText("per month")), at(offers), at(near)]).toEqual([0, 1, 2, 3]);
+    fireEvent.click(screen.getByRole("button", { name: "Back to results" }));
+    expect(((await screen.findByLabelText("Sort")) as HTMLSelectElement).value).toBe("price");
+    expect(document.title).toBe("1 flat · Flat finder");
     expect((screen.getByLabelText("Filter results") as HTMLInputElement).value).toBe("river");
 
     // the bookmarklet still gets an answer on Results, and its page brings the search view back
@@ -165,7 +176,72 @@ describe("FlatsPage", () => {
     });
     expect(source.postMessage).toHaveBeenCalledWith("flat-import-ok", "https://www.99acres.com");
     expect(await screen.findByRole("group", { name: "Page received" })).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Search" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Find a flat" })).toBeTruthy();
+  });
+
+  const posts = (mock: ReturnType<typeof backend>) => mock.mock.calls.filter((c) => c[1]?.method === "POST" && c[0] === "/api/flats/search");
+
+  it("Search takes an area still in the box, and with none at all says so by the field and sends nothing", async () => {
+    const mock = backend({ status: 200, body: { username: "sam", role: "flats" } });
+    const { unmount } = render(<FlatsPage />);
+    const box = await screen.findByLabelText("Add an area");
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    const alert = screen.getByRole("alert");
+    expect(alert.textContent).toBe("Add at least one area to search in.");
+    expect(box.getAttribute("aria-describedby")).toBe(alert.id);
+    expect(document.activeElement).toBe(box);
+    expect(posts(mock)).toHaveLength(0);
+
+    fireEvent.change(box, { target: { value: " Agara " } });
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(document.title).toBe("Flat finder");
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    expect(await screen.findByRole("region", { name: "Searching" })).toBeTruthy();
+    expect(document.title).toBe("Searching… · Flat finder");
+    expect(JSON.parse(String(posts(mock)[0][1]!.body)).areas).toEqual(["Agara"]);
+    unmount();
+    expect(document.title).not.toMatch(/Flat finder/);
+  });
+
+  it("an eleventh typed area is refused by the field, not dropped", async () => {
+    localStorage.setItem("flats.lastSearch", JSON.stringify({ areas: [..."abcdefghij"] }));
+    const mock = backend({ status: 200, body: { username: "sam", role: "flats" } });
+    render(<FlatsPage />);
+    fireEvent.change(await screen.findByLabelText("Add an area"), { target: { value: "Agara" } });
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    expect(screen.getByRole("alert").textContent).toBe("Ten areas at most. Remove one to add Agara.");
+    expect(posts(mock)).toHaveLength(0);
+  });
+
+  it("a flat's link opens it once the resumed search has it; an unknown one falls back to the results, or to the search with no job", async () => {
+    backend({ status: 200, body: { username: "sam", role: "flats" } });
+    sessionStorage.setItem("flats.job", JSON.stringify({ id: "j1", user: "sam", query: {}, withHidden: false }));
+    window.location.hash = "#/flat/nobroker/1";
+    const a = render(<FlatsPage />);
+    expect(await screen.findByRole("button", { name: "Back to results" })).toBeTruthy();
+    a.unmount();
+    window.location.hash = "#/flat/nobroker/nope";
+    const b = render(<FlatsPage />);
+    expect(await screen.findByRole("heading", { name: "1 flat matches" })).toBeTruthy();
+    expect(window.location.hash).toBe("#/results");
+    b.unmount();
+    sessionStorage.clear();
+    window.location.hash = "#/flat/nobroker/1";
+    render(<FlatsPage />);
+    expect(await screen.findByRole("form", { name: "Search" })).toBeTruthy();
+    expect(window.location.hash).toBe("");
+  });
+
+  it("card: the photo and the name open it for a pointer; Details is the only control for it", () => {
+    const onOpen = vi.fn();
+    Element.prototype.scrollBy ??= () => {}; // jsdom has none
+    render(<FlatCard l={LISTING as unknown as Listing} mode="rent" i={0} onOpen={onOpen} />);
+    fireEvent.click(screen.getByText("Riverview Towers"));
+    fireEvent.click(screen.getByRole("region", { name: "Photos (2)" }).querySelector("img")!);
+    expect(onOpen).toHaveBeenCalledTimes(2);
+    fireEvent.click(screen.getByRole("button", { name: "Next photo" })); // turns the photo only
+    expect(onOpen).toHaveBeenCalledTimes(2);
+    expect(screen.getAllByRole("button").map((x) => x.textContent)).toEqual(["‹", "›", "Details"]);
   });
 
   it("card: also_on badges link out when an older hub sends no offers; only https links", () => {
@@ -174,6 +250,27 @@ describe("FlatsPage", () => {
     const card = screen.getByRole("article", { name: "Listing" });
     expect(within(card).getByRole("link", { name: "Also on MagicBricks" }).getAttribute("href")).toBe("https://www.magicbricks.com/y");
     expect(within(card).queryByRole("link", { name: /Open listing/ })).toBeNull();
+  });
+
+  it("detail: without offers the listing's own link is there; a nameless standalone building says so on its card", () => {
+    const l = { ...LISTING, offers: [], society_name: null, society_verdict: "standalone", nearby: null, commute: null } as unknown as Listing;
+    const { unmount } = render(<FlatDetail l={l} mode="rent" />);
+    expect(screen.getByRole("link", { name: "Open listing" }).getAttribute("href")).toBe("https://www.nobroker.in/x");
+    expect(screen.getByText("Nearby places not checked.")).toBeTruthy();
+    unmount();
+    render(<FlatCard l={l} mode="rent" i={0} />);
+    expect(screen.getByText("Standalone building")).toBeTruthy();
+    expect(screen.getByText("Nearby places not checked")).toBeTruthy();
+  });
+
+  it("keeps the approximate caveat when nothing is listed nearby, on the card and in the detail", () => {
+    const l = { ...LISTING, approx: true, nearby: { metro: { count: 0, nearest: null } } } as unknown as Listing;
+    const card = render(<FlatCard l={l} mode="rent" i={0} />);
+    expect(screen.getByText("Nothing listed within 500 m · approximate")).toBeTruthy();
+    card.unmount();
+    render(<FlatDetail l={l} mode="rent" />);
+    expect(screen.getByText("Nothing listed within 500 m.")).toBeTruthy();
+    expect(screen.getByText("Approximate: the site gives no exact address.")).toBeTruthy();
   });
 
   it("links Settings for the admin when the route keys are missing", async () => {
@@ -279,13 +376,28 @@ describe("problemLines", () => {
   });
 });
 
+describe("results heading lines", () => {
+  it("sums up the search", () => {
+    const q = { ...DEFAULT_QUERY, city: "Bangalore", areas: ["HSR Layout"], bhk: [5, 2], price_max: 45000 };
+    expect(querySummary(q)).toBe("Rent · 2, 5+ BHK · up to ₹45,000 · HSR Layout");
+    expect(querySummary({ ...q, mode: "buy", bhk: [], price_min: 8_000_000, price_max: 10_000_000 }, ["Agara", "Ejipura"])).toBe("Buy · ₹80 L to ₹1 Cr · Agara, Ejipura");
+    expect(querySummary({ ...q, bhk: [], areas: [], price_max: null })).toBe("Rent · Bangalore");
+  });
+
+  it("names every failed thing once, with how many areas unless all of them failed", () => {
+    const e = { magicbricks: "blocked", "magicbricks:A": "blocked", "squareyards:A": "404", "squareyards:B": "404", "nobroker:A": "404", commute: "budget" };
+    const sources = { nobroker: { state: "failed" as const, areas_total: 1 } };
+    expect(problemSummary(e, sources)).toBe("4 things could not be checked: MagicBricks, SquareYards (2 areas), NoBroker, Commute");
+  });
+});
+
 describe("Results after a failed poll", () => {
   const job = { status: "failed", progress: [], result: RESULT, error: null } as unknown as FlatJob;
   const show = (p: { error: string; sessionExpired?: boolean; restarted?: boolean }) =>
     render(
-      <Results job={job} error={p.error} sessionExpired={!!p.sessionExpired} restarted={p.restarted} reconnecting={false} mode="rent"
+      <Results job={job} error={p.error} sessionExpired={!!p.sessionExpired} restarted={p.restarted} reconnecting={false} query={DEFAULT_QUERY}
         sort={null} setSort={() => {}} text="" setText={() => {}} showHidden={false} setShowHidden={() => {}} withHidden={false}
-        marks={{ view: (l: Listing) => l } as unknown as FlatMarks} extra={() => null} onOpen={() => {}} onSearch={() => {}} />,
+        marks={{ view: (l: Listing) => l } as unknown as FlatMarks} extra={() => () => null} onOpen={() => {}} onSearch={() => {}} />,
     );
 
   it("a session that expired with a result already in shows the error and the log-in link, not the results", () => {
@@ -298,7 +410,7 @@ describe("Results after a failed poll", () => {
   it("a 4xx with a result already in shows the error panel, not the results", () => {
     show({ error: "The hub refused the search (status 400). Search again." });
     expect(screen.getByRole("alert").textContent).toContain("refused the search");
-    expect(screen.getByRole("button", { name: "Back to the search" })).toBeTruthy();
+    expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual(["Back to the search"]); // one way back, not two
     expect(screen.queryByRole("article", { name: "Riverview Towers" })).toBeNull();
   });
 
@@ -352,43 +464,3 @@ describe("LoadingScreen", () => {
   });
 });
 
-describe("moon phase", () => {
-  it("names known phases", () => {
-    // 2024-04-08 total solar eclipse (new moon), 2024-04-23 23:49 UTC full moon, 2026-12-16 between the 9 Dec new moon and the 24 Dec full moon.
-    expect(moonPhase(new Date(Date.UTC(2024, 3, 8, 18))).name).toBe("New moon");
-    expect(moonPhase(new Date(Date.UTC(2024, 3, 23, 23, 49))).name).toBe("Full moon");
-    expect(moonPhase(new Date(Date.UTC(2026, 11, 16, 12))).name).toBe("First quarter");
-  });
-
-  it("draws nothing at new moon, a whole disc at full, the right half at first quarter", () => {
-    expect(moonPath(0)).toBe("M10 0A10 10 0 0 1 10 20A10 10 0 0 0 10 0Z");
-    expect(moonPath(0.5)).toBe("M10 0A10 10 0 0 0 10 20A10 10 0 0 0 10 0Z");
-    expect(moonPath(0.25)).toBe("M10 0A10 10 0 0 1 10 20A0 10 0 0 1 10 0Z");
-  });
-});
-
-describe("Menu sliding bar", () => {
-  afterEach(() => vi.restoreAllMocks());
-
-  it("places the bar on the picked tab and slides on later moves", async () => {
-    // jsdom has no layout: give every button a width and a left edge from its position.
-    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(80);
-    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(30);
-    vi.spyOn(HTMLElement.prototype, "offsetLeft", "get").mockImplementation(function (this: HTMLElement) {
-      return this.textContent === "Buy" ? 100 : 0;
-    });
-    vi.spyOn(HTMLElement.prototype, "offsetTop", "get").mockReturnValue(0);
-    const items: ["rent" | "buy", string][] = [["rent", "Rent"], ["buy", "Buy"]];
-    const { container, rerender } = render(<Menu label="Mode" items={items} value="rent" onPick={() => {}} />);
-    const bar = () => container.querySelector<HTMLElement>(".p3r-menu-bar")!;
-    const frame = () => act(() => new Promise((r) => requestAnimationFrame(() => r(undefined))));
-    await frame(); // the bar is placed from a frame callback
-    expect(bar().style.transform).toBe("translate(0px, 0px) scaleX(0.8)");
-    expect(bar().className).not.toContain("is-sliding"); // the first placement lands without a slide
-    await frame();
-    expect(bar().className).toContain("is-sliding");
-    rerender(<Menu label="Mode" items={items} value="buy" onPick={() => {}} />);
-    await frame();
-    expect(bar().style.transform).toBe("translate(100px, 0px) scaleX(0.8)");
-  });
-});
