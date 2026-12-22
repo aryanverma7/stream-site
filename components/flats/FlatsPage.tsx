@@ -29,7 +29,7 @@ import { Suggest } from "./Suggest";
 import { PageLoader } from "@/components/PageLoader";
 import { WidgetLoader } from "@/components/WidgetLoader";
 
-const FONTS = "https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@1,700;1,800;1,900&family=Barlow:wght@400;500;600;700&display=swap";
+const FONTS = "https://fonts.googleapis.com/css2?family=Kanit:ital,wght@1,600;1,700;1,800;1,900&family=Barlow:wght@400;500;600;700&display=swap";
 
 const SOCIETY = [
   { id: "strict", label: "Society only", line: "Only flats the evidence clearly puts in a society (score 4+)." },
@@ -845,7 +845,9 @@ export function LoadingScreen({ progress, sources, reconnecting }: { progress: s
   return (
     <section className="p3r-loading p3r-panel" aria-label="Searching">
       <div className="p3r-loadhead">
-        <span className="p3r-moonload" aria-hidden="true" />
+        <span className="p3r-moonload" aria-hidden="true">
+          <i />
+        </span>
         <div role="status" aria-live="polite">
           <p className="p3r-loadword">{reconnecting ? "Reconnecting" : what ? `Fetching ${what}` : "Searching"}</p>
           {(reconnecting || !sources) && <p className="p3r-loadline">{reconnecting ? "Lost touch with the hub, trying again…" : (line ?? "Starting…")}</p>}

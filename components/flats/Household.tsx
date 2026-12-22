@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { siteName } from "@/lib/flatImport";
 import type { Listing } from "@/lib/useFlatSearch";
 import { WidgetLoader } from "@/components/WidgetLoader";
@@ -50,7 +51,7 @@ export function ContactBox({ c, marks, onHide }: { c: Contact; marks: FlatMarks;
 }
 
 /** A number the person read on the site, typed in on the card itself. Escape or Cancel closes it. */
-function SaveNumber({ id, l, marks, onClose }: { id: string; l: Listing; marks: FlatMarks; onClose: (saved: boolean) => void }) {
+function SaveNumber({ l, marks, onClose }: { l: Listing; marks: FlatMarks; onClose: (saved: boolean) => void }) {
   const [n, setN] = useState<NewContact>({ phone: "", name: "", role: "" });
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -60,7 +61,6 @@ function SaveNumber({ id, l, marks, onClose }: { id: string; l: Listing; marks: 
   useEffect(() => phone.current?.focus(), []);
   return (
     <form
-      id={id}
       className="p3r-contact"
       aria-label="Save owner's number"
       onKeyDown={(e) => {
@@ -141,11 +141,10 @@ export function CardHousehold({
   const busy = marks.busy.includes(`${l.source}:${l.id}`);
   const manual = l.contact_mode === "manual";
   const [saving, setSaving] = useState(false);
-  const saveId = useId();
   const saveButton = useRef<HTMLButtonElement>(null);
   const contact = useRef<HTMLDivElement>(null);
   const closeSave = (saved: boolean) => {
-    setSaving(false);
+    flushSync(() => setSaving(false)); // the button is back before it takes the focus
     // Saved: the number takes the place of the form and its button, once drawn.
     if (saved) setTimeout(() => contact.current?.querySelector("a")?.focus());
     else saveButton.current?.focus();
@@ -167,7 +166,7 @@ export function CardHousehold({
           <ContactBox c={l.contact} marks={marks} />
         </div>
       )}
-      {!l.contact && saving && <SaveNumber id={saveId} l={l} marks={marks} onClose={closeSave} />}
+      {!l.contact && saving && <SaveNumber l={l} marks={marks} onClose={closeSave} />}
       <div className="p3r-foot">
         {!detail && children}
         {!l.contact && !manual && (canReveal || onSignIn) && (
@@ -180,9 +179,8 @@ export function CardHousehold({
             ref={saveButton}
             type="button"
             className={`p3r-small${!manual ? " is-quiet" : detail ? " is-main" : ""}`}
-            aria-expanded={onNoHousehold ? undefined : saving}
-            aria-controls={saving ? saveId : undefined}
-            onClick={onNoHousehold ?? (() => setSaving(!saving))}
+            hidden={saving}
+            onClick={onNoHousehold ?? (() => setSaving(true))}
           >
             {manual ? "Save owner's number" : "I have it already"}
           </button>

@@ -108,32 +108,45 @@ from `e2e/mocks.ts` and answers every other `/api` call with canned data in the 
 
 ## Flats page (its own look)
 
-`/flats` alone does not use the Persona 5 theme. It is a moonlit sea behind flat night-blue panels with pale-blue
-controls: an original design with no game assets. Every rule lives in `components/flats/flats.css` under the root
-class `.p3r` (the prefix is older than the look), so nothing leaks into the rest of the site.
+`/flats` alone does not use the Persona 5 theme. It is a moonlit sea behind night-blue slabs and slanted white blades,
+in the mood of Persona 3: blue, white and cyan only, all original drawing, no game assets. Every rule lives in
+`components/flats/flats.css` under the root class `.p3r`, so nothing leaks into the rest of the site.
 
-- **Tokens** (custom properties on `.p3r`): surfaces `--night #061024`, `--panel #0b1b3a`, `--raise #122a54`,
-  `--field #081530`; borders `--line #2b4a7e`, `--line2 #5f82bb` (controls); text `--fg #eef5ff`, `--fg2 #b4c8e8`,
-  `--onsea #d5e4fb` (secondary text straight on the sea; `--fg` on a phone); accent `--moon #9be0ff` and
-  `--moon2 #c9efff`, with `--ink #04112a` on it; states `--good #8ff0c8`, `--warn #ffd48a`, `--bad #ffb3b8`.
+- **Tokens** (custom properties on `.p3r`): surfaces `--night #061024`, `--panel #0a1f4d`, `--raise #12357a`,
+  `--field #061538`; borders `--line #24509c`, `--line2 #4f86d9` (controls); text `--fg #eef5ff`, `--fg2 #b4c8e8`,
+  `--onsea #d5e4fb` (secondary text straight on the sea; `--fg` on a phone), `--deep #0a2a78` on white; accent
+  `--moon #5fd4ff` and `--moon2 #c9efff`, with `--ink #04112a` on them; `--blue #1769ff` for slabs and echoes, never
+  text; states `--good #8ff0c8`, `--warn #ffd48a`, `--bad #ffb3b8`.
 - **Backdrop** (`Backdrop.tsx`): one fixed WebGL canvas, a ray-cast night sea with its horizon 300 css px down.
   Scale 1, at most 2.4 megapixels; when 30 frames average over 40 ms the scale drops by a quarter, never below 0.4.
   About 30 fps, paused in a hidden tab. Without WebGL the CSS gradient on `.p3r-sky` shows.
 - **The moon** (disc and glitter) is there only on search and signed out (`data-view="search"`). Results, a listing,
   lists and household (`data-view="work"`) get one still frame without it under a 72% night-blue veil, so nothing
   bright sits behind text. Reduced motion: a still frame everywhere.
-- **Top bar:** one row with the brand, the sections (Find flats, Our lists, Household; the current one has a slanted
-  moon-blue underline) and the account. On a phone the sections take a second row.
-- **Type:** Barlow Condensed (bold italic) for the brand, headings, sections, prices and the slanted button; Barlow for
-  the rest. Loaded by a `<link>` the page itself renders (React hoists it to `<head>`), never `next/font`, and only on
-  this page.
-- **Panels** (`.p3r-panel`, cards alike): flat `--panel`, 1 px `--line` border, 6 px radius. No glass, cut corners or
-  side stripes.
-- **Controls, one of each:** text box and select (`--field`, `--line2` border), segmented control (`.p3r-seg`),
-  secondary button (`.p3r-small`), primary button (the slanted `.p3r-go`, or `.p3r-small.is-main` inside a panel).
-  Radios, checkboxes and the slider are drawn from the tokens, and native again in forced colours.
-- **Focus:** one 2 px `--moon2` outline and no shadow, `!important` because the site-wide ring is. It sits 2 px
-  outside, or inside on cards and photo strips, which clip.
-- **Motion:** views, cards and the undo toast rise 6 px in 200 ms or less; under reduced motion a view only fades.
-- **Pictures for review:** `e2e/flats.spec.ts` writes the views at 390, 1440 and 2560 px to
-  `screenshots/flats-sea-*.png` (git-ignored).
+- **Top bar:** one row with the brand, the sections (Find flats, Our lists, Household; the current one is a white
+  blade with a cyan echo) and the account. On a phone the sections take a second row.
+- **Type:** Kanit italic 600 to 900 for the brand, headings, sections, labels, buttons, names and prices; Barlow for
+  running text and typed values. Loaded by a `<link>` the page itself renders (React hoists it to `<head>`), never
+  `next/font`, and only on this page.
+- **Slabs** (`.p3r-panel`, `.p3r-card`, `.p3r-tour`): the top right and bottom left corners are cut (`--cut`). The face is
+  `::before` and the bright slab under it, showing 6 px at the left and bottom, is `::after`; the element itself is never
+  clipped, so the pick-list hangs out freely. A panel's own heading (`.p3r-panel > .p3r-h`) sits on a white blade.
+- **Blades:** every slanted control draws its shape on `::before` (`--blade` its colour, `--echo` its shadow), so the
+  lettering is slanted once, by the font. Never skew the control itself. Chosen = white blade, blue echo.
+- **Controls, one of each:** text box and select (`--field` over a cyan line), segmented control (`.p3r-seg`), secondary
+  button (`.p3r-small`), primary button (`.p3r-go`, or `.p3r-small.is-main` inside a panel; Details on a card stays
+  quiet). Radios, checkboxes and the slider are drawn from the tokens, and native again in forced colours.
+- **Messages:** a strip with one slanted end. Its edge is a layer of its own (`--edge` under `--fill`), so the clip
+  never cuts it off.
+- **Cards** keep their own height in a row: an open form in one leaves no hole in the next.
+- **Focus:** one 2 px ring (`--ring`: `--moon2`, dark on white and cyan) and no shadow, `!important` because the site-wide
+  ring is. On a blade it is on the slanted layer. Photo strips and the row of marks have it inside.
+- **Loaders:** `PageLoader` under `.p3r` is a rising moon, LOADING bobbing in a wave and rings spreading below; a search in
+  progress has the same moon and rings, small (`.p3r-moonload`). `WidgetLoader` is three glass shards that turn a third at
+  a time and snap. The markup is the shared one; other pages keep their own look.
+- **Clicks** (`ripple` in `lib/sakuga.ts`, while `<html>` wears `.p3r-on`): two water rings, a short slash and a few shards,
+  450 ms at most, for a pointer only: a key, also Enter in a text box, draws nothing.
+- **Motion:** slabs and the undo toast slide in from the left in 200 ms, one 40 ms after another. Reduced motion: a view
+  only fades, both loaders and the clicks are still.
+- **Pictures for review:** `e2e/flats.spec.ts` writes the views, both loaders and three moments of a click at 390,
+  1440 and 2560 px to `screenshots/flats-sea-*.png` (git-ignored).

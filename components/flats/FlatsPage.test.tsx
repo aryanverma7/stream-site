@@ -434,7 +434,8 @@ describe("LoadingScreen", () => {
       unmount();
     }
     const css = readFileSync(path.join(__dirname, "flats.css"), "utf8");
-    expect(css).toMatch(/\.p3r-moonload[^{]*\{[^}]*animation: p3r-phase [^;]*infinite;/);
+    expect(css).toMatch(/\.p3r-moonload::before \{[^}]*animation: p3r-moonbob [^;]*infinite/);
+    expect(css).toMatch(/\.p3r-moonload i::after \{[^}]*animation: p3r-ring [^;]*infinite;/);
   });
 
   it("shows the hub's progress lines when an older hub sends no sources", () => {

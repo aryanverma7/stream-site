@@ -339,9 +339,27 @@ async function contrastViolations(page: Page) {
   for (const sky of [light, SKY.dark]) {
     const v = await page.evaluate(async (sky) => {
       document.documentElement.style.setProperty("--test-sky", sky);
-      type Axe = { run: (c: Document, o: object) => Promise<{ violations: { nodes: { target: unknown[]; failureSummary?: string }[] }[] }> };
+      // The slabs, blades and strips are pseudo elements too: for the run, each one's colour (a gradient's lightest end
+      // with the light sky, its darkest with the dark one) becomes its element's own background.
+      const flat: [HTMLElement, string][] = [];
+      for (const el of document.querySelectorAll<HTMLElement>(".p3r-main *")) {
+        const layers = ["::before", "::after"].map((p) => getComputedStyle(el, p)).filter((c) => c.content !== "none" && Number(c.zIndex) < 0);
+        const top = layers.sort((a, b) => Number(b.zIndex) - Number(a.zIndex))[0];
+        if (!top) continue;
+        const stops = top.backgroundImage.match(/rgba?\([^)]*\)/g);
+        const colour = stops ? stops[sky === "#040d22" ? stops.length - 1 : 0] : top.backgroundColor;
+        if (colour !== "rgba(0, 0, 0, 0)") flat.push([el, colour]);
+      }
+      const off = document.head.appendChild(document.createElement("style"));
+      off.textContent = ".p3r-main *::before, .p3r-main *::after { content: none !important; }";
+      for (const [el, colour] of flat) el.style.backgroundColor = colour;
+      type Nodes = { nodes: { target: unknown[]; failureSummary?: string }[] }[];
+      type Axe = { run: (c: Document, o: object) => Promise<{ violations: Nodes; passes: Nodes }> };
       const r = await (window as unknown as { axe: Axe }).axe.run(document, { runOnly: { type: "rule", values: ["color-contrast"] } });
-      return r.violations.flatMap((x) => x.nodes.map((n) => `sky ${sky}: ${n.target.join(" ")}: ${n.failureSummary}`));
+      off.remove();
+      for (const [el] of flat) el.style.backgroundColor = "";
+      const bad = r.violations.flatMap((x) => x.nodes.map((n) => `sky ${sky}: ${n.target.join(" ")}: ${n.failureSummary}`));
+      return r.passes.some((x) => x.nodes.length > 3) ? bad : [...bad, `sky ${sky}: axe could judge almost nothing`];
     }, sky);
     found.push(...v);
   }
@@ -541,6 +559,13 @@ for (const [width, height] of [[1440, 960], [390, 844]] as const) {
     await expect(phone).toHaveCount(0);
     await expect(ask).toBeFocused();
     await page.keyboard.press("Enter");
+    await expect(ask).toBeHidden(); // its form is open
+    // the open form makes its own card taller, not its neighbours: their marks still end the text
+    const hole = await page.getByRole("article", { name: "Riverview Towers" }).evaluate((el) => {
+      const box = (s: string) => el.querySelector(s)!.getBoundingClientRect();
+      return box(".p3r-foot button").top - box(".p3r-near").bottom;
+    });
+    expect(hole).toBeLessThan(40);
     await phone.fill("98123");
     await card.getByLabel("Name (optional)").fill("Asha");
     await card.getByLabel("Role (optional)").selectOption("owner");
@@ -687,7 +712,80 @@ for (const [width, height] of [[390, 844], [1440, 960], [2560, 1300]] as const) 
   });
 }
 
-test("flats: reduced motion has no rising or ripples, only a fade", async ({ page, backend }) => {
+/** Task 164: both loaders in motion and three moments of a click, at each width. The page's clock is held so a frame is a frame. */
+for (const [width, height] of [[390, 844], [1440, 960], [2560, 1300]] as const) {
+  test(`flats: loaders and the click ripple, ${width}`, async ({ page, backend, browserName }) => {
+    test.skip(browserName !== "chromium", "pictures: one browser is enough");
+    const pic = (name: string) => page.screenshot({ path: path.join(__dirname, "..", "screenshots", `flats-sea-${name}-${width}.png`) });
+    const canvasInk = () =>
+      page.evaluate(() => {
+        const c = document.querySelector<HTMLCanvasElement>("canvas.sakuga-fx");
+        return c ? c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data.some((v) => v > 0) : false;
+      });
+    await page.setViewportSize({ width, height });
+    await household(page);
+    await page.route("**/api/flats/me", () => {});
+    await page.goto(backend.origin + "/flats");
+    await expect(page.getByRole("status", { name: "Checking who you are" })).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    await page.waitForTimeout(1500); // the moon is up
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+    await pic("pageloader");
+
+    await household(page);
+    await page.route("**/api/flats/lists?**", () => {});
+    await page.goto(backend.origin + "/flats#/lists");
+    await page.reload(); // the hash alone would not load the page again
+    await expect(page.getByRole("status", { name: "Reading your lists…" })).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    await page.waitForTimeout(700);
+    await pic("widgetloader");
+
+    await page.getByRole("button", { name: "Find flats" }).click();
+    await expect(page.getByRole("form", { name: "Search" })).toBeVisible();
+    await page.waitForTimeout(800); // that click's own ripple is over
+    await page.getByRole("combobox", { name: "City" }).fill("Pune");
+    await page.keyboard.press("Enter"); // typing, and Enter with no area to search
+    await page.waitForTimeout(100);
+    expect(await canvasInk(), "typing draws nothing").toBe(false);
+    await page.clock.install();
+    await page.clock.pauseAt(Date.now() + 60_000);
+    await page.getByRole("button", { name: "Buy", exact: true }).click();
+    let at = 0;
+    for (const ms of [80, 200, 340]) {
+      await page.clock.runFor(ms - at);
+      at = ms;
+      expect(await canvasInk(), `${ms} ms`).toBe(true);
+      await pic(`click-${ms}`);
+    }
+    await page.clock.runFor(500 - at);
+    expect(await canvasInk(), "over in half a second").toBe(false);
+  });
+}
+
+test("flats: a long society name wraps and the price panel stays in the page's flow on a phone", async ({ page, backend }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const name = "Prestige Lakeside Habitat Whitefield Extension Residents Association";
+  const result = { ...RESULT, listings: [flat({ society_name: name })] };
+  await signedIn(page, { status: "done", progress: [], result, error: null });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto(backend.origin + "/flats");
+  await commuteSearch(page);
+  const wide = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  const card = page.getByRole("article", { name });
+  await expect(card).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  const inside = (sel: string) => page.locator(sel).first().evaluate((el) => el.scrollWidth <= el.clientWidth);
+  expect(await inside(".p3r-society-name")).toBe(true);
+  expect(await wide()).toBe(0);
+  await card.getByRole("button", { name: "Details" }).click();
+  await expect(page.getByRole("heading", { name })).toBeVisible();
+  expect(await inside(".p3r-viewname")).toBe(true);
+  expect(await wide()).toBe(0);
+  await expect(page.locator(".p3r-side")).toHaveCSS("position", "relative");
+});
+
+test("flats: reduced motion has no sliding or ripples, only a fade", async ({ page, backend }) => {
   await signedIn(page);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto(backend.origin + "/flats");

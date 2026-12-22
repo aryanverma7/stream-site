@@ -59,13 +59,17 @@ for (const width of [390, 1440, 1920, 2560]) {
   });
 }
 
-test("flats layout: the area pick-list shows", async ({ page, backend }) => {
-  await open(page, backend.origin, 1440, true);
-  await page.waitForTimeout(800); // menus and panel finish sliding in
-  await page.getByLabel("Add an area").fill("Ba");
-  await expectOnTop(page.getByRole("listbox", { name: "Add an area suggestions" }));
-  await page.screenshot({ path: shot("suggest-area") });
-});
+for (const width of [390, 1440]) {
+  test(`flats layout: the area pick-list shows at ${width}px`, async ({ page, backend }) => {
+    await open(page, backend.origin, width, true);
+    await page.waitForTimeout(800); // menus and panel finish sliding in
+    await page.getByLabel("Add an area").fill("Ba");
+    const list = page.getByRole("listbox", { name: "Add an area suggestions" });
+    await list.evaluate((ul) => ul.scrollIntoView({ block: "center" })); // on a phone it can reach below the window
+    await expectOnTop(list);
+    await page.screenshot({ path: shot(width === 1440 ? "suggest-area" : `suggest-area-${width}`) });
+  });
+}
 
 test("flats layout: an office address pick-list shows", async ({ page, backend }) => {
   await open(page, backend.origin, 1440, true);

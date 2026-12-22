@@ -219,6 +219,7 @@ describe("flats household", () => {
     const form = within(card).getByRole("form", { name: "Save owner's number" });
     const phone = within(form).getByLabelText("Phone number") as HTMLInputElement;
     expect(document.activeElement).toBe(phone);
+    expect(within(card).queryByRole("button", { name: "Save owner's number" })).toBeNull(); // hidden while its form is open
     expect(within(form).getByText("Open the flat on 99acres, view the number there, then save it here.")).toBeTruthy();
     expect(within(form).getByRole("link", { name: "Open on 99acres" }).getAttribute("href")).toBe("https://www.99acres.com/x");
 
