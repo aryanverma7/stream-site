@@ -387,7 +387,7 @@ function Finder({ me, route, hash }: { me: FlatMe; route: FlatRoute; hash: strin
           <>
             <ViewHead heading={heading} title="Household" />
             <div className="p3r-grid">
-              <HouseholdPanel hh={hh} me={me.username} want={want} />
+              <HouseholdPanel hh={hh} want={want} />
               {hh.mem && <ContactBook marks={marks} />}
             </div>
           </>
