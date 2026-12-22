@@ -1,7 +1,7 @@
 "use client";
 
 import { Backdrop } from "./Backdrop";
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import "./flats.css";
 import { SITE_NAMES, siteName, useFlatImport } from "@/lib/flatImport";
 import {
@@ -635,7 +635,7 @@ function SearchPanel({ options, query: q, setQuery, error, sessionExpired, keysM
 
           {!commute && (
             <Field label={`Within ${q.radius_km} km of an area`}>
-              <input type="range" min={0.5} max={15} step={0.5} aria-label="Radius in km" value={q.radius_km} onChange={(e) => setQuery({ radius_km: Number(e.target.value) })} />
+              <input type="range" min={0.5} max={15} step={0.5} aria-label="Radius in km" value={q.radius_km} style={{ "--at": (q.radius_km - 0.5) / 14.5 } as CSSProperties} onChange={(e) => setQuery({ radius_km: Number(e.target.value) })} />
             </Field>
           )}
           {commute && (
@@ -862,7 +862,7 @@ export function problemSummary(errors: Record<string, string>, sources?: Record<
   return `${list.length} thing${list.length === 1 ? "" : "s"} could not be checked: ${list.join(", ")}`;
 }
 
-/** The sort and filter bar. It sticks to the window's top, and gets a solid background only once it is stuck. */
+/** The sort and filter bar. It sticks to the window's top (not on a phone), and gets a solid background only once it is stuck. */
 function StickyTools({ children }: { children: ReactNode }) {
   const mark = useRef<HTMLDivElement>(null);
   const [stuck, setStuck] = useState(false);
@@ -923,8 +923,8 @@ export function Results({
   onSearch: () => void;
 }) {
   // Every state starts with this same heading element, so the focus it was given stays when a search finishes.
-  const head = (title: string, more?: ReactNode, localities?: string[]) => (
-    <ViewHead heading={heading} title={title} sub={job ? querySummary(query, localities) : undefined} action="Change search" onAction={onSearch}>
+  const head = (title: string, more?: ReactNode, localities?: string[], action = "Change search") => (
+    <ViewHead heading={heading} title={title} sub={job ? querySummary(query, localities) : undefined} action={action} onAction={onSearch}>
       {more}
     </ViewHead>
   );
@@ -946,7 +946,7 @@ export function Results({
   if ((job.status === "failed" && !restarted) || !job.result) {
     return (
       <>
-        {head("Search stopped")}
+        {head("Search stopped", null, undefined, "") /* its one button is in the panel */}
         <section className="p3r-panel p3r-stopped p3r-in" aria-label="Results">
           <p className="p3r-error" role="alert">
             {error ?? `The search failed${job.error ? `: ${job.error}` : "."}`}
@@ -982,12 +982,14 @@ export function Results({
   const all = r.listings.map((l) => marks.view(l));
   // The hub's count of what it left out, plus what this page has hidden since (marked here, still in the list).
   const hiddenN = (withHidden ? 0 : (r.hidden_count ?? 0)) + all.filter((l) => l.hidden).length;
-  const shown = arrange(showHidden ? all : all.filter((l) => !l.hidden), by, text);
+  const matched = showHidden ? all : all.filter((l) => !l.hidden);
+  const shown = arrange(matched, by, text);
+  const narrowed = shown.length < matched.length; // by the text filter; the heading keeps the search's own count
   const perSite = Object.entries(r.counts.by_source).map(([k, v]) => `${siteName(k)} ${v}`).join(", ");
   const from = [perSite && `Read from ${perSite}`, r.offices?.length && `Commute to ${r.offices.map((o) => o.label).join(" and ")}`].filter(Boolean).join(" · ");
   return (
     <>
-      {head(shown.length === 1 ? "1 flat matches" : `${shown.length || "No"} flats match`, from && <p className="p3r-note">{from}</p>, r.commute_areas)}
+      {head(matched.length === 1 ? "1 flat matches" : `${matched.length || "No"} flats match`, from && <p className="p3r-note">{from}</p>, r.commute_areas)}
       <section aria-label="Results">
         {error && (
           <p className="p3r-error" role="alert">
@@ -1021,8 +1023,8 @@ export function Results({
               Show hidden ({hiddenN})
             </button>
           )}
-          <span className="p3r-count2">
-            {r.counts.found} read, {r.counts.in_areas} in your areas
+          <span className={`p3r-count2${narrowed ? " is-narrowed" : ""}`}>
+            {narrowed ? `${shown.length} of ${matched.length} shown` : `${r.counts.found} read, ${r.counts.in_areas} in your areas`}
           </span>
         </StickyTools>
         {shown.length === 0 ? (

@@ -18,10 +18,10 @@ describe("Backdrop", () => {
     expect(readFileSync(path.join(__dirname, "flats.css"), "utf8")).toMatch(/\.p3r-sky \{[^}]*linear-gradient/);
   });
 
-  it("starts at scale 1 and never needs more than 1.2 megapixels", () => {
+  it("starts at scale 1 and never needs more than 2.4 megapixels", () => {
     expect(canvasScale(1000, 800, 1)).toBe(1);
     const s = canvasScale(2560, 1300, 1);
-    expect(2560 * s * 1300 * s).toBeCloseTo(1.2e6, 0);
+    expect(2560 * s * 1300 * s).toBeCloseTo(2.4e6, 0);
   });
 
   it("drops a quarter when frames average over 40 ms, down to 0.4", () => {

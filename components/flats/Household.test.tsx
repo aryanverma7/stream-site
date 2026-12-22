@@ -163,7 +163,7 @@ describe("flats household", () => {
     expect(await screen.findByText("The search failed: Source down", {}, { timeout: 4000 })).toBeTruthy();
     // Show hidden again from the failure's last query: the hub is asked afresh, not skipped as already shown.
     global.fetch = asFetchMock(ok);
-    fireEvent.click(screen.getByRole("button", { name: "Change search" }));
+    fireEvent.click(screen.getByRole("button", { name: "Back to the search" }));
     fireEvent.click(screen.getByRole("button", { name: "Search" }));
     await screen.findByRole("article", { name: "Lake View" }, { timeout: 4000 });
     expect(screen.getByRole("button", { name: "Show hidden (1)" }).getAttribute("aria-pressed")).toBe("false");

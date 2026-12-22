@@ -40,7 +40,8 @@ html.p3r-on { scroll-padding-bottom: 6rem; }
 .p3r a:hover { text-decoration-color: currentColor; }
 .p3r button:disabled { cursor: progress; opacity: 0.6; }
 .p3r ::selection { background: var(--moon); color: var(--ink); }
-.p3r :focus-visible { outline: 2px solid var(--moon2); outline-offset: 2px; }
+/* One ring and no shadow: !important because the site-wide ring in app/globals.css is. */
+.p3r :focus-visible { outline: 2px solid var(--moon2) !important; outline-offset: 2px !important; box-shadow: none !important; }
 
 /* ---------------------------------------------------------------- the sea, fixed behind everything */
 .p3r-sky {
@@ -75,7 +76,7 @@ html.p3r-on { scroll-padding-bottom: 6rem; }
 .p3r-reshead { display: flex; align-items: flex-end; justify-content: space-between; gap: 1.5rem; margin-top: 1.75rem; }
 .p3r-reshead > .p3r-small { flex: none; }
 .p3r-viewname { margin: 0; font: italic 900 3.5rem/0.95 var(--display); text-transform: uppercase; text-wrap: balance; overflow-wrap: anywhere; }
-.p3r-viewname:focus { outline: none; }
+.p3r .p3r-viewname:focus { outline: none !important; }
 .p3r-lede { margin-top: 0.5rem; max-width: 60rem; font-size: 1.0625rem; color: var(--onsea); }
 .p3r-reshead .p3r-note { color: var(--onsea); }
 .p3r-search .p3r-reshead { margin-top: 0; }
@@ -102,9 +103,19 @@ html.p3r-on { scroll-padding-bottom: 6rem; }
 .p3r input:is([type="text"], [type="number"], [type="url"], [type="tel"]):hover, .p3r select:hover { border-color: var(--moon); }
 .p3r input[type="number"] { appearance: textfield; -moz-appearance: textfield; }
 .p3r input[type="number"]::-webkit-inner-spin-button, .p3r input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
-.p3r input:is([type="checkbox"], [type="radio"], [type="range"]) { accent-color: var(--moon); }
-.p3r input:is([type="checkbox"], [type="radio"]) { flex: none; width: 1.1rem; height: 1.1rem; margin: 0; }
-.p3r input[type="range"] { width: 100%; height: 2.875rem; }
+/* Drawn here: the browser's own dark boxes and track are grey-brown. */
+.p3r input:is([type="checkbox"], [type="radio"]) { appearance: none; flex: none; width: 1.1rem; height: 1.1rem; margin: 0; background: var(--field) center / 100% no-repeat; border: 1px solid var(--line2); border-radius: 3px; cursor: pointer; }
+.p3r input:is([type="checkbox"], [type="radio"]):is(:hover, :checked) { border-color: var(--moon); }
+.p3r input[type="radio"] { border-radius: 50%; }
+.p3r input[type="radio"]:checked { background-image: radial-gradient(circle, var(--moon) 45%, transparent 50%); }
+.p3r input[type="checkbox"]:checked { background-color: var(--moon); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%2304112a' stroke-width='2.5'%3E%3Cpath d='m3.5 8.5 3 3 6-7'/%3E%3C/svg%3E"); }
+/* --at (0 to 1) is the slider's position; the fill ends under the middle of the thumb. */
+.p3r input[type="range"] { appearance: none; width: 100%; height: 2.875rem; margin: 0; background: none; cursor: pointer; --track: linear-gradient(90deg, var(--moon) calc(0.6rem + (100% - 1.2rem) * var(--at, 0)), var(--field) 0); }
+.p3r input[type="range"]::-webkit-slider-runnable-track { box-sizing: border-box; height: 0.5rem; border: 1px solid var(--line2); border-radius: 0.25rem; background: var(--track); }
+.p3r input[type="range"]::-moz-range-track { box-sizing: border-box; height: 0.5rem; border: 1px solid var(--line2); border-radius: 0.25rem; background: var(--track); }
+.p3r input[type="range"]::-webkit-slider-thumb { appearance: none; box-sizing: border-box; width: 1.2rem; height: 1.2rem; margin-top: calc(-0.35rem - 1px); border: 0; border-radius: 50%; background: var(--moon); }
+.p3r input[type="range"]::-moz-range-thumb { box-sizing: border-box; width: 1.2rem; height: 1.2rem; border: 0; border-radius: 50%; background: var(--moon); }
+@media (forced-colors: active) { .p3r input:is([type="checkbox"], [type="radio"], [type="range"]) { appearance: auto; } }
 .p3r input[type="file"] { max-width: 100%; font-size: 0.9375rem; color: var(--fg2); }
 .p3r input::file-selector-button { min-height: 2.5rem; margin-right: 0.75rem; padding: 0 1rem; border: 1px solid var(--line2); border-radius: 4px; background: none; color: var(--fg); font: 600 0.9375rem "Barlow", sans-serif; }
 .p3r-row { display: flex; gap: 0.6rem; align-items: center; }
@@ -183,7 +194,7 @@ html.p3r-on { scroll-padding-bottom: 6rem; }
 .p3r-bookmarklet { display: inline-flex; align-items: center; min-height: 2.5rem; margin-top: 0.75rem; padding: 0 1rem; border: 1px dashed var(--moon); border-radius: 4px; color: var(--moon2); font-weight: 600; text-decoration: none; cursor: grab; }
 .p3r-panel > .p3r-field { margin-top: 1.5rem; }
 /* First visit: three steps in a row, one button. */
-.p3r-tour { display: flex; align-items: center; gap: 1.25rem; margin-top: 1.25rem; padding: 0.85rem 1rem; border-left: 3px solid var(--moon); border-radius: 4px; background: var(--panel); font-size: 0.875rem; line-height: 1.4; }
+.p3r-tour { display: flex; align-items: center; gap: 1.25rem; margin-top: 1.25rem; padding: 0.85rem 1rem; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); font-size: 0.875rem; line-height: 1.4; }
 .p3r-tour ol { flex: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; margin: 0; padding: 0; list-style: none; counter-reset: step; }
 .p3r-tour li { counter-increment: step; }
 .p3r-tour li::before { content: counter(step) ". "; font-weight: 700; color: var(--moon); }
@@ -211,9 +222,7 @@ html.p3r-on { scroll-padding-bottom: 6rem; }
 
 /* ---------------------------------------------------------------- results and cards */
 .p3r-toolsmark { height: 1px; margin-bottom: -1px; }
-.p3r-tools { position: sticky; top: 0; z-index: 20; display: flex; gap: 0.6rem; align-items: center; margin: 1.25rem 0; padding: 0.75rem 0; }
-/* Stuck: solid from edge to edge of the window (the shadow is cut to the bar's own height). */
-.p3r-tools.is-stuck { background: var(--night); box-shadow: 0 0 0 100vmax var(--night); clip-path: inset(0 -100vmax); }
+.p3r-tools { display: flex; gap: 0.6rem; align-items: center; margin: 1.25rem 0; padding: 0.75rem 0; }
 .p3r-tools > select { flex: 0 0 15rem; }
 .p3r-tools > input { flex: 1 1 14rem; max-width: 26rem; }
 .p3r-count2 { margin-left: auto; color: var(--fg2); font-size: 0.9375rem; }
@@ -223,11 +232,11 @@ html.p3r-on { scroll-padding-bottom: 6rem; }
 .p3r-card { min-width: 0; display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; transition: border-color 160ms, translate 200ms var(--ease); }
 .p3r-card:hover { border-color: var(--moon); translate: 0 -3px; }
 /* The card clips its corners, so the ring of a control at its edge sits inside. */
-.p3r-card :focus-visible { outline-offset: -2px; }
+.p3r-card :focus-visible { outline-offset: -2px !important; }
 .p3r-photo { position: relative; aspect-ratio: 16 / 10; overflow: hidden; background: var(--field); }
 .p3r-strip { display: flex; width: 100%; height: 100%; overflow-x: auto; scroll-snap-type: x mandatory; scroll-behavior: smooth; scrollbar-width: none; }
 .p3r-strip::-webkit-scrollbar { display: none; }
-.p3r-strip:focus-visible { outline-offset: -2px; }
+.p3r .p3r-strip:focus-visible { outline-offset: -2px !important; }
 .p3r-strip img { flex: 0 0 100%; width: 100%; height: 100%; object-fit: cover; scroll-snap-align: start; }
 .p3r-nophoto { height: 100%; display: grid; place-content: center; justify-items: center; gap: 0.4rem; color: #7f9ac6; font-size: 0.875rem; }
 .p3r-nophoto .p3r-icon { width: 2rem; height: 2rem; }
@@ -248,10 +257,12 @@ html.p3r-on { scroll-padding-bottom: 6rem; }
 @media (hover: none) { .p3r-card .p3r-arrow { display: none; } }
 .p3r-body { flex: 1; display: flex; flex-direction: column; padding: 1rem 1.1rem 0; }
 .p3r-price { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 0.6rem; font: italic 800 1.9rem/1.1 var(--display); font-variant-numeric: tabular-nums; }
+.p3r-price.is-rupee { margin-left: -0.1em; }
 .p3r-price small { font: 400 0.875rem "Barlow", sans-serif; color: var(--fg2); }
 .p3r-society-name { margin-top: 0.45rem; font-weight: 600; font-size: 1.0625rem; }
 .p3r-ver { font-size: 0.8125rem; font-weight: 600; color: var(--good); white-space: nowrap; }
-.p3r-ver.is-likely { color: var(--warn); }
+.p3r-society-name .p3r-ver { margin-left: 0.5rem; }
+.p3r-ver.is-likely {color: var(--warn); }
 .p3r-ver.is-standalone { color: var(--fg2); }
 .p3r-facts { margin-top: 0.15rem; font-size: 0.9375rem; }
 .p3r-trips { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; margin-top: 0.85rem; padding-top: 0.75rem; border-top: 1px solid var(--line); }
@@ -412,6 +423,10 @@ form > .p3r-note + .p3r-row { margin-top: 0.75rem; }
 /* ---------------------------------------------------------------- widths */
 @media (min-width: 761px) {
   .p3r-search { padding-top: 2.25rem; }
+  /* One row here, so it may stay in view; on a phone the tools take three rows and scroll away. */
+  .p3r-tools { position: sticky; top: 0; z-index: 20; }
+  /* Stuck: solid from edge to edge of the window (the shadow is cut to the bar's own height). */
+  .p3r-tools.is-stuck { background: var(--night); box-shadow: 0 0 0 100vmax var(--night); clip-path: inset(0 -100vmax); }
 }
 @media (min-width: 1000px) {
   .p3r-loadbody:has(> .p3r-srcbad) { grid-template-columns: minmax(0, 1fr) 20rem; }
@@ -463,8 +478,11 @@ form > .p3r-note + .p3r-row { margin-top: 0.75rem; }
   .p3r-seg.is-tabs { flex-wrap: wrap; height: auto; }
   .p3r-seg.is-tabs button { flex: 1 1 40%; min-height: 2.5rem; }
   .p3r-tools { flex-wrap: wrap; }
-  .p3r-tools > :is(select, input) { flex: 1 1 100%; max-width: none; min-width: 0; }
-  .p3r-count2 { display: none; }
+  /* Sort and Show hidden, then the filter, then how many it leaves. */
+  .p3r-tools > select { flex: 1 1 0; min-width: 0; }
+  .p3r-tools > input { order: 1; flex: 1 1 100%; max-width: none; min-width: 0; }
+  .p3r-count2 { order: 2; margin-left: 0; }
+  .p3r-count2:not(.is-narrowed) { display: none; }
   .p3r-src { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name found" "state areas" "bar bar"; gap: 0.2rem 0.75rem; }
   .p3r-src-name { grid-area: name; }
   .p3r-src-state { grid-area: state; }

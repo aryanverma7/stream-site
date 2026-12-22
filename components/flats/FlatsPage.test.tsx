@@ -334,7 +334,7 @@ describe("Results after a failed poll", () => {
   it("a 4xx with a result already in shows the error panel, not the results", () => {
     show({ error: "The hub refused the search (status 400). Search again." });
     expect(screen.getByRole("alert").textContent).toContain("refused the search");
-    expect(screen.getByRole("button", { name: "Back to the search" })).toBeTruthy();
+    expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual(["Back to the search"]); // one way back, not two
     expect(screen.queryByRole("article", { name: "Riverview Towers" })).toBeNull();
   });
 

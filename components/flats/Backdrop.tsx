@@ -116,8 +116,8 @@ void main() {
 `;
 const VERT = "attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}";
 
-const MAX_PIXELS = 1.2e6;
-/** Canvas pixels per CSS pixel: the wanted scale, less where the window would need more than 1.2 megapixels. */
+const MAX_PIXELS = 2.4e6;
+/** Canvas pixels per CSS pixel: the wanted scale, less where the window would need more than 2.4 megapixels. */
 export const canvasScale = (w: number, h: number, wanted: number) => Math.min(wanted, Math.sqrt(MAX_PIXELS / Math.max(1, w * h)));
 /** The next scale after 30 drawn frames: a quarter less when they averaged over 40 ms, never dropped below 0.4. */
 export const nextScale = (scale: number, avgMs: number) => (avgMs > 40.5 && scale > 0.4 ? Math.max(0.4, scale * 0.75) : scale); // 0.5: a 50 Hz screen draws at exactly 40

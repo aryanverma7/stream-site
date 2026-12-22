@@ -20,6 +20,9 @@ export function priceRange(l: Listing, mode: Mode): string {
   return mode === "rent" ? `₹${lo.toLocaleString("en-IN")} – ${hi.toLocaleString("en-IN")}` : `${lakhCrore(lo)} – ${lakhCrore(hi)}`;
 }
 
+/** The big price line's class: the ₹ glyph has blank space on its left, which .is-rupee pulls back. */
+const priceClass = (text: string) => `p3r-price${text.startsWith("₹") ? " is-rupee" : ""}`;
+
 const ICONS = {
   up: "M7 10v11M15 5.9 14 10h5.8a2 2 0 0 1 1.9 2.6l-2.3 8a2 2 0 0 1-1.9 1.4H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.8a2 2 0 0 0 1.8-1.1L12 2a3.1 3.1 0 0 1 3 3.9z",
   down: "M17 14V3M9 18.1 10 14H4.2a2 2 0 0 1-1.9-2.6l2.3-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.8a2 2 0 0 0-1.8 1.1L12 22a3.1 3.1 0 0 1-3-3.9z",
@@ -257,7 +260,7 @@ export function FlatCard({ l, mode, i, onOpen, extra = plainFoot }: { l: Listing
         <Badges l={l} />
       </div>
       <div className="p3r-body">
-        <p className="p3r-price">
+        <p className={priceClass(priceRange(l, mode))}>
           <span>{priceRange(l, mode)}</span>
           {dep && <small>{dep}</small>}
         </p>
@@ -306,7 +309,7 @@ export function FlatDetail({ l, mode, extra = plainFoot }: { l: Listing; mode: M
         <Badges l={l} />
       </div>
       <div className="p3r-panel p3r-side">
-        <p className="p3r-price">{priceRange(l, mode)}</p>
+        <p className={priceClass(priceRange(l, mode))}>{priceRange(l, mode)}</p>
         <p className="p3r-meta">{[mode === "rent" ? "per month" : "total price", deposit(l, mode)].filter(Boolean).join(", ")}</p>
         {f && <p className="p3r-facts">{f}</p>}
         <NotStated l={l} />

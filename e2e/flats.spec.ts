@@ -125,15 +125,17 @@ for (const [name, size] of [["desktop", { width: 1440, height: 1000 }], ["phone"
     await expect(card.getByRole("group", { name: "Average commute" })).toHaveText("38 min Me38 min Roommate");
     await expect(card.getByRole("region", { name: "Photos (3)" })).toBeVisible();
     await expect(page.getByRole("article", { name: "Sai Residency" }).getByText(/approximate$/)).toBeVisible();
-    // the sort and filter bar goes solid only once it is stuck to the top
+    // the sort and filter bar goes solid only once it is stuck to the top; on a phone it scrolls away
     const tools = page.getByRole("group", { name: "Sort and filter" });
     await expect(tools).not.toHaveClass(/is-stuck/);
-    if (name === "phone") { // three cards on a desktop are too short a page to scroll that far
-      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    if (name === "desktop") await page.setViewportSize({ width: 1440, height: 500 }); // three cards are too short a page otherwise
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    if (name === "desktop") {
       await expect(tools).toHaveClass(/is-stuck/);
       expect(await tools.evaluate((el) => Math.round(el.getBoundingClientRect().top))).toBe(0);
-      await page.evaluate(() => window.scrollTo(0, 0));
-    }
+    } else await expect(tools).not.toBeInViewport();
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.setViewportSize(size);
     if (name === "phone") await page.getByRole("region", { name: "Results" }).evaluate((el) => el.scrollIntoView({ block: "start" }));
     await page.evaluate(() => document.fonts.ready);
     await page.screenshot({ path: shot(name), fullPage: name === "desktop" });
@@ -447,9 +449,33 @@ for (const [width, height] of [[390, 844], [1440, 960], [2560, 1300]] as const) 
     await expect(page.getByRole("heading", { name: "3 flats match" })).toBeVisible();
     await fits("results");
     await page.getByRole("article", { name: "Sai Residency" }).scrollIntoViewIfNeeded();
-    await page.getByLabel("Filter results").fill("nowhere");
+    const filter = page.getByLabel("Filter results");
+    await filter.fill("nowhere");
+    await expect(page.getByText("0 of 3 shown")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "3 flats match" })).toBeVisible(); // the search's count, not the filter's
     await fits("empty");
-    await page.getByLabel("Filter results").fill("");
+    await filter.fill("river");
+    await expect(page.getByText("1 of 3 shown")).toBeVisible();
+    // one thin ring, not the site-wide thick one with its block shadow
+    await expect(filter).toBeFocused();
+    await expect(filter).toHaveCSS("box-shadow", "none");
+    await expect(filter).toHaveCSS("outline", "rgb(201, 239, 255) solid 2px");
+    await fits("focus");
+    await filter.fill("");
+    await page.getByRole("article", { name: "Sai Residency" }).getByRole("button", { name: "Not for us (0)" }).click();
+    const undo = page.getByRole("status").filter({ hasText: "Disliked" }).getByRole("button", { name: "Undo" });
+    await expect(undo).toBeVisible();
+    await fits("toast");
+    await undo.click();
+    await expect(page.getByRole("heading", { name: "3 flats match" })).toBeVisible();
+    if (width === 1440) {
+      await page.setViewportSize({ width, height: 600 }); // short, so three cards leave room to scroll
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+      await expect(page.getByRole("group", { name: "Sort and filter" })).toHaveClass(/is-stuck/);
+      await page.waitForTimeout(300);
+      await page.screenshot({ path: path.join(__dirname, "..", "screenshots", "flats-sea-stuck-1440.png") });
+      await page.setViewportSize({ width, height });
+    }
     await page.getByRole("article", { name: "Riverview Towers" }).getByRole("button", { name: "Details" }).click();
     await fits("detail", true);
     await page.getByRole("button", { name: "Our lists" }).click();
