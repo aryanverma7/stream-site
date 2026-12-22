@@ -78,7 +78,7 @@ export function ImportPanel({ imp }: { imp: ReturnType<typeof useFlatImport> }) 
         <input type="file" accept=".html,.htm,text/html" aria-label="Saved page" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
         <div className="p3r-row" style={{ marginTop: "0.5rem" }}>
           <input type="url" placeholder={mode ? "Page address (optional)" : "Page address"} aria-label="Page address" value={url} onChange={(e) => setUrl(e.target.value)} />
-          <select aria-label="Rent or buy" value={mode} onChange={(e) => setMode(e.target.value as Mode | "")} style={{ flex: "0 0 8.5rem" }}>
+          <select aria-label="Rent or buy" value={mode} onChange={(e) => setMode(e.target.value as Mode | "")} style={{ flex: "0 0 10.5rem" }}>
             <option value="">From address</option>
             <option value="rent">Rent</option>
             <option value="buy">Buy</option>

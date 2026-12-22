@@ -1,5 +1,5 @@
 /**
- * The flats page (Persona 3 Reload look) against canned answers: signed out, a two-office commute result with both
+ * The flats page (the moonlit sea look) against canned answers: signed out, a two-office commute result with both
  * route providers, the photo gallery, the per-site offers, the loading screen and reduced motion.
  * Screenshots go to each test's output folder (test-results/), never into the repo.
  */
@@ -113,15 +113,27 @@ for (const [name, size] of [["desktop", { width: 1440, height: 1000 }], ["phone"
     await commuteSearch(page);
     const card = page.getByRole("article", { name: "Riverview Towers" });
     await expect(card).toBeVisible();
-    await expect(page.getByText("Localities searched: HSR Layout, Koramangala, Agara, Ejipura")).toBeVisible();
-    await expect(page.getByText(/Commute\s*route budget reached/)).toBeVisible();
-    const problems = page.getByRole("complementary", { name: "Problems" });
+    await expect(page.getByRole("heading", { name: "3 flats match" })).toBeVisible();
+    await expect(page.getByText("Rent · 2 BHK · HSR Layout, Koramangala, Agara, Ejipura")).toBeVisible();
+    const problems = page.getByRole("group", { name: "Problems" });
+    await expect(problems.getByText(/route budget reached/)).toBeHidden(); // folded until asked for
+    await problems.getByText("3 things could not be checked: MagicBricks, SquareYards (2 areas), Commute").click();
+    await expect(problems.getByText(/Commute\s*route budget reached/)).toBeVisible();
     await expect(problems.getByText(/MagicBricks – all areas:\s*blocked by the site/)).toBeVisible();
     await expect(problems.getByText(/SquareYards – Whitefield, Bellandur\s*could not load/)).toBeVisible();
-    // one row per person (Google Routes only)
-    await expect(card.getByRole("row").filter({ hasText: /^Me/ })).toHaveText("Me344138");
+    // each person's average; the full table is in the detail view
+    await expect(card.getByRole("group", { name: "Average commute" })).toHaveText("38 min Me38 min Roommate");
     await expect(card.getByRole("region", { name: "Photos (3)" })).toBeVisible();
-    await expect(page.getByRole("article", { name: "Sai Residency" }).getByText("Approximate").first()).toBeVisible();
+    await expect(page.getByRole("article", { name: "Sai Residency" }).getByText(/approximate$/)).toBeVisible();
+    // the sort and filter bar goes solid only once it is stuck to the top
+    const tools = page.getByRole("group", { name: "Sort and filter" });
+    await expect(tools).not.toHaveClass(/is-stuck/);
+    if (name === "phone") { // three cards on a desktop are too short a page to scroll that far
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+      await expect(tools).toHaveClass(/is-stuck/);
+      expect(await tools.evaluate((el) => Math.round(el.getBoundingClientRect().top))).toBe(0);
+      await page.evaluate(() => window.scrollTo(0, 0));
+    }
     if (name === "phone") await page.getByRole("region", { name: "Results" }).evaluate((el) => el.scrollIntoView({ block: "start" }));
     await page.evaluate(() => document.fonts.ready);
     await page.screenshot({ path: shot(name), fullPage: name === "desktop" });
@@ -146,7 +158,8 @@ for (const [name, size] of [["1440", { width: 1440, height: 1000 }], ["390", { w
     await commuteSearch(page);
     await expect(page.getByText("The hub restarted during this search.")).toBeVisible({ timeout: 10_000 });
     await expect(page.getByRole("article", { name: "Riverview Towers" })).toBeVisible();
-    await expect(page.getByRole("complementary", { name: "Problems" }).getByText(/SquareYards – all areas:\s*stopped: the hub restarted/)).toBeVisible();
+    await page.getByRole("group", { name: "Problems" }).locator("summary").click();
+    await expect(page.getByRole("group", { name: "Problems" }).getByText(/SquareYards – all areas:\s*stopped: the hub restarted/)).toBeVisible();
     await page.getByRole("region", { name: "Results" }).evaluate((el) => el.scrollIntoView({ block: "start" }));
     await page.evaluate(() => document.fonts.ready);
     await page.waitForTimeout(700); // past the view wipe
@@ -171,10 +184,10 @@ test("flats: the listing detail has the gallery and the price per site, cheapest
   await expect.poll(() => strip.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
   await page.getByRole("button", { name: "Previous photo" }).click();
   await expect.poll(() => strip.evaluate((el) => el.scrollLeft)).toBe(0);
-  await page.getByRole("article", { name: "Riverview Towers" }).getByRole("button", { name: /Metro 1/ }).click();
-  await expect(page.getByText("Metro: HSR Metro, 320 m")).toBeVisible();
+  await expect(page.getByRole("row").filter({ hasText: /^Me/ })).toHaveText("Me344138"); // one row per person (Google Routes only)
+  await expect(page.getByRole("list", { name: "Within 500 m" }).getByRole("listitem").first()).toHaveText("HSR MetroMetro, 320 m");
   await page.evaluate(() => document.fonts.ready);
-  await page.locator(".p3r-frame.is-detail").screenshot({ path: shot("card") });
+  await page.locator(".p3r-detail").screenshot({ path: shot("card") });
 });
 
 test("flats: the loading screen names what is being fetched", async ({ page, backend }) => {
@@ -248,7 +261,7 @@ for (const [name, size] of [["desktop", { width: 1440, height: 1000 }], ["phone"
     await expect(card.getByRole("button", { name: "Like (2)" })).toHaveAttribute("aria-pressed", "true");
     await expect(card.getByText("Viewed by aryan, kim")).toBeVisible();
     await card.getByRole("button", { name: "Reveal contact" }).scrollIntoViewIfNeeded();
-    await page.locator(".p3r-frame").first().screenshot({ path: report(`card-${name}`) });
+    await page.locator(".p3r-card").first().screenshot({ path: report(`card-${name}`) });
 
     await expect(page.getByRole("button", { name: "Show hidden (1)" })).toBeVisible(); // the hub's hidden_count
     await page.getByRole("article", { name: "Sai Residency" }).getByRole("button", { name: "Not for us (0)" }).click();
@@ -304,21 +317,23 @@ for (const [name, size] of [["desktop", { width: 1440, height: 1000 }], ["phone"
 
 /**
  * axe-core's color-contrast rule only: the failing nodes and their summaries, so a failure says what to fix.
- * axe skips text over a gradient, a picture or a decorative pseudo element, which is all of the sky. So the sky is drawn
- * flat and its pictures hidden, twice: in its lightest colour (a white shard) and its darkest (the deep band). Text on
- * the sky has to read on both, as a fixed sky can put any part of it behind any text once the page scrolls.
+ * axe skips text over a canvas or a pseudo element, which is all of the sea. So the sky is drawn flat, twice: in the
+ * lightest colour measured behind text in that view's screenshots (with the view's dimming) and in the darkest.
  */
+const SKY = { work: "#182e4d", search: "#274a7c", searchPhone: "#406fa5", dark: "#040d22" };
 async function contrastViolations(page: Page) {
   await page.waitForTimeout(700); // past the view wipe
   if (!(await page.evaluate(() => "axe" in window))) {
     await page.addScriptTag({ path: path.join(__dirname, "..", "node_modules", "axe-core", "axe.min.js") });
     await page.addStyleTag({
       content: `.p3r-sky { background: var(--test-sky) !important; } .p3r-sky > * { display: none !important; }
-        .p3r-panel::before, .p3r-panel::after, .p3r-frame::before, .p3r-frame::after { content: none !important; }`,
+        .p3r-sky::after { content: none !important; }`,
     });
   }
+  const search = (await page.locator(".p3r").getAttribute("data-view")) === "search";
+  const light = !search ? SKY.work : page.viewportSize()!.width <= 760 ? SKY.searchPhone : SKY.search;
   const found: string[] = [];
-  for (const sky of ["#fff", "#0a1f9e"]) {
+  for (const sky of [light, SKY.dark]) {
     const v = await page.evaluate(async (sky) => {
       document.documentElement.style.setProperty("--test-sky", sky);
       type Axe = { run: (c: Document, o: object) => Promise<{ violations: { nodes: { target: unknown[]; failureSummary?: string }[] }[] }> };
@@ -343,11 +358,21 @@ for (const [name, size] of [["desktop", { width: 1440, height: 1000 }], ["phone"
     await commuteSearch(page);
     await expect(page.getByRole("article").first()).toBeVisible();
     expect.soft(await contrastViolations(page), "results").toEqual([]);
+    await page.getByRole("article", { name: "Riverview Towers" }).getByRole("button", { name: "Details" }).click();
+    expect.soft(await contrastViolations(page), "detail").toEqual([]);
     await page.getByRole("button", { name: "Our lists", exact: true }).click();
     expect.soft(await contrastViolations(page), "lists").toEqual([]);
     await page.getByRole("button", { name: "Household", exact: true }).click();
     await expect(page.getByRole("region", { name: "Household" })).toBeVisible();
     expect(await contrastViolations(page), "household").toEqual([]);
+  });
+
+  test(`flats: text contrast passes axe signed out, ${name}`, async ({ page, backend }) => {
+    await page.setViewportSize(size);
+    await page.route("**/api/**", (r) => r.fulfill({ status: 401, json: { error: "Login required" } }));
+    await page.goto(backend.origin + "/flats");
+    await expect(page.getByRole("link", { name: "Sign in with GitHub" })).toBeVisible();
+    expect(await contrastViolations(page)).toEqual([]);
   });
 
   test(`flats: text contrast passes axe while running, ${name}`, async ({ page, backend }) => {
@@ -366,6 +391,82 @@ for (const [name, size] of [["desktop", { width: 1440, height: 1000 }], ["phone"
   });
 }
 
+/** Every view at three widths: nothing scrolls sideways. The pictures go to screenshots/flats-sea-<view>-<width>.png (not committed). */
+for (const [width, height] of [[390, 844], [1440, 960], [2560, 1300]] as const) {
+  test(`flats: every view fits ${width}px`, async ({ page, backend, browserName }) => {
+    test.skip(browserName !== "chromium", "layout screenshots: one browser is enough");
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const fits = async (view: string, fullPage = false) => {
+      await page.evaluate(() => document.fonts.ready);
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.waitForTimeout(500); // past the view's fade and the sea's dimming
+      const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect.soft(wide, `${view} scrolls sideways`).toBe(0);
+      await page.screenshot({ path: path.join(__dirname, "..", "screenshots", `flats-sea-${view}-${width}.png`), fullPage });
+    };
+
+    await page.route("**/api/**", (r) => r.fulfill({ status: 401, json: { error: "Login required" } }));
+    await page.goto(backend.origin + "/flats");
+    await expect(page.getByRole("link", { name: "Sign in with GitHub" })).toBeVisible();
+    await fits("signedout");
+
+    await household(page);
+    await page.addInitScript(() => localStorage.setItem("flats.lastSearch", JSON.stringify({ city: "Bangalore", areas: ["HSR Layout", "Koramangala"], bhk: [2], price_max: 45000 })));
+    await page.reload();
+    await expect(page.getByRole("form", { name: "Search" })).toBeVisible();
+    await fits("firstvisit");
+    await page.getByRole("button", { name: "Got it" }).click();
+    await fits("search");
+    await page.getByRole("button", { name: /More filters/ }).click();
+    await page.getByRole("button", { name: "Import a page yourself" }).click();
+    await fits("more", true);
+    await page.getByRole("button", { name: /More filters/ }).click();
+    await page.getByRole("button", { name: "Hide import" }).click();
+    await page.getByRole("button", { name: "Between two offices" }).click();
+    await fits("offices", true);
+    await page.getByRole("button", { name: "By area" }).click();
+
+    await page.route("**/api/flats/search/j1", (r) =>
+      r.fulfill({
+        json: {
+          status: "running", progress: ["nobroker: Koramangala page 1"], result: null, error: null,
+          sources: {
+            nobroker: { state: "fetching", area: "Koramangala", areas_done: 1, areas_total: 2, listings: 4 },
+            magicbricks: { state: "done", areas_done: 2, areas_total: 2, listings: 9 },
+            squareyards: { state: "failed", error: "blocked by the site", areas_total: 2 },
+          },
+        },
+      }),
+    );
+    await page.getByRole("button", { name: "Search", exact: true }).click();
+    await expect(page.getByRole("list", { name: "Sites", exact: true })).toBeVisible();
+    await fits("loading");
+    await page.unroute("**/api/flats/search/j1");
+    await household(page); // the search ends
+    await expect(page.getByRole("heading", { name: "3 flats match" })).toBeVisible();
+    await fits("results");
+    await page.getByRole("article", { name: "Sai Residency" }).scrollIntoViewIfNeeded();
+    await page.getByLabel("Filter results").fill("nowhere");
+    await fits("empty");
+    await page.getByLabel("Filter results").fill("");
+    await page.getByRole("article", { name: "Riverview Towers" }).getByRole("button", { name: "Details" }).click();
+    await fits("detail", true);
+    await page.getByRole("button", { name: "Our lists" }).click();
+    await expect(page.getByRole("article")).toHaveCount(1);
+    await fits("lists");
+    await page.getByRole("button", { name: "Household" }).click();
+    await expect(page.getByRole("region", { name: "Contact book" }).getByText("Ravi K")).toBeVisible();
+    await fits("household", true);
+
+    await page.getByRole("button", { name: "Find flats" }).click();
+    await page.route("**/api/flats/search/j1", (r) => r.fulfill({ json: { status: "failed", progress: [], result: null, error: "Source down" } }));
+    await page.getByRole("button", { name: "Search", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Search stopped" })).toBeVisible();
+    await fits("error");
+  });
+}
+
 test("flats: reduced motion has no rising or ripples, only a fade", async ({ page, backend }) => {
   await signedIn(page);
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -373,9 +474,7 @@ test("flats: reduced motion has no rising or ripples, only a fade", async ({ pag
   await commuteSearch(page);
   await expect(page.getByRole("article", { name: "Riverview Towers" })).toBeVisible();
   expect(await page.locator(".p3r-view").evaluate((el) => getComputedStyle(el).animationName)).toBe("p3r-fade");
-  expect(await page.locator(".p3r-frame").first().evaluate((el) => getComputedStyle(el).animationName)).toBe("none");
-  // The clock's hands stand still at the current time.
-  expect(await page.locator(".p3r-clock .is-second").evaluate((el) => getComputedStyle(el).animationName)).toBe("none");
-  // The water shader draws one still frame (or none, without WebGL), never its loop.
-  expect(await page.locator(".p3r-water canvas").getAttribute("data-motion")).not.toBe("loop");
+  expect(await page.locator(".p3r-card").first().evaluate((el) => getComputedStyle(el).animationName)).toBe("none");
+  // The sea draws one still frame (or none, without WebGL), never its loop.
+  expect(await page.locator(".p3r-sky canvas").getAttribute("data-motion")).not.toBe("loop");
 });

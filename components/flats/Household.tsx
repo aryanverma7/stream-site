@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { siteName } from "@/lib/flatImport";
 import type { Listing } from "@/lib/useFlatSearch";
 import { WidgetLoader } from "@/components/WidgetLoader";
@@ -37,9 +37,9 @@ export function ContactBox({ c, marks, onHide }: { c: Contact; marks: FlatMarks;
         Revealed by {c.revealed_by} · Owner {c.votes.owner} · Broker {c.votes.broker} · Not sure {c.votes.unsure}
       </p>
       <span className="p3r-label">Who answered?</span>
-      <div className="p3r-verdicts" role="group" aria-label="Who answered?">
+      <div className="p3r-seg" role="group" aria-label="Who answered?">
         {VERDICTS.map(([v, l]) => (
-          <button key={v} type="button" className="p3r-chip" aria-pressed={c.my_vote === v} onClick={() => marks.vote(c, v)}>
+          <button key={v} type="button" aria-pressed={c.my_vote === v} onClick={() => marks.vote(c, v)}>
             {l}
           </button>
         ))}
@@ -48,44 +48,68 @@ export function ContactBox({ c, marks, onHide }: { c: Contact; marks: FlatMarks;
   );
 }
 
-/** The household row on a card: like / dislike with the counts, viewed by, called, and the contact. */
-export function CardHousehold({ l, marks, canReveal, clearDislike = false, revealHint }: { l: Listing; marks: FlatMarks; canReveal: boolean; clearDislike?: boolean; revealHint?: string }) {
+/**
+ * The household's part of a card or of the detail view: who viewed it, the contact, one row of buttons (`children` are
+ * the card's own Details and Open), and the bar of marks along the bottom.
+ */
+export function CardHousehold({
+  l,
+  marks,
+  canReveal,
+  clearDislike = false,
+  revealHint,
+  detail = false,
+  children,
+}: {
+  l: Listing;
+  marks: FlatMarks;
+  canReveal: boolean;
+  clearDislike?: boolean;
+  revealHint?: string;
+  detail?: boolean;
+  children?: ReactNode;
+}) {
   const h = l.household!;
   const busy = marks.busy.includes(`${l.source}:${l.id}`);
+  const called = h.called ? (
+    <span className={detail ? "p3r-small is-called" : "p3r-vote is-called"}>
+      <Icon name="phone" /> <span>Called</span>
+    </span>
+  ) : (
+    <button type="button" className={detail ? "p3r-small" : "p3r-vote"} aria-label="Mark called" onClick={() => marks.called(l)}>
+      <Icon name="phone" /> {detail ? "Mark called" : "Called?"}
+    </button>
+  );
   return (
-    <div className="p3r-hh">
-      <div className="p3r-hh-row">
-        <button type="button" className="p3r-vote" aria-pressed={h.my_mark === "like"} aria-label={`Like (${h.likes})`} onClick={() => marks.mark(l, h.my_mark === "like" ? "clear" : "like")}>
-          <Icon name="up" /> Like <b>{h.likes}</b>
-        </button>
-        <button type="button" className="p3r-vote" aria-pressed={h.my_mark === "dislike"} aria-label={`Not for us (${h.dislikes})`} onClick={() => marks.mark(l, h.my_mark === "dislike" ? "clear" : "dislike")}>
-          <Icon name="down" /> Not for us <b>{h.dislikes}</b>
-        </button>
-        {h.called ? (
-          <span className="p3r-badge is-called">Called</span>
-        ) : (
-          <button type="button" className="p3r-vote" onClick={() => marks.called(l)}>
-            <Icon name="phone" /> Mark called
+    <>
+      {h.viewed_by.length > 0 && <p className="p3r-meta">Viewed by {h.viewed_by.join(", ")}</p>}
+      {l.contact && <ContactBox c={l.contact} marks={marks} />}
+      <div className="p3r-foot">
+        {!detail && children}
+        {!l.contact && canReveal && (
+          <button type="button" className={`p3r-small${detail ? " is-main" : ""}`} disabled={busy} onClick={() => marks.reveal(l)}>
+            {busy ? "Revealing…" : "Reveal contact"}
           </button>
         )}
-        {l.hidden && <span className="p3r-badge">Hidden</span>}
+        {detail && called}
+        {detail && children}
         {clearDislike && h.my_mark === "dislike" && (
           <button type="button" className="p3r-small" onClick={() => marks.mark(l, "clear")}>
             Clear my dislike
           </button>
         )}
       </div>
-      {h.viewed_by.length > 0 && <p className="p3r-meta">Viewed by {h.viewed_by.join(", ")}</p>}
-      {l.contact ? (
-        <ContactBox c={l.contact} marks={marks} />
-      ) : canReveal ? (
-        <button type="button" className="p3r-small p3r-reveal" disabled={busy} onClick={() => marks.reveal(l)}>
-          {busy ? "Revealing…" : "Reveal contact"}
+      {!l.contact && !canReveal && revealHint && <p className="p3r-meta">{revealHint}</p>}
+      <div className="p3r-marks">
+        <button type="button" className="p3r-vote" aria-pressed={h.my_mark === "like"} aria-label={`Like (${h.likes})`} onClick={() => marks.mark(l, h.my_mark === "like" ? "clear" : "like")}>
+          <Icon name="up" /> Like {h.likes}
         </button>
-      ) : (
-        revealHint && <p className="p3r-meta">{revealHint}</p>
-      )}
-    </div>
+        <button type="button" className="p3r-vote" aria-pressed={h.my_mark === "dislike"} aria-label={`Not for us (${h.dislikes})`} onClick={() => marks.mark(l, h.my_mark === "dislike" ? "clear" : "dislike")}>
+          <Icon name="down" /> Not for us {h.dislikes}
+        </button>
+        {!detail && called}
+      </div>
+    </>
   );
 }
 
@@ -132,7 +156,7 @@ function SiteRow({ s, hh, owner }: { s: SiteConn; hh: Household; owner: boolean 
         <span>{status}</span>
       </div>
       {waiting && (
-        <div className="p3r-hh-row">
+        <div className="p3r-chips">
           <span className="p3r-meta">{`Paused for ${waitText(s.retry_after!)}${owner ? "" : ". The household owner can try again then."}`}</span>
           {owner && (
             <button type="button" className="p3r-small" onClick={() => hh.retry(s.site)}>
@@ -162,10 +186,10 @@ function SiteRow({ s, hh, owner }: { s: SiteConn; hh: Household; owner: boolean 
               maxLength={20}
               onChange={(e) => setCode(e.target.value)}
             />
-            <button type="submit" className="p3r-small" style={{ flex: "none" }} disabled={!code.trim()}>
+            <button type="submit" className="p3r-small" disabled={!code.trim()}>
               Send
             </button>
-            <button type="button" className="p3r-small" style={{ flex: "none" }} onClick={() => hh.cancel(s.site)}>
+            <button type="button" className="p3r-small" onClick={() => hh.cancel(s.site)}>
               Cancel
             </button>
           </div>
@@ -180,7 +204,7 @@ function SiteRow({ s, hh, owner }: { s: SiteConn; hh: Household; owner: boolean 
           }}
         >
           <input type="tel" inputMode="numeric" autoComplete="off" placeholder="10-digit mobile" aria-label={`${name} mobile number`} value={phone} onChange={(e) => setPhone(e.target.value)} />
-          <button type="submit" className="p3r-small" style={{ flex: "none" }} disabled={!phone.trim()}>
+          <button type="submit" className="p3r-small" disabled={!phone.trim()}>
             Connect
           </button>
         </form>
@@ -224,7 +248,7 @@ export function HouseholdPanel({ hh, me }: { hh: Household; me: string }) {
               </p>
               <p className="p3r-note">Accepting shares your likes and dislikes with the household.</p>
               <div className="p3r-row">
-                <button type="button" className="p3r-small" onClick={() => hh.accept(i.id)}>
+                <button type="button" className="p3r-small is-main" onClick={() => hh.accept(i.id)}>
                   Accept
                 </button>
                 <button type="button" className="p3r-small" onClick={() => hh.decline(i.id)}>
@@ -243,9 +267,9 @@ export function HouseholdPanel({ hh, me }: { hh: Household; me: string }) {
           }}
         >
           <p className="p3r-note">Hunting with someone? A household shares likes, lists, contacts and the owner&apos;s site sign-ins.</p>
-          <div className="p3r-row" style={{ marginTop: "0.75rem" }}>
+          <div className="p3r-row">
             <input type="text" aria-label="Household name" placeholder="Our flat hunt" value={name} onChange={(e) => setName(e.target.value)} />
-            <button type="submit" className="p3r-small" style={{ flex: "none" }} disabled={!name.trim()}>
+            <button type="submit" className="p3r-small is-main" disabled={!name.trim()}>
               Create
             </button>
           </div>
@@ -253,7 +277,7 @@ export function HouseholdPanel({ hh, me }: { hh: Household; me: string }) {
       ) : (
         <>
           <p className="p3r-info">Everyone in this household uses {m.owner === me ? "your" : `${m.owner}'s`} site accounts.</p>
-          <span className="p3r-label" style={{ marginTop: "1rem" }}>
+          <span className="p3r-label">
             Members · {m.members.length + pending.length} of {m.max_members}
           </span>
           <ul className="p3r-members">
@@ -287,12 +311,12 @@ export function HouseholdPanel({ hh, me }: { hh: Household; me: string }) {
               }}
             >
               <input type="text" aria-label="GitHub username to invite" placeholder="GitHub username" value={user} onChange={(e) => setUser(e.target.value)} />
-              <button type="submit" className="p3r-small" style={{ flex: "none" }} disabled={!user.trim()}>
+              <button type="submit" className="p3r-small" disabled={!user.trim()}>
                 Invite
               </button>
             </form>
           )}
-          <span className="p3r-label" style={{ marginTop: "1.25rem" }}>
+          <span className="p3r-label">
             Site sign-ins
           </span>
           {owner && <p className="p3r-note">You type every code and picture yourself; the hub never fills them in.</p>}

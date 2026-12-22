@@ -368,7 +368,7 @@ export function useFlatSearch({ pollMs = 2000, storage = safeStorage() }: { poll
   const [keysMissing, setKeysMissing] = useState(false);
   const [withHidden, setWithHidden] = useState(false); // the running or last search asked for the hidden flats
   const last = useRef<FlatQuery | null>(null); // the query of the search the hub last took
-  const [lastMode, setLastMode] = useState<FlatQuery["mode"] | null>(null); // its mode, for rendering its results
+  const [lastQuery, setLastQuery] = useState<FlatQuery | null>(null); // the same, for rendering its results
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const alive = useRef(true);
   const gen = useRef(0);
@@ -483,7 +483,7 @@ export function useFlatSearch({ pollMs = 2000, storage = safeStorage() }: { poll
       setJob({ status: "running", progress: [], result: null, error: null });
       setWithHidden(showHidden);
       last.current = q;
-      setLastMode(q.mode);
+      setLastQuery(q);
       setReconnecting(false);
       void poll(body.job, ++gen.current);
       return true;
@@ -496,7 +496,7 @@ export function useFlatSearch({ pollMs = 2000, storage = safeStorage() }: { poll
   }, [query, storage, poll]);
 
   const running = starting || job?.status === "running";
-  return { options, query, setQuery, job, error, sessionExpired, restarted, keysMissing, running, reconnecting, search, withHidden, lastMode };
+  return { options, query, setQuery, job, error, sessionExpired, restarted, keysMissing, running, reconnecting, search, withHidden, lastQuery };
 }
 
 export interface FlatMe {

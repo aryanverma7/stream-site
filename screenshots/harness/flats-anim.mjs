@@ -2,8 +2,8 @@
  * Animation frames of the flats page (task 124), with canned /api/flats answers.
  *   npx next build && node screenshots/harness/flats-anim.mjs
  * Writes screenshots/flats-anim/<what>-<ms>.png: the page loader, the section loader, the search's moon loader,
- * the background drift, the tab highlight sliding, a card's hover (lift, red edge, red corner shard) (all CSS, frozen at a
- * time through the Web Animations API), and the shatter click effect (a red slash and flat glass shards on a canvas,
+ * the background drift, a card hover (lift, pale edge) (all CSS, frozen at a
+ * time through the Web Animations API), and the shatter click effect (a pale-blue slash and flat glass shards on a canvas,
  * so shot in real time after the click).
  */
 import { firefox } from "@playwright/test";
@@ -98,7 +98,7 @@ async function frames(p, name, times, clip, only) {
   await frames(p, "drift", [0, 45000]);
   await ctx.close();
 }
-// 4. The tab highlight sliding Rent -> Buy, and the shatter click effect (red slash + shards, canvas, real time) on the same click.
+// 4. The shatter click effect (pale-blue slash + shards, canvas, real time).
 {
   const { p, ctx } = await open(base);
   await p.waitForTimeout(1500);
@@ -113,17 +113,15 @@ async function frames(p, name, times, clip, only) {
     await p.screenshot({ path: path.join(OUT, `click-${ms}.png`), clip });
     console.log("frame click", ms);
   }
-  await p.getByRole("button", { name: "Rent", exact: true }).click();
-  await frames(p, "tab-slide", [0, 90, 180, 280], clip);
   await ctx.close();
 }
-// 5. A card's hover: the lift, the edge turning red and the red shard filling in under the cut corner.
+// 5. A card hover: the lift and the pale edge.
 {
   const { p, ctx } = await open((x, m) => (x.startsWith("/api/flats/search/") ? JOB : base(x, m)));
   await p.waitForTimeout(1200);
   await p.locator("button.p3r-go").click();
   await p.waitForTimeout(1500);
-  const card = p.locator(".p3r-frame").first();
+  const card = p.locator(".p3r-card").first();
   const b = await card.boundingBox();
   await p.mouse.move(b.x + b.width / 2, b.y + 40);
   await frames(p, "card-hover", [0, 200, 400, 800], { x: b.x - 20, y: b.y - 20, width: b.width + 40, height: b.height + 40 });

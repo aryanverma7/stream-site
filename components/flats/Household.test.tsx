@@ -163,7 +163,7 @@ describe("flats household", () => {
     expect(await screen.findByText("The search failed: Source down", {}, { timeout: 4000 })).toBeTruthy();
     // Show hidden again from the failure's last query: the hub is asked afresh, not skipped as already shown.
     global.fetch = asFetchMock(ok);
-    fireEvent.click(screen.getByRole("button", { name: "‹ Change search" }));
+    fireEvent.click(screen.getByRole("button", { name: "Change search" }));
     fireEvent.click(screen.getByRole("button", { name: "Search" }));
     await screen.findByRole("article", { name: "Lake View" }, { timeout: 4000 });
     expect(screen.getByRole("button", { name: "Show hidden (1)" }).getAttribute("aria-pressed")).toBe("false");
@@ -172,11 +172,11 @@ describe("flats household", () => {
   it("Results keep the last search's mode when the form's mode changes", async () => {
     backend();
     const card = await results();
-    expect(within(card).getByText("₹30,000/mo")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "‹ Change search" }));
+    expect(within(card).getByText("₹30,000")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Change search" }));
     fireEvent.click(within(screen.getByRole("group", { name: "Rent or buy" })).getByRole("button", { name: "Buy" }));
-    fireEvent.click(screen.getByRole("button", { name: "Last results ›" }));
-    expect(within(screen.getByRole("article", { name: "Lake View" })).getByText("₹30,000/mo")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Last results" }));
+    expect(within(screen.getByRole("article", { name: "Lake View" })).getByText("₹30,000")).toBeTruthy();
   });
 
   it("opening a listing marks it viewed; Mark called gives a toast", async () => {
