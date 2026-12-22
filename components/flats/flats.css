@@ -156,6 +156,7 @@ html.p3r-on { scroll-padding-bottom: 6rem; }
 .p3r-small[aria-pressed="true"] { background: rgba(155, 224, 255, 0.16); border-color: var(--moon); color: var(--moon2); }
 .p3r-small.is-main { background: var(--moon); border-color: var(--moon); color: var(--ink); }
 .p3r-small.is-main:hover { background: #fff; color: var(--ink); }
+.p3r-small.is-quiet { border-color: transparent; color: var(--fg2); text-decoration: underline; text-underline-offset: 4px; }
 .p3r-small.is-called { border-color: transparent; color: var(--good); }
 /* The primary button. */
 .p3r-go { position: relative; isolation: isolate; display: inline-flex; align-items: center; justify-content: center; height: 3.25rem; padding: 0 2.2rem; font: italic 900 1.6rem/1 var(--display); text-transform: uppercase; text-decoration: none; white-space: nowrap; color: var(--ink); }
@@ -325,7 +326,7 @@ html.p3r-on { scroll-padding-bottom: 6rem; }
 .p3r-contact-line b { font-weight: 600; }
 .p3r-contact-line a { font: italic 800 1.45rem/1.1 var(--display); font-variant-numeric: tabular-nums; color: var(--moon); }
 .p3r-contact .p3r-badge:not(.is-warn) { background: var(--raise); }
-.p3r-contact > .p3r-label { margin: 0; }
+.p3r-contact > :is(.p3r-label, .p3r-error) { margin: 0; }
 .p3r-panel > :is(form, .p3r-label) { margin-top: 1.25rem; }
 .p3r-panel > .p3r-ok { margin-top: 0; }
 form > .p3r-note + .p3r-row { margin-top: 0.75rem; }

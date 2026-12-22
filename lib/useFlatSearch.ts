@@ -88,6 +88,8 @@ export interface Listing {
   household?: HouseholdCounts;
   contact?: Contact | null;
   hidden?: boolean;
+  /** Task 163: whether the hub can get the owner's number, or a person saves it by hand; absent on an older hub. */
+  contact_mode?: "reveal" | "manual";
   /** Set by useFlatLists: the hub kept no copy of this listing, only its site, id and the household's view of it. */
   stub?: boolean;
 }

@@ -5,7 +5,7 @@ import { siteName } from "@/lib/flatImport";
 import type { Listing } from "@/lib/useFlatSearch";
 import { WidgetLoader } from "@/components/WidgetLoader";
 import { Icon } from "./FlatCard";
-import { SIGN_IN_SITES, waitText, type Contact, type FlatMarks, type Household, type SiteConn, type Verdict } from "@/lib/useHousehold";
+import { SIGN_IN_SITES, waitText, type Contact, type FlatMarks, type Household, type NewContact, type SiteConn, type Verdict } from "@/lib/useHousehold";
 
 const VERDICTS: [Verdict, string][] = [
   ["owner", "Owner"],
@@ -23,7 +23,8 @@ export function ContactBox({ c, marks, onHide }: { c: Contact; marks: FlatMarks;
           {c.name && <b>{c.name}</b>}
           <a href={`tel:${c.phone}`}>{c.phone}</a>
           {c.virtual && <span className="p3r-badge">Relay number</span>}
-          {c.said_role && <span className="p3r-badge">Site says {c.said_role}</span>}
+          {c.added && <span className="p3r-badge">Added by hand</span>}
+          {c.said_role && <span className="p3r-badge">{c.added ? "Saved as" : "Site says"} {c.said_role}</span>}
           {c.likely_broker && <span className="p3r-badge is-warn">Likely broker</span>}
           {c.mismatch && <span className="p3r-badge is-warn">Votes say broker</span>}
         </p>
@@ -34,7 +35,7 @@ export function ContactBox({ c, marks, onHide }: { c: Contact; marks: FlatMarks;
         )}
       </div>
       <p className="p3r-meta">
-        Revealed by {c.revealed_by} · Owner {c.votes.owner} · Broker {c.votes.broker} · Not sure {c.votes.unsure}
+        {c.added ? "Saved" : "Revealed"} by {c.revealed_by} · Owner {c.votes.owner} · Broker {c.votes.broker} · Not sure {c.votes.unsure}
       </p>
       <span className="p3r-label">Who answered?</span>
       <div className="p3r-seg" role="group" aria-label="Who answered?">
@@ -48,6 +49,66 @@ export function ContactBox({ c, marks, onHide }: { c: Contact; marks: FlatMarks;
   );
 }
 
+/** A number the person read on the site, typed in on the card itself. Escape or Cancel closes it. */
+function SaveNumber({ id, l, marks, onClose }: { id: string; l: Listing; marks: FlatMarks; onClose: (saved: boolean) => void }) {
+  const [n, setN] = useState<NewContact>({ phone: "", name: "", role: "" });
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const phone = useRef<HTMLInputElement>(null);
+  const errorId = useId();
+  const site = siteName(l.source);
+  useEffect(() => phone.current?.focus(), []);
+  return (
+    <form
+      id={id}
+      className="p3r-contact"
+      aria-label="Save owner's number"
+      onKeyDown={(e) => {
+        if (e.key === "Escape") onClose(false);
+      }}
+      onSubmit={async (e) => {
+        e.preventDefault();
+        if (saving) return;
+        setSaving(true);
+        setError(null);
+        const why = await marks.addContact(l, n);
+        if (why === null) return onClose(true);
+        setSaving(false);
+        setError(why);
+        phone.current?.focus();
+      }}
+    >
+      <p>Open the flat on {site}, view the number there, then save it here.</p>
+      {l.url?.startsWith("https://") && (
+        <a className="p3r-small" href={l.url} target="_blank" rel="noopener noreferrer">
+          Open on {site} <Icon name="out" />
+        </a>
+      )}
+      <input ref={phone} type="tel" autoComplete="off" placeholder="Phone number" aria-label="Phone number" aria-required aria-invalid={!!error} aria-describedby={error ? errorId : undefined} value={n.phone} onChange={(e) => setN({ ...n, phone: e.target.value })} />
+      {error && (
+        <p id={errorId} className="p3r-error" role="alert">
+          {error}
+        </p>
+      )}
+      <input type="text" autoComplete="off" maxLength={80} placeholder="Name (optional)" aria-label="Name (optional)" value={n.name} onChange={(e) => setN({ ...n, name: e.target.value })} />
+      <select aria-label="Role (optional)" value={n.role} onChange={(e) => setN({ ...n, role: e.target.value as NewContact["role"] })}>
+        <option value="">Role (optional)</option>
+        <option value="owner">Owner</option>
+        <option value="agent">Agent</option>
+        <option value="builder">Builder</option>
+      </select>
+      <div className="p3r-row">
+        <button type="submit" className="p3r-small is-main" disabled={!n.phone.trim()}>
+          {saving ? "Saving…" : "Save"}
+        </button>
+        <button type="button" className="p3r-small" onClick={() => onClose(false)}>
+          Cancel
+        </button>
+      </div>
+    </form>
+  );
+}
+
 /**
  * The household's part of a card or of the detail view: who viewed it, the contact, one row of buttons (`children` are
  * the card's own Details and Open), and the bar of marks along the bottom.
@@ -58,6 +119,8 @@ export function CardHousehold({
   canReveal,
   clearDislike = false,
   onSignIn,
+  canSave = false,
+  onNoHousehold,
   detail = false,
   children,
 }: {
@@ -67,11 +130,26 @@ export function CardHousehold({
   clearDislike?: boolean;
   /** Where the site can be signed in to but is not: takes the person there. */
   onSignIn?: () => void;
+  /** Whether a number can be saved by hand (still only where the hub sends `contact_mode`). */
+  canSave?: boolean;
+  /** Saving needs a household and there is none: takes the person there. */
+  onNoHousehold?: () => void;
   detail?: boolean;
   children?: ReactNode;
 }) {
   const h = l.household!;
   const busy = marks.busy.includes(`${l.source}:${l.id}`);
+  const manual = l.contact_mode === "manual";
+  const [saving, setSaving] = useState(false);
+  const saveId = useId();
+  const saveButton = useRef<HTMLButtonElement>(null);
+  const contact = useRef<HTMLDivElement>(null);
+  const closeSave = (saved: boolean) => {
+    setSaving(false);
+    // Saved: the number takes the place of the form and its button, once drawn.
+    if (saved) setTimeout(() => contact.current?.querySelector("a")?.focus());
+    else saveButton.current?.focus();
+  };
   const called = h.called ? (
     <span className={detail ? "p3r-small is-called" : "p3r-vote is-called"}>
       <Icon name="phone" /> <span>Called</span>
@@ -84,12 +162,29 @@ export function CardHousehold({
   return (
     <>
       {h.viewed_by.length > 0 && <p className="p3r-meta">Viewed by {h.viewed_by.join(", ")}</p>}
-      {l.contact && <ContactBox c={l.contact} marks={marks} />}
+      {l.contact && (
+        <div ref={contact}>
+          <ContactBox c={l.contact} marks={marks} />
+        </div>
+      )}
+      {!l.contact && saving && <SaveNumber id={saveId} l={l} marks={marks} onClose={closeSave} />}
       <div className="p3r-foot">
         {!detail && children}
-        {!l.contact && (canReveal || onSignIn) && (
+        {!l.contact && !manual && (canReveal || onSignIn) && (
           <button type="button" className={`p3r-small${detail ? " is-main" : ""}`} disabled={busy} onClick={() => (canReveal ? marks.reveal(l) : onSignIn?.())}>
             {busy ? "Getting the number…" : "Get owner's number"}
+          </button>
+        )}
+        {!l.contact && l.contact_mode && canSave && (
+          <button
+            ref={saveButton}
+            type="button"
+            className={`p3r-small${!manual ? " is-quiet" : detail ? " is-main" : ""}`}
+            aria-expanded={onNoHousehold ? undefined : saving}
+            aria-controls={saving ? saveId : undefined}
+            onClick={onNoHousehold ?? (() => setSaving(!saving))}
+          >
+            {manual ? "Save owner's number" : "I have it already"}
           </button>
         )}
         {detail && called}
@@ -237,7 +332,7 @@ export function ReadError({ what, error, onRetry }: { what: string; error: strin
   );
 }
 
-/** Create a household, its members (owner manages), and the owner's site sign-ins. `want`: the site a number was asked from. */
+/** Create a household, its members (owner manages), and the owner's site sign-ins. `want`: the site a number was asked from, or "save". */
 export function HouseholdPanel({ hh, me, want }: { hh: Household; me: string; want?: string }) {
   const [name, setName] = useState("Our flat hunt");
   const create = useRef<HTMLButtonElement>(null);
@@ -285,7 +380,9 @@ export function HouseholdPanel({ hh, me, want }: { hh: Household; me: string; wa
         >
           {want && (
             <p id={whyId} className="p3r-ok">
-              To get an owner&apos;s number from {siteName(want)}, create a household, then sign in to {siteName(want)}.
+              {want === "save"
+                ? "To save an owner's number, create a household first: it keeps the numbers you save."
+                : `To get an owner's number from ${siteName(want)}, create a household, then sign in to ${siteName(want)}.`}
             </p>
           )}
           <p className="p3r-note">Hunting with someone? A household shares likes, lists, contacts and the owner&apos;s site sign-ins.</p>
@@ -392,7 +489,7 @@ export function ContactBook({ marks }: { marks: FlatMarks }) {
         <ul className="p3r-book">
           {shown.map((c) => (
             <li key={`${c.source}:${c.listing_id}`}>
-              <span className="p3r-label">{siteName(c.source)} listing {c.listing_id}</span>
+              <span className="p3r-label">{c.title ? `${c.title} · ${siteName(c.source)}` : `${siteName(c.source)} listing ${c.listing_id}`}</span>
               <ContactBox c={c} marks={marks} onHide={() => marks.hideContact(c)} />
             </li>
           ))}

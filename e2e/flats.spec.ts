@@ -495,6 +495,86 @@ for (const [width, height] of [[1440, 960], [390, 844]] as const) {
   });
 }
 
+for (const [width, height] of [[1440, 960], [390, 844]] as const) {
+  test(`flats: an owner's number saved by hand, with and without a household, ${width}`, async ({ page, backend, browserName }) => {
+    await page.setViewportSize({ width, height });
+    const listings = RESULT.listings.map((l, i) => ({ ...l, ...(i === 1 ? { source: "acres99", url: "https://www.99acres.com/x" } : {}), contact_mode: i === 1 ? "manual" : "reveal", household: HH, contact: null, hidden: false }));
+    await signedIn(page, { status: "done", progress: [], result: { ...RESULT, listings, hidden_count: 0 }, error: null });
+    const saved = { ...CONTACT, source: "acres99", listing_id: "2", name: "Asha", phone: "+919812345678", votes: { owner: 0, broker: 0, unsure: 0 }, mismatch: false, title: "Sai Residency", added: true };
+    let mem: unknown = null;
+    const mine = { id: 1, name: "Our flat hunt", owner: "aryan", my_role: "owner", max_members: 4, members: [{ username: "aryan", role: "owner" }], invites: [] };
+    await page.route("**/api/flats/mem", (r) => {
+      if (r.request().method() === "POST") mem = mine;
+      return r.fulfill({ json: { mem, invites: [] } });
+    });
+    await page.route("**/api/flats/mem/sites", (r) => r.fulfill({ json: { sites: SIGNED_OUT } }));
+    await page.route("**/api/flats/contacts", (r) => r.fulfill({ json: { contacts: [] } }));
+    await page.route("**/api/flats/viewed", (r) => r.fulfill({ json: { undo_token: "u1" } }));
+    await page.route("**/api/flats/contacts/add", (r) =>
+      r.request().postDataJSON().phone.length === 10
+        ? r.fulfill({ json: { contact: saved, undo_token: "u2" } })
+        : r.fulfill({ status: 400, json: { error: "Give a 10-digit phone number" } }),
+    );
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const pic = async (name: string) => {
+      await page.evaluate(() => document.fonts.ready);
+      await page.waitForTimeout(500); // past the view's fade
+      expect.soft(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), name).toBe(0);
+      if (browserName === "chromium") await page.screenshot({ path: path.join(__dirname, "..", "screenshots", `flats-sea-addnumber-${name}-${width}.png`) });
+    };
+    await page.goto(backend.origin + "/flats");
+    await commuteSearch(page);
+    const card = page.getByRole("article", { name: "Sai Residency" });
+    const ask = card.getByRole("button", { name: "Save owner's number" });
+    await ask.click();
+    await expect(page.getByRole("button", { name: "Create" })).toBeFocused();
+    await expect(page.getByText(/^To save an owner's number, create a household first/)).toBeVisible();
+    await pic("nohousehold");
+    await page.keyboard.press("Enter");
+    await expect(page.getByText("Members · 1 of 4")).toBeVisible();
+    await page.goBack();
+
+    await ask.click();
+    const phone = card.getByLabel("Phone number");
+    await expect(phone).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(phone).toHaveCount(0);
+    await expect(ask).toBeFocused();
+    await page.keyboard.press("Enter");
+    await phone.fill("98123");
+    await card.getByLabel("Name (optional)").fill("Asha");
+    await card.getByLabel("Role (optional)").selectOption("owner");
+    await card.getByRole("form").scrollIntoViewIfNeeded();
+    await pic("form");
+    await card.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(card.getByRole("alert")).toHaveText("Give a 10-digit phone number");
+    await expect(phone).toHaveValue("98123");
+    await pic("error");
+    await phone.fill("9812345678");
+    await page.keyboard.press("Enter");
+    await expect(card.getByRole("link", { name: "+919812345678" })).toBeFocused();
+    await expect(page.getByRole("status").filter({ hasText: "Number saved" }).getByRole("button", { name: "Undo" })).toBeVisible();
+    await pic("saved");
+
+    // the detail view of a flat the hub can reveal: the quiet way to the same form
+    await page.getByRole("article", { name: "Riverview Towers" }).getByRole("button", { name: "Details" }).click();
+    await expect(page.getByRole("button", { name: "Get owner's number" })).toBeVisible();
+    const have = page.getByRole("button", { name: "I have it already" });
+    await have.scrollIntoViewIfNeeded();
+    await pic("reveal");
+    await have.click();
+    await expect(page.getByLabel("Phone number")).toBeFocused();
+    await pic("detail");
+
+    await page.getByRole("button", { name: "Household", exact: true }).click();
+    const book = page.getByRole("region", { name: "Contact book" });
+    await expect(book.getByText("Sai Residency · 99acres")).toBeVisible();
+    await expect(book.getByText("Added by hand")).toBeVisible();
+    await book.scrollIntoViewIfNeeded();
+    await pic("book");
+  });
+}
+
 /** Every view at three widths: nothing scrolls sideways. The pictures go to screenshots/flats-sea-<view>-<width>.png (git-ignored). */
 for (const [width, height] of [[390, 844], [1440, 960], [2560, 1300]] as const) {
   test(`flats: every view fits ${width}px`, async ({ page, backend, browserName }) => {

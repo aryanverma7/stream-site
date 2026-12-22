@@ -34,6 +34,16 @@ export interface Contact {
   my_vote: Verdict | null;
   likely_broker: boolean;
   mismatch: boolean;
+  /** Task 163, absent on an older hub: the flat's society or area, and whether a person typed the number in. */
+  title?: string | null;
+  added?: boolean;
+}
+
+/** A number typed in by hand; an empty name or role is left out. */
+export interface NewContact {
+  phone: string;
+  name: string;
+  role: "" | "owner" | "agent" | "builder";
 }
 
 export interface Mem {
@@ -313,6 +323,37 @@ export function useFlatMarks(me: string, onConflict?: () => void) {
     }
   };
 
+  /** Save a number read on the site. Null when the hub took it, else why not (the form shows it and keeps what was typed). */
+  const addContact = async (l: Listing, n: NewContact): Promise<string | null> => {
+    const k = keyOf(l.source, l.id);
+    const gen = searchGen.current;
+    try {
+      const b = await call("/api/flats/contacts/add", "POST", {
+        source: l.source,
+        id: l.id,
+        phone: n.phone.trim(),
+        ...(n.name.trim() ? { name: n.name.trim() } : {}),
+        ...(n.role ? { role: n.role } : {}),
+      });
+      const c = b.contact as Contact;
+      const apply = () => {
+        setContacts((m) => ({ ...m, [k]: c, [keyOf(c.source, c.listing_id)]: c }));
+        setStay((s) => [...s, k]);
+      };
+      // Undo drops every copy, voted on since or not: the hub forgets the number too.
+      const revert = () => {
+        setContacts((m) => Object.fromEntries(Object.entries(m).filter(([, x]) => x.source !== c.source || x.listing_id !== c.listing_id)));
+        setStay((s) => s.filter((x) => x !== k));
+      };
+      apply();
+      if (gen === searchGen.current) setToast({ text: "Number saved", token: b.undo_token, apply, revert });
+      bump();
+      return null;
+    } catch (e) {
+      return message(e);
+    }
+  };
+
   const vote = async (c: Contact, v: Verdict) => {
     const mine = applyVote(c, v);
     setContact(mine);
@@ -353,7 +394,7 @@ export function useFlatMarks(me: string, onConflict?: () => void) {
     searchGen.current++;
   };
 
-  return { view, mark, called, hideContact, viewed, reveal, vote, undo, toast, dismiss: () => setToast(null), busy, version, loadBook, bookError, book, pending, newSearch };
+  return { view, mark, called, hideContact, viewed, reveal, addContact, vote, undo, toast, dismiss: () => setToast(null), busy, version, loadBook, bookError, book, pending, newSearch };
 }
 
 export type FlatMarks = ReturnType<typeof useFlatMarks>;

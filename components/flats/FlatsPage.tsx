@@ -262,11 +262,14 @@ function Finder({ me, route, hash }: { me: FlatMe; route: FlatRoute; hash: strin
     function withHousehold(buttons) {
       return (
         <CardHousehold
+          key={`${l.source}:${l.id}`}
           l={l}
           marks={marks}
           canReveal={hh.canReveal(l.source)}
           {...o}
           onSignIn={signInSites.includes(l.source) ? () => goFlat(`#/household/${l.source}`) : undefined}
+          canSave={hh.mem !== undefined}
+          onNoHousehold={hh.mem === null ? () => goFlat("#/household/save") : undefined}
         >
           {buttons}
         </CardHousehold>

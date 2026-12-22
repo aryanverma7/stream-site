@@ -172,6 +172,30 @@ describe("useFlatMarks", () => {
     expect(result.current.pending).toHaveLength(0);
   });
 
+  it("a saved number keeps the card shown; Undo drops it even after a vote, and a refused Undo puts it back", async () => {
+    let undoStatus = 200;
+    hub((url) =>
+      url === "/api/flats/contacts/add"
+        ? [200, { contact: { ...C, added: true }, undo_token: "u1" }]
+        : url === "/api/flats/undo"
+          ? [undoStatus, { error: "Too late" }]
+          : [200, { votes: { owner: 1, broker: 2, unsure: 0 }, likely_broker: true }],
+    );
+    const { result } = renderHook(() => useFlatMarks("sam"));
+    const add = () => act(async () => void (await result.current.addContact(L, { phone: "9800000001", name: "", role: "" })));
+    await add();
+    expect(result.current.view(L)).toMatchObject({ contact: { added: true }, hidden: false });
+    await act(() => result.current.vote(result.current.view(L).contact!, "broker"));
+    await act(() => result.current.undo());
+    expect(result.current.view(L).contact).toBeNull();
+    expect(result.current.book).toHaveLength(0);
+    await add();
+    undoStatus = 409;
+    await act(() => result.current.undo());
+    expect(result.current.view(L)).toMatchObject({ contact: { added: true }, hidden: false });
+    expect(result.current.toast).toMatchObject({ error: true, text: "Too late" });
+  });
+
   it("each card's reveal is busy on its own: another one finishing leaves it busy, and a second click sends nothing", async () => {
     const answers: Record<string, () => void> = {};
     const mock = vi.fn((_url: string, init?: RequestInit) => {
