@@ -1,4 +1,21 @@
-import { defineConfig, devices } from "@playwright/test";
+import { existsSync } from "node:fs";
+import path from "node:path";
+import { defineConfig, devices, webkit } from "@playwright/test";
+
+// WebKit's system libraries, unpacked without sudo (see the README); a machine that has them needs nothing.
+const LIBS = path.join(__dirname, ".media", "webkit-root", "usr", "lib", "x86_64-linux-gnu");
+const webkitLaunch = existsSync(LIBS)
+  ? {
+      executablePath: path.join(__dirname, "webkit.sh"),
+      env: {
+        ...(process.env as Record<string, string>),
+        WEBKIT_DIR: path.dirname(webkit.executablePath()),
+        WEBKIT_LIBS: [LIBS, process.env.LD_LIBRARY_PATH].filter(Boolean).join(":"),
+        GST_PLUGIN_SYSTEM_PATH_1_0: path.join(LIBS, "gstreamer-1.0"),
+        GST_REGISTRY_1_0: path.join(__dirname, ".media", "gst-registry.bin"),
+      },
+    }
+  : {};
 
 /**
  * Browser checks for the review player: the built site (out/) in real
@@ -30,5 +47,7 @@ export default defineConfig({
         },
       },
     },
+    // Safari's engine, for the page friends open on their phones (the other specs were not written for it)
+    { name: "webkit", testMatch: /reels\.spec/, use: { ...devices["Desktop Safari"], launchOptions: webkitLaunch } },
   ],
 });

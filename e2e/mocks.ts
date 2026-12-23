@@ -148,7 +148,8 @@ function resolveWithin(outDir: string, rel: string): string | null {
 
 export type Backend = { origin: string; log: string[]; role: "admin" | "editor"; close(): Promise<void> };
 
-export async function startBackend(outDir: string, drive: Drive, fixtures: Fixture[]): Promise<Backend> {
+/** `extra` answers first; it returns false for a request it leaves to the rest. */
+export async function startBackend(outDir: string, drive: Drive, fixtures: Fixture[], extra?: (req: IncomingMessage, res: ServerResponse, path: string) => boolean): Promise<Backend> {
   const log: string[] = [];
   const backend: Backend = { origin: "", log, role: "admin", close: () => shut(server) };
   const link = (id: string) => (backend.role === "admin" ? { url: drive.url(id), access_token: TOKEN, expires_in: 3600, auth: "backend" } : { url: drive.url(id), auth: "own_google" });
@@ -229,6 +230,7 @@ export async function startBackend(outDir: string, drive: Drive, fixtures: Fixtu
     const p = decodeURIComponent(url.pathname);
     log.push(`${req.method} ${p}`);
     res.setHeader("X-Content-Type-Options", "nosniff");
+    if (extra?.(req, res, p)) return;
     if (p.startsWith("/api/editor/")) {
       const body = api(req.method ?? "GET", p.slice("/api/editor".length));
       res.writeHead(body === undefined ? 404 : 200, { "Content-Type": "application/json" });

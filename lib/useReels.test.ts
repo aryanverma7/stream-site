@@ -1,0 +1,24 @@
+import { describe, expect, it } from "vitest";
+import { EMPTY, leftToRate, missing, nextReel, parseHash, type ReelRow } from "./useReels";
+
+const row = (key: string, status: ReelRow["status"], open = true) => ({ key, status, open }) as ReelRow;
+
+describe("useReels helpers", () => {
+  it("reads the address, and sends anything odd to the next reel", () => {
+    expect(parseHash("#/r/2026-12-20-vod_3")).toEqual({ view: "reel", key: "2026-12-20-vod_3" });
+    expect(parseHash("#/list")).toEqual({ view: "list" });
+    expect(parseHash("#/r/../../x")).toEqual({ view: "next" });
+  });
+  it("asks for what is missing in the order of the form", () => {
+    expect(missing(EMPTY)).toBe("score");
+    expect(missing({ ...EMPTY, score: 7, reason: "  " })).toBe("reason");
+    expect(missing({ ...EMPTY, score: 7, reason: "ok" })).toBe("share");
+    expect(missing({ ...EMPTY, score: 7, reason: "ok", would_share: false })).toBeNull();
+  });
+  it("skips closed and rated reels, and the one on screen", () => {
+    const rows = [row("a", "to_do", false), row("b", "done"), row("c", "new_version"), row("d", "to_do")];
+    expect(nextReel(rows)?.key).toBe("c");
+    expect(nextReel(rows, "c")?.key).toBe("d");
+    expect(leftToRate(rows)).toBe(2);
+  });
+});

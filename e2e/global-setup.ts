@@ -11,6 +11,8 @@ const VIDEOS: Record<string, string[]> = {
   "big.webm": ["-f", "lavfi", "-i", "testsrc2=size=640x360:rate=30,noise=alls=60:allf=t", "-t", "12", "-b:v", "50M", "-minrate", "50M", "-maxrate", "50M", "-bufsize", "10M"],
   // well under one chunk
   "clip.webm": ["-f", "lavfi", "-i", "testsrc2=size=320x180:rate=30", "-t", "6", "-b:v", "1M"],
+  // a 4:5 reel (reels.spec.ts)
+  "reel.webm": ["-f", "lavfi", "-i", "testsrc2=size=432x540:rate=30", "-t", "30", "-b:v", "600k"],
 };
 
 export default function globalSetup() {
