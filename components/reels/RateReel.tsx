@@ -343,7 +343,8 @@ export function RateReel({ reel, hub }: { reel: Reel; hub: ReelsHub }) {
                     <label key={String(yes)} className="rr-cell" data-on={d.would_share === yes || undefined}>
                       <input type="radio" name="share" checked={d.would_share === yes} onChange={() => edit({ would_share: yes })} data-field={yes ? "share" : undefined} />
                       <span>
-                        <Glyph name={yes ? "done" : "closed"} />
+                        {/* the mark only once chosen: a tick or cross before that reads as already answered */}
+                        <Glyph name={d.would_share !== yes ? "box" : yes ? "done" : "closed"} />
                         {yes ? "Yes" : "No"}
                       </span>
                     </label>

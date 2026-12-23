@@ -7,6 +7,7 @@ const GLYPHS = {
   new_version: "M3 8h13v13H3zM8 8V3h13v13h-5M9.5 11v7M6 14.5h7",
   done: "M3 3h18v18H3zM7 12.500l3.500 3.500L17 8.500",
   closed: "M3 3h18v18H3zM8 8l8 8M16 8l-8 8",
+  box: "M3 3h18v18H3z",
   watch: "M1 6V2h4M19 2h4v4M23 18v4h-4M5 22H1v-4M8 6.500v11l9-5.500z",
   gauge: "M2 18a10 10 0 0 1 20 0zM12 18l5-7M12 4v3M5 7.500l2 2M2 21.500h20",
   others: "M2 2v20h20M6 7h13M6 12h8M6 17h11M16.500 10v4",

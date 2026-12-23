@@ -305,6 +305,8 @@ button.rr-time:is(:hover, :active, :focus-visible) { background: var(--fg); colo
 .rr-cell > span { display: flex; min-height: 48px; align-items: center; justify-content: center; gap: 0.625rem; border: 1px solid #6b7280; background: var(--deep); font: 700 1.125rem/1 var(--code); }
 .rr-cell[data-on] > span { border-color: var(--lime); background: var(--lime); color: var(--ink); }
 .rr-cell:is(:hover, :active) > span { border-color: var(--fg); background: var(--fg); color: var(--ink); }
+/* the chosen answer keeps its accent under the pointer that has just chosen it (a phone keeps :hover after a tap) */
+.rr-yesno .rr-cell[data-on] > span { border-color: var(--lime); background: var(--lime); color: var(--ink); }
 .rr-cell input:focus-visible + span { outline: 2px solid var(--fg); outline-offset: 2px; position: relative; z-index: 2; }
 /* 16px at least, or iOS zooms the page into the field */
 .rr-input { display: block; width: 100%; min-width: 0; min-height: 44px; padding: 0.625rem 0.75rem; border: 1px solid #6b7280; border-radius: 0; background: var(--deep); color: var(--fg); caret-color: var(--lime); font-size: 1rem; scroll-margin: 1rem 0 calc(var(--kb, 0px) + 7rem); }

@@ -192,6 +192,17 @@ async function fill(page: Page, score = 7, why = HINDI) {
   await page.getByRole("radio", { name: "Yes" }).check();
 }
 
+/** Yes and No: the drawn mark, the fill and the place of the words, to see what looks chosen and that nothing jumps. */
+const answers = (page: Page) =>
+  page.locator(".rr-yesno .rr-cell > span").evaluateAll((cells) =>
+    cells.map((c) => {
+      const words = document.createRange();
+      words.selectNodeContents(c.lastChild!);
+      const { x, width } = words.getBoundingClientRect();
+      return { mark: c.querySelector("path")!.getAttribute("d"), fill: getComputedStyle(c).backgroundColor, at: [x, width, c.getBoundingClientRect().width] };
+    }),
+  );
+
 for (const [width, height] of SIZES) {
   test.describe(`${width}x${height}`, () => {
     test.use({ viewport: { width, height } });
@@ -257,6 +268,9 @@ for (const [width, height] of SIZES) {
       await expect(page.getByText("3 of 5 rated. You see")).toBeVisible();
       await expect(page.getByText("Slow start")).toHaveCount(0);
       await sound(page, "rate-empty");
+      const before = await answers(page);
+      expect(before[0].mark, "nothing looks chosen yet").toBe(before[1].mark);
+      expect(before[0].fill).toBe(before[1].fill);
       await axe(page);
 
       await send(page).click();
@@ -265,6 +279,11 @@ for (const [width, height] of SIZES) {
       await expect(page.getByRole("radio", { name: "1, bad" })).toBeFocused();
       await sound(page, "rate-missing");
       await fill(page);
+      const [yes, no] = await answers(page);
+      expect(no, "No stays an empty box").toEqual(before[1]);
+      expect(yes.mark).not.toBe(before[0].mark);
+      expect(yes.fill).not.toBe(before[0].fill);
+      expect(yes.at, "nothing jumps").toEqual(before[0].at);
       await page.getByRole("button", { name: /Add a note at/ }).click();
       await page.getByRole("textbox", { name: "Note at 0:00" }).fill("शुरू में आवाज़ नहीं है");
       await expect(send(page)).toBeInViewport({ ratio: 1 });
@@ -278,6 +297,12 @@ for (const [width, height] of SIZES) {
       await axe(page);
       await page.getByRole("button", { name: "Change my rating" }).click();
       await page.getByRole("radio", { name: "4", exact: true }).check();
+      expect((await answers(page)).map((a) => a.mark), "the change form opens on the saved answer").toEqual([yes.mark, no.mark]);
+      await page.getByRole("radio", { name: "No", exact: true }).check();
+      const changed = await answers(page);
+      expect(changed[0].mark, "Yes is an empty box again").toBe(no.mark);
+      expect(changed[1].mark).not.toBe(no.mark);
+      expect(changed[1].fill).toBe(yes.fill);
       await sound(page, "change");
       await send(page).click();
       await expect(page.locator(".rr-sent")).toContainText("4/10");
