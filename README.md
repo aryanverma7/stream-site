@@ -32,3 +32,8 @@ LD_LIBRARY_PATH=<dir>/usr/lib/x86_64-linux-gnu npm run test:e2e
 ```
 
 Firefox brings its own NSS and needs nothing extra.
+
+`reels.spec.ts` (the `/reels` page, against its own mock of the reels API) also runs in WebKit, Safari's
+engine: `npx playwright install webkit`. Without sudo, `apt-get download` the libraries it names as missing
+(plus the `gstreamer1.0-plugins-*` packages for video) and `dpkg -x` each into `e2e/.media/webkit-root`;
+the config finds them there and starts WebKit through `e2e/webkit.sh`.
