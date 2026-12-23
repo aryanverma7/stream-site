@@ -66,6 +66,7 @@ class Hub {
     return { ...r, versions: undefined, created_at: 1, ...v, my_score: v.mine?.score ?? null, status: v.mine ? "done" : before ? "new_version" : "to_do" };
   }
   answer = (req: IncomingMessage, res: ServerResponse, p: string): boolean => {
+    if (p === "/auth/logout" && this.me.state !== "reviewer" && this.me.state !== "admin") return this.json(res, 401, { error: "Sign in again." });
     if (p === "/auth/logout") return this.me = { state: "signed_out", username: null }, this.json(res, 200, {});
     if (!p.startsWith("/api/reels")) return false;
     const rest = p.slice("/api/reels".length);
@@ -250,6 +251,7 @@ for (const [width, height] of SIZES) {
       await axe(page);
       hub.me = { state: "not_listed", username: LONG_NAME };
       await at("not-listed", "Almost there");
+      await expect(page.getByRole("link", { name: "Use a different account" })).toHaveAttribute("href", "/auth/login?next=%2Freels&switch=1");
       hub.me = { state: "reviewer", username: "asha" };
       hub.reels = [];
       await at("no-reels", "No reels yet");

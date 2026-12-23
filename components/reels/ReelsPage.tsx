@@ -60,9 +60,10 @@ function NotListed({ username, refresh }: { username: string | null; refresh: ()
       <BusyButton className="rr-main" onClick={refresh}>
         Check again
       </BusyButton>
-      <button type="button" className="rr-ghost" onClick={() => void signOut()}>
+      {/* no session here to sign out of: the backend makes GitHub ask which account */}
+      <a className="rr-ghost" href={`${loginHref()}&switch=1`}>
         Use a different account
-      </button>
+      </a>
     </Message>
   );
 }
