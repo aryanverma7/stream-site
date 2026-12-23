@@ -1,5 +1,5 @@
 /**
- * /reels against a mock of stream-backend docs/REELS.md: every state of the design at five sizes, in Chromium,
+ * /reels against a mock of stream-backend docs/REELS.md: every state of the design at seven sizes, in Chromium,
  * Firefox and WebKit. Each screen is checked for sideways scroll, cut text, overlapping controls and 44 px targets.
  * Chromium saves the pictures at 390 and 1440 in screenshots/reels/ (not committed).
  */
@@ -123,7 +123,9 @@ const test = base.extend<{ hub: Hub }>({
 const SIZES = [
   [320, 568],
   [390, 844],
+  [667, 375],
   [844, 390],
+  [768, 1024],
   [820, 1180],
   [1440, 900],
 ] as const;
@@ -203,6 +205,28 @@ const answers = (page: Page) =>
     }),
   );
 
+/** How many lines the visible text of an element takes. */
+const lines = (page: Page, selector: string) =>
+  page.locator(selector).evaluate((e) => {
+    const walk = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
+    const middles: number[] = [];
+    while (walk.nextNode()) {
+      if (walk.currentNode.parentElement!.closest(".sr-only")) continue;
+      const range = document.createRange();
+      range.selectNodeContents(walk.currentNode);
+      for (const r of range.getClientRects()) if (r.width && !middles.some((m) => Math.abs(m - (r.top + r.bottom) / 2) < 5)) middles.push((r.top + r.bottom) / 2);
+    }
+    return middles.length;
+  });
+/** The space left and right of what the play bar shows. */
+const playbarSides = (page: Page) =>
+  page.locator(".rr-playbar").evaluate((bar) => {
+    const time = document.createRange();
+    time.selectNodeContents(bar.querySelector(".rr-strip-end")!);
+    const box = bar.getBoundingClientRect();
+    return [bar.querySelector("svg")!.getBoundingClientRect().left - box.left, box.right - time.getBoundingClientRect().right];
+  });
+
 for (const [width, height] of SIZES) {
   test.describe(`${width}x${height}`, () => {
     test.use({ viewport: { width, height } });
@@ -217,6 +241,12 @@ for (const [width, height] of SIZES) {
       hub.me = { state: "signed_out", username: null };
       await at("signed-out", "Rate the reels");
       await expect(page.getByRole("link", { name: "Sign in with GitHub" })).toHaveAttribute("href", "/auth/login?next=%2Freels");
+      if (width === 667) {
+        await expect(page.getByRole("heading", { level: 1 })).toBeInViewport({ ratio: 1 });
+        await expect(page.getByRole("link", { name: "Sign in with GitHub" })).toBeInViewport({ ratio: 1 });
+        expect(await page.locator(".rr-steps li").evaluateAll((all) => all.every((li) => li.getBoundingClientRect().height < 40)), "each step is one line").toBe(true);
+        expect(await lines(page, ".rr-brief .rr-main")).toBe(1);
+      }
       await axe(page);
       hub.me = { state: "not_listed", username: LONG_NAME };
       await at("not-listed", "Almost there");
@@ -268,6 +298,8 @@ for (const [width, height] of SIZES) {
       await expect(page.getByText("3 of 5 rated. You see")).toBeVisible();
       await expect(page.getByText("Slow start")).toHaveCount(0);
       await sound(page, "rate-empty");
+      const [start, end] = await playbarSides(page);
+      expect(Math.abs(start - end), `play bar sides ${start} and ${end}`).toBeLessThanOrEqual(1.5);
       const before = await answers(page);
       expect(before[0].mark, "nothing looks chosen yet").toBe(before[1].mark);
       expect(before[0].fill).toBe(before[1].fill);
@@ -294,6 +326,7 @@ for (const [width, height] of SIZES) {
       await expect(page.locator(".rr-line")).toHaveCount(4);
       await expect(page.locator(".rr-line").first()).toContainText("You");
       await sound(page, "rated");
+      expect(await lines(page, ".rr-rule h2")).toBe(1);
       await axe(page);
       await page.getByRole("button", { name: "Change my rating" }).click();
       await page.getByRole("radio", { name: "4", exact: true }).check();
@@ -320,6 +353,7 @@ for (const [width, height] of SIZES) {
       await expect(page.getByText("What changed:")).toBeVisible();
       await page.getByText("Earlier versions").click();
       await sound(page, "new-version");
+      expect(await lines(page, ".rr-reel-head > .rr-strip")).toBe(1);
       await open(page, hub, "#/r/vod_6");
       await expect(page.getByText("This reel is closed")).toBeVisible();
       await expect(page.getByRole("form")).toHaveCount(0);
@@ -362,10 +396,31 @@ for (const [width, height] of SIZES) {
       await expect(first.locator(".rr-line").first()).toContainText("chen"); // lowest first
       await page.getByText(/^Version 1: average/).click();
       await sound(page, "overview");
+      expect(await lines(page, ".rr-rule h2")).toBe(1);
       await axe(page);
     });
   });
 }
+
+test.describe("touch", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  test("what was tapped keeps its own colour", async ({ page, hub }) => {
+    const lime = "rgb(194, 254, 11)";
+    await open(page, hub, "#/r/vod_1");
+    await page.getByRole("radio", { name: "7", exact: true }).tap();
+    await expect(page.locator(".rr-scores .rr-cell > span").nth(6)).toHaveCSS("background-color", lime);
+    await page.getByLabel("Why this score?").fill("Good");
+    await page.getByRole("radio", { name: "Yes" }).tap();
+    await send(page).tap();
+    await expect(page.getByRole("heading", { name: "You rated it" })).toBeFocused();
+    const next = page.getByRole("link", { name: /Next reel/ });
+    await expect(next).toHaveCSS("background-color", lime);
+    await next.tap();
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("One versus four");
+    await expect(send(page)).toHaveCSS("background-color", lime);
+  });
+});
 
 test("no connection: the text stays, goes out by itself, and is never doubled", async ({ page, context, hub }) => {
   await page.setViewportSize({ width: 390, height: 844 });

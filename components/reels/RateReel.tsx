@@ -216,8 +216,16 @@ export function RateReel({ reel, hub }: { reel: Reel; hub: ReelsHub }) {
           <Glyph name={state} />
           {STATE_WORD[state]}
           <span className="rr-strip-end">
-            {reel.type}
-            {reel.versions.length > 1 && ` / Version ${v.version}`}
+            <span className="rr-type">{reel.type}</span>
+            {reel.versions.length > 1 && (
+              <span>
+                <span aria-hidden>
+                  / <span className="rr-v-long">Version {v.version}</span>
+                  <span className="rr-v-short">V{v.version}</span>
+                </span>
+                <span className="sr-only">Version {v.version}</span>
+              </span>
+            )}
           </span>
         </p>
         <h1 tabIndex={-1} className="rr-title" data-long={reel.title.length > 60 || undefined} lang={langOf(reel.title)}>
@@ -226,8 +234,10 @@ export function RateReel({ reel, hub }: { reel: Reel; hub: ReelsHub }) {
         {v.what_changed && (
           <details className="rr-changed">
             <summary>
-              <strong>What changed: </strong>
-              {v.what_changed}
+              <span>
+                <strong>What changed: </strong>
+                {v.what_changed}
+              </span>
             </summary>
           </details>
         )}

@@ -70,7 +70,6 @@ body:has(.rr) canvas.sakuga-fx { display: none; }
 .rr-name, .rr-text { overflow-wrap: anywhere; }
 .rr-text { white-space: pre-wrap; }
 .rr-link { text-decoration: underline; color: var(--fg); padding-block: 0.8125rem; }
-.rr-link:hover { background: var(--fg); color: var(--ink); }
 .rr-glyph { width: 1.25em; height: 1.25em; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; }
 .rr-stack { display: grid; min-width: 0; gap: 1.25rem; }
 .rr-stripes { background: repeating-linear-gradient(-45deg, currentColor 0 4px, transparent 4px 9px); }
@@ -87,8 +86,8 @@ body:has(.rr) canvas.sakuga-fx { display: none; }
   border: 1px solid var(--line);
 }
 .rr .rr-main { width: 100%; min-height: 56px; justify-content: space-between; border-color: var(--lime); background: var(--lime); color: var(--ink); font-size: 0.9375rem; font-weight: 700; letter-spacing: 0.06em; text-align: left; }
-.rr .rr-main:is(:hover, :active, :focus-visible) { background: var(--ink); color: var(--lime); }
-.rr .rr-ghost:is(:hover, :active, :focus-visible) { border-color: var(--fg); background: var(--fg); color: var(--ink); }
+.rr .rr-main:is(:active, :focus-visible) { background: var(--ink); color: var(--lime); }
+.rr .rr-ghost:is(:active, :focus-visible) { border-color: var(--fg); background: var(--fg); color: var(--ink); }
 .rr button[aria-busy="true"] { opacity: 1; background: repeating-linear-gradient(-45deg, var(--lime) 0 10px, #a9de06 10px 20px); color: var(--ink); }
 
 /* ------------------------------------------------- the spec-sheet header */
@@ -102,10 +101,10 @@ body:has(.rr) canvas.sakuga-fx { display: none; }
 }
 .rr-mark { display: flex; min-height: 44px; align-items: center; gap: 0.5rem; padding-left: 1rem; font-size: 1rem; font-weight: 700; line-height: 1; letter-spacing: -0.03em; text-transform: uppercase; }
 .rr-mark .rr-glyph { color: var(--lime); }
-.rr-mark:is(:hover, :active) { color: var(--lime); }
+.rr-mark:active { color: var(--lime); }
 .rr-top nav { display: flex; grid-row: 1; grid-column: -2; }
 .rr-top nav > * { display: flex; min-height: 44px; align-items: center; padding: 0 0.75rem; border-left: 1px solid var(--line); letter-spacing: 0.06em; }
-.rr-top nav > :is(:hover, :active, [aria-current]) { background: var(--fg); color: var(--ink); }
+.rr-top nav > :is(:active, [aria-current]) { background: var(--fg); color: var(--ink); }
 .rr-top :focus-visible { outline-offset: -4px !important; }
 .rr-who, .rr-top nav > .rr-out { display: none; }
 .rr-progress { grid-column: 1 / -1; display: flex; align-items: center; gap: 0.75rem; padding: 0.25rem 1rem; border-top: 1px solid var(--line); }
@@ -160,6 +159,14 @@ body:has(.rr) canvas.sakuga-fx { display: none; }
   .rr-steps li { padding: 0.25rem 0; }
   .rr-brief .rr-hint:has(.rr-link) { margin-top: 0.375rem; }
 }
+/* the smallest phones on their side: heading, steps and button all on the first screen */
+@media (min-width: 640px) and (max-width: 740px) and (max-height: 450px) {
+  .rr-poster { grid-template-columns: 1fr 1fr; }
+  .rr-plate { padding-right: 1rem; padding-left: 2.75rem; }
+  .rr-plate h1 { font-size: 2.75rem; }
+  .rr-drawing { width: 12rem; }
+  .rr-brief { padding-inline: 1rem; }
+}
 
 /* the loader: marks light up one after another, in steps */
 .rr-loader { display: grid; flex: 1; min-height: 60vh; place-items: center; }
@@ -179,7 +186,7 @@ body:has(.rr) canvas.sakuga-fx { display: none; }
 .rr-head .rr-main { max-width: 26rem; }
 .rr-filter { display: flex; flex-wrap: wrap; gap: 1px; padding: 1px; background: #40434a; }
 .rr-filter button { display: flex; flex: 1 1 8.5rem; min-height: 44px; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0 0.75rem; background: var(--ink); letter-spacing: 0.08em; white-space: nowrap; }
-.rr-filter button[aria-pressed="true"], .rr-filter button:is(:hover, :active):not(:disabled) { background: var(--fg); color: var(--ink); }
+.rr-filter button[aria-pressed="true"], .rr-filter button:active:not(:disabled) { background: var(--fg); color: var(--ink); }
 .rr-filter button:disabled { color: var(--dim); }
 .rr-filter :focus-visible { position: relative; z-index: 1; }
 .rr-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr)); gap: 1rem; }
@@ -195,16 +202,17 @@ body:has(.rr) canvas.sakuga-fx { display: none; }
 .rr-mine { line-height: 1; white-space: nowrap; color: var(--ac); }
 .rr-specs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; border-block: 1px solid var(--line); background: #40434a; }
 .rr-specs > div { padding: 0.5rem 0.75rem; background: var(--deep); }
+.rr-module-in .rr-specs > :first-child { padding-left: 0; }
 .rr .rr-specs dd { overflow-wrap: anywhere; letter-spacing: 0.04em; font-size: 0.875rem; }
 .rr .rr-card-go { display: flex; min-height: 44px; align-items: center; justify-content: space-between; padding: 0 0.75rem; background: var(--plate); color: var(--ink); font-weight: 700; letter-spacing: 0.08em; }
-.rr-card:is(:hover, :active, :focus-visible) { border-color: var(--ac); }
-.rr-card:is(:hover, :active, :focus-visible) .rr-card-go { background: var(--ac); }
+.rr-card:is(:active, :focus-visible) { border-color: var(--ac); }
+.rr-card:is(:active, :focus-visible) .rr-card-go { background: var(--ac); }
 
 .rr-module-in { display: grid; }
 .rr-module-in > * { display: grid; min-width: 0; align-content: start; gap: 1.25rem; padding: 1rem 0.75rem; }
 .rr-module-in > header .rr-title { font-size: clamp(1.75rem, 4vw, 2.5rem); }
 .rr-module-in > header a { display: block; padding-block: 0.5rem; }
-.rr-module-in > header a:is(:hover, :focus-visible) { background: var(--fg); color: var(--ink); }
+.rr-module-in > header a:focus-visible { background: var(--fg); color: var(--ink); }
 .rr-module-data { container-type: inline-size; border-top: 1px solid var(--line); }
 @media (min-width: 900px) {
   .rr-module-in { grid-template-columns: 1fr 2fr; }
@@ -212,10 +220,13 @@ body:has(.rr) canvas.sakuga-fx { display: none; }
   .rr-module-data { border: 0; border-left: 1px solid var(--line); }
 }
 
-.rr-rule { display: flex; align-items: center; gap: 0.75rem; }
+.rr-rule { container-type: inline-size; display: flex; align-items: center; gap: 0.75rem; }
 .rr-rule h2 { font-size: 1.25rem; font-weight: 700; line-height: 1.1; letter-spacing: -0.03em; }
 .rr-rule .rr-stripes { flex: 1; min-width: 1rem; height: 0.625rem; color: var(--dim); }
 .rr .rr-rule .rr-k { white-space: nowrap; }
+@container (max-width: 24rem) {
+  .rr .rr-rule .rr-k { display: none; }
+}
 
 /* ---------------------------------------------------- the telemetry sheet */
 .rr-sheet { display: grid; min-width: 0; gap: 0.75rem; }
@@ -249,26 +260,34 @@ body:has(.rr) canvas.sakuga-fx { display: none; }
 .rr-track i { position: absolute; bottom: 0; width: 3px; height: 100%; margin-left: -1px; background: var(--fg); }
 .rr .rr-time { flex: none; padding: 0.25rem 0.5rem; border: 1px solid var(--line); letter-spacing: 0.02em; white-space: nowrap; }
 button.rr-time { min-height: 44px; }
-button.rr-time:is(:hover, :active, :focus-visible) { background: var(--fg); color: var(--ink); }
+button.rr-time:is(:active, :focus-visible) { background: var(--fg); color: var(--ink); }
 .rr-details { min-width: 0; border-block: 1px solid var(--line); }
 .rr-details summary { display: flex; min-height: 44px; padding: 0.375rem 0.75rem; align-items: center; gap: 0.75rem; cursor: pointer; letter-spacing: 0.06em; }
 .rr-details summary::before { content: "+"; font-size: 1.125rem; }
 .rr-details[open] summary::before { content: "\2212"; }
-.rr-details summary:hover { background: var(--fg); color: var(--ink); }
 .rr-details[open] { padding-bottom: 1rem; }
 .rr-details[open] summary { margin-bottom: 1rem; }
 .rr-details > .rr-stack + .rr-stack { margin-top: 2rem; }
 
 /* --------------------------------------------------------- watch and rate */
 .rr-reel { display: grid; width: 100%; padding-bottom: 1rem; }
-.rr-reel-head { min-width: 0; }
-.rr-reel-head > .rr-strip { padding-inline: var(--gut); }
+.rr-reel-head { container-type: inline-size; min-width: 0; }
+/* always one line: "V2" where narrow, and a long type is cut before the version is */
+.rr-reel-head > .rr-strip { padding-inline: var(--gut); white-space: nowrap; }
+.rr-reel-head .rr-strip-end { display: flex; gap: 0.5em; }
+.rr-type { overflow: hidden; min-width: 0; text-overflow: ellipsis; }
+.rr-v-short { display: none; }
+@container (max-width: 24rem) {
+  .rr-v-short { display: inline; }
+  .rr-v-long { display: none; }
+}
 .rr-reel-head > .rr-title { margin: 0.625rem var(--gut) 0; font-size: 1.625rem; }
 .rr-reel-head > .rr-title[data-long] { font-size: 1.125rem; letter-spacing: -0.02em; line-height: 1.2; }
 .rr-changed { margin: 0.5rem var(--gut) 0; font-size: 0.9375rem; }
-.rr-changed summary { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; min-height: 44px; padding-left: 0.75rem; border-left: 4px solid var(--cyan); cursor: pointer; overflow-wrap: anywhere; }
+.rr-changed summary { display: flex; align-items: center; min-height: 44px; padding-left: 0.75rem; border-left: 4px solid var(--cyan); cursor: pointer; overflow-wrap: anywhere; }
+.rr-changed summary > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; min-width: 0; }
 .rr-changed summary strong { color: var(--cyan); }
-.rr-changed[open] summary { display: block; }
+.rr-changed[open] summary > span { display: block; }
 
 /* registration marks sit in the margin round the picture, never on it */
 .rr-stage { display: grid; min-width: 0; place-items: center; padding: 0.25rem var(--gut); }
@@ -282,13 +301,20 @@ button.rr-time:is(:hover, :active, :focus-visible) { background: var(--fg); colo
 .rr-broken .rr-glyph { width: 2.5rem; height: 2.5rem; }
 .rr-broken .rr-title { font-size: 1.5rem; }
 .rr .rr-playbar { display: flex; width: 100%; min-height: 44px; align-items: center; gap: 0.625rem; margin-top: 0; padding: 0 0.75rem; border: 1px solid var(--dim); border-top: 0; background: linear-gradient(var(--lime), var(--lime)) 0 100% / var(--at, 0) 4px no-repeat var(--deep); font-weight: 700; letter-spacing: 0.06em; }
-.rr .rr-playbar:is(:hover, :active, :focus-visible) { background-color: var(--fg); color: var(--ink); }
+.rr .rr-playbar:is(:active, :focus-visible) { background-color: var(--fg); color: var(--ink); }
 .rr-playbar .rr-strip-end { white-space: nowrap; font-weight: 500; }
+/* a small picture (a phone on its side): tighter, so the word and the time fit with the same space at both ends */
+.rr-player { container-type: inline-size; }
+@container (max-width: 12.5rem) {
+  .rr .rr-playbar { gap: 0.25rem; padding: 0 0.5rem; letter-spacing: 0; }
+  .rr-playbar .rr-strip-end { letter-spacing: 0; }
+}
 
 .rr-side { container-type: inline-size; display: flex; min-width: 0; flex-direction: column; gap: 1.75rem; padding: 1rem var(--gut) 0; }
 .rr-form, .rr-fields { display: flex; min-width: 0; flex-direction: column; gap: 1.75rem; }
 .rr-field { position: relative; min-width: 0; }
 .rr-label { display: block; margin-bottom: 0.625rem; font-size: 1.25rem; font-weight: 700; line-height: 1.2; letter-spacing: -0.03em; }
+.rr-label:has(.rr-hint) { display: flex; align-items: baseline; gap: 0.5rem; }
 .rr-readout { display: flex; align-items: end; justify-content: space-between; gap: 1rem; margin: -1.5rem 0 0.75rem; white-space: nowrap; }
 .rr-readout .rr-big { color: var(--lime); }
 .rr-readout [data-empty] { color: var(--dim); }
@@ -304,8 +330,8 @@ button.rr-time:is(:hover, :active, :focus-visible) { background: var(--fg); colo
 .rr-cell input { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .rr-cell > span { display: flex; min-height: 48px; align-items: center; justify-content: center; gap: 0.625rem; border: 1px solid #6b7280; background: var(--deep); font: 700 1.125rem/1 var(--code); }
 .rr-cell[data-on] > span { border-color: var(--lime); background: var(--lime); color: var(--ink); }
-.rr-cell:is(:hover, :active) > span { border-color: var(--fg); background: var(--fg); color: var(--ink); }
-/* the chosen answer keeps its accent under the pointer that has just chosen it (a phone keeps :hover after a tap) */
+.rr-cell:active > span { border-color: var(--fg); background: var(--fg); color: var(--ink); }
+/* the chosen answer keeps its accent under the pointer that has just chosen it */
 .rr-yesno .rr-cell[data-on] > span { border-color: var(--lime); background: var(--lime); color: var(--ink); }
 .rr-cell input:focus-visible + span { outline: 2px solid var(--fg); outline-offset: 2px; position: relative; z-index: 2; }
 /* 16px at least, or iOS zooms the page into the field */
@@ -316,7 +342,7 @@ textarea.rr-input { min-height: 6.5rem; resize: vertical; }
 .rr-input[aria-invalid="true"] { border-color: var(--red); outline: 1px solid var(--red); }
 .rr-note { display: flex; gap: 3px; margin-bottom: 0.5rem; }
 .rr-remove { display: grid; width: 44px; min-height: 44px; flex: none; place-items: center; border: 1px solid var(--line); }
-.rr-remove:is(:hover, :active, :focus-visible) { background: var(--fg); color: var(--ink); }
+.rr-remove:is(:active, :focus-visible) { background: var(--fg); color: var(--ink); }
 .rr .rr-add { width: 100%; min-height: 48px; border-style: dashed; border-color: #6b7280; font-size: 0.8125rem; letter-spacing: 0.06em; }
 
 /* Send, and Next after it. Once something is written it stays on screen, above the keyboard (--kb). */
@@ -334,7 +360,7 @@ textarea.rr-input { min-height: 6.5rem; resize: vertical; }
 .rr-sent .rr-big { font-size: 4.5rem; }
 .rr .rr-sent .rr-k { color: inherit; }
 .rr .rr-sent .rr-ghost { border-color: var(--ink); }
-.rr .rr-sent .rr-ghost:is(:hover, :active, :focus-visible) { background: var(--ink); color: var(--fg); }
+.rr .rr-sent .rr-ghost:is(:active, :focus-visible) { background: var(--ink); color: var(--fg); }
 .rr-sent :focus-visible { outline-color: var(--ink) !important; box-shadow: none !important; }
 
 @media (min-width: 640px) {
@@ -360,6 +386,14 @@ textarea.rr-input { min-height: 6.5rem; resize: vertical; }
   .rr-player { top: 1.5rem; }
   .rr-player, .rr-reel:has(.rr-changed) .rr-player { width: min(46vw, calc((var(--vh) - 12rem) * var(--ar) + 34px)); }
 }
+/* a tablet: the title clearly bigger than "Your score", with room round it */
+@media (min-width: 640px) and (max-width: 999px) and (min-height: 700px) {
+  .rr-reel-head, .rr-side { --gut: 1.5rem; }
+  .rr-reel-head > .rr-title { margin-top: 1.5rem; font-size: 2.25rem; }
+  .rr-reel-head > .rr-title[data-long] { font-size: 1.5rem; }
+  .rr-changed { margin-top: 1rem; }
+  .rr-side { padding-top: 2rem; }
+}
 @media (min-width: 1000px) {
   .rr-reel-head > .rr-title { margin-top: 1.75rem; font-size: clamp(2.5rem, 4vw, 4rem); line-height: 1; }
   .rr-reel-head > .rr-title[data-long] { font-size: 1.75rem; }
@@ -372,6 +406,18 @@ textarea.rr-input { min-height: 6.5rem; resize: vertical; }
 @media (max-height: 450px) {
   .rr .rr-main { min-height: 44px; }
   .rr-send { padding-block: 0.375rem max(0.375rem, env(safe-area-inset-bottom)); }
+}
+/* Every hover look lives here: a phone keeps :hover on whatever was tapped last. */
+@media (hover: hover) {
+  .rr-link:hover, .rr-top nav > :hover, .rr-filter button:hover:not(:disabled), .rr-module-in > header a:hover, button.rr-time:hover, .rr-details summary:hover, .rr-remove:hover { background: var(--fg); color: var(--ink); }
+  .rr .rr-main:hover { background: var(--ink); color: var(--lime); }
+  .rr .rr-ghost:hover { border-color: var(--fg); background: var(--fg); color: var(--ink); }
+  .rr .rr-sent .rr-ghost:hover { background: var(--ink); color: var(--fg); }
+  .rr-mark:hover { color: var(--lime); }
+  .rr-card:hover { border-color: var(--ac); }
+  .rr-card:hover .rr-card-go { background: var(--ac); }
+  .rr .rr-playbar:hover { background-color: var(--fg); color: var(--ink); }
+  .rr-cell:hover > span { border-color: var(--fg); background: var(--fg); color: var(--ink); }
 }
 @media (prefers-reduced-motion: reduce) {
   .rr-marks i { animation: none; }
