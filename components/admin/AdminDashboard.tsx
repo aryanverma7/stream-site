@@ -62,14 +62,17 @@ export function AdminDashboard() {
           <h1 className="text-2xl sm:text-3xl">
             <Ransom text="DualBladeX" />
           </h1>
-          <span className="tag hidden bg-ink text-sm text-phosphor sm:inline-block">Control room</span>
+          <span className="tag bg-ink text-sm text-phosphor max-sm:hidden!">Control room</span>
         </div>
-        <div className="flex flex-wrap items-center gap-2 sm:gap-4">
+        <div className="flex flex-wrap items-center gap-x-1 gap-y-2 sm:gap-4">
           <a href="/editor" className="menu-pop label px-2 py-1 text-xs hover:bg-ink hover:text-phosphor">
             Editor app
           </a>
           <a href="/flats" className="menu-pop label px-2 py-1 text-xs hover:bg-ink hover:text-phosphor">
             Flats
+          </a>
+          <a href="/reels" className="menu-pop label px-2 py-1 text-xs hover:bg-ink hover:text-phosphor">
+            Rate reels
           </a>
           <p className="osd flex items-center gap-2 bg-ink px-2 py-0.5 text-xl tabular-nums text-phosphor">
             {clock || " "}

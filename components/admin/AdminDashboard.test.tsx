@@ -76,5 +76,6 @@ describe("AdminDashboard editor link", () => {
     global.fetch = asFetchMock(vi.fn().mockResolvedValue({ ok: true, json: () => Promise.resolve({}) }));
     const { getByRole } = render(<AdminDashboard />);
     expect(getByRole("link", { name: "Editor app" }).getAttribute("href")).toBe("/editor");
+    expect(getByRole("link", { name: "Rate reels" }).getAttribute("href")).toBe("/reels");
   });
 });
