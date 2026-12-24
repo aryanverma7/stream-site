@@ -26,7 +26,7 @@ export type Version = {
   verdict?: Verdict;
   owner_comments?: OwnerComment[];
 };
-export type Reel = { key: string; title: string; type: string; open: boolean; versions: Version[]; reviewers?: string[] };
+export type Reel = { key: string; title: string; type: string; /** "" when unknown; an older backend leaves it out. */ game?: string; open: boolean; versions: Version[]; reviewers?: string[] };
 export type Stage = "testing" | "changes" | "approved" | "with_friends" | "closed";
 export type NewRating = { key: string; title: string; version: number; name: string; score: number; updated_at: number };
 export type Waiting = { key: string; title: string; version: number; uploaded_at: number };
@@ -34,6 +34,7 @@ export type HomeRow = {
   key: string;
   title: string;
   type: string;
+  game?: string;
   version: number;
   uploaded_at: number;
   stage: Stage;
@@ -48,6 +49,7 @@ export type ReelRow = {
   key: string;
   title: string;
   type: string;
+  game?: string;
   open: boolean;
   version: number;
   duration_s: number;
@@ -72,6 +74,9 @@ export type Draft = {
   from?: number;
 };
 export const EMPTY: Draft = { score: null, reason: "", would_share: null, notes: [] };
+
+const GAMES: Record<string, string> = { valorant: "Valorant", gta_6: "GTA 6", deadlock: "Deadlock" };
+export const gameName = (game = "") => GAMES[game] ?? game.replaceAll("_", " ").trim();
 
 export type HomeTab = "todo" | "reels" | "friends";
 export type Route = { view: "next" | "list" | "overview" } | { view: "home"; tab: HomeTab } | { view: "reel"; key: string; version?: number; vs?: number; friends?: true };

@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { BusyButton } from "@/components/BusyButton";
 import { formatTime } from "@/lib/timecode";
 import { friendsHash, loginHref, reelHash, type OwnerComment, type Reel, type ReelsHub, type Verdict, type Version } from "@/lib/useReels";
 import { commentsFor, sayError, unsentId, type ReelOwner, type Unsent } from "@/lib/useReelOwner";
-import { Glyph, Rule, STAGE_WORD, Tabs, langOf, panelProps, stageOf, two } from "./Parts";
+import { useSeek } from "@/lib/useSeek";
+import { Game, Glyph, Rule, STAGE_WORD, Tabs, Timeline, langOf, panelProps, stageOf, two } from "./Parts";
 import { Player, Scores, useKeyboardInset } from "./RateReel";
 import { Sheet } from "./Ratings";
 
@@ -26,22 +27,6 @@ export function ReelTabs({ reel, v, pinned, current }: { reel: Reel; v: Version;
         ...(other ? [{ id: "compare", href: reelHash(reel.key, Math.min(other.version, v.version), Math.max(other.version, v.version)), label: "Compare" }] : []),
       ]}
     />
-  );
-}
-
-type Mark = { id: number; s: number; done: boolean };
-
-/** The reel's length with a mark per comment. A real range input, so it drags, taps and takes the arrow keys. */
-export function Timeline({ at, duration, marks, onSeek }: { at: number; duration: number; marks: Mark[]; onSeek: (s: number) => void }) {
-  return (
-    <div className="rr-timeline" style={{ "--at": `${Math.min(100, (at / (duration || 1)) * 100)}%` } as CSSProperties}>
-      <span aria-hidden>
-        {marks.map((m) => (
-          <i key={m.id} data-done={m.done || undefined} style={{ left: `${Math.min(100, (m.s / (duration || 1)) * 100)}%` }} />
-        ))}
-      </span>
-      <input type="range" min={0} max={duration} step={0.1} value={Math.min(at, duration)} aria-label="Position in the reel" aria-valuetext={formatTime(at)} onChange={(e) => onSeek(Number(e.target.value))} />
-    </div>
   );
 }
 
@@ -298,46 +283,18 @@ export function OwnerReel({ reel, hub, owner, version, friends }: { reel: Reel; 
   const addButton = useRef<HTMLButtonElement>(null);
   const form = useRef<HTMLFormElement>(null);
   const asked = useRef(false);
-  /** A jump made while the video was still loading, until it has landed: that is the position, whatever the video says. */
-  const held = useRef<{ s: number; end: () => void } | null>(null);
-  const now = () => held.current?.s ?? video.current?.currentTime ?? 0;
+  const { at, now, seek, hold, onTime, reset } = useSeek(() => video.current);
   const hashOf = friends ? friendsHash : reelHash;
-  const [at, setAt] = useState(0);
   const [start, setStart] = useState<{ s: number; play: boolean }>();
   const [error, setError] = useState<{ at: "verdict" | "release"; text: string } | null>(null);
 
-  const seek = (s: number, play = false) => {
-    const el = video.current;
-    if (!el) return;
-    held.current?.end();
-    if (el.readyState < 2) {
-      // Safari still goes to the start in the address (#t=) after such a jump: put it right until it stays
-      const over = new AbortController();
-      const end = () => {
-        over.abort();
-        held.current = null;
-      };
-      held.current = { s, end };
-      let tries = 0;
-      const check = () => {
-        if (Math.abs(el.currentTime - s) > 0.25 && ++tries < 4) el.currentTime = s;
-        else if (el.readyState > 2) end();
-      };
-      el.addEventListener("loadedmetadata", () => (el.currentTime = s), { signal: over.signal });
-      for (const e of ["seeked", "canplay", "playing"]) el.addEventListener(e, check, { signal: over.signal });
-    }
-    el.currentTime = s;
-    setAt(s);
-    if (play) el.play().catch(() => null);
-  };
   /** To another version at the same moment (or at `s`), so two cuts can be compared by switching. */
   const go = (to: number, s?: number) => {
     const el = video.current;
     const from = { s: s ?? now(), play: s !== undefined || (!!el && !el.paused) };
     if (to === v.version) return seek(from.s, true);
     setStart(from);
-    held.current?.end();
-    setAt(from.s);
+    reset(from.s);
     setFirst(to);
     window.location.replace(hashOf(reel.key, to));
   };
@@ -433,6 +390,7 @@ export function OwnerReel({ reel, hub, owner, version, friends }: { reel: Reel; 
               <span className="rr-type">{reel.type}</span>
             </span>
           </p>
+          <Game game={reel.game} />
           <h1 tabIndex={-1} className="rr-title" data-long={reel.title.length > 60 || undefined} lang={langOf(reel.title)}>
             {reel.title}
           </h1>
@@ -445,7 +403,7 @@ export function OwnerReel({ reel, hub, owner, version, friends }: { reel: Reel; 
             title={reel.title}
             video={video}
             at={at}
-            onTime={(s) => !held.current && setAt(s)}
+            onTime={onTime}
             onRetry={hub.refresh}
             start={start}
             action={
@@ -457,7 +415,7 @@ export function OwnerReel({ reel, hub, owner, version, friends }: { reel: Reel; 
               )
             }
           >
-            <Timeline at={at} duration={v.duration_s} marks={own.flatMap((c) => (c.start_s === null ? [] : [{ id: c.id, s: c.start_s, done: c.done_in !== null }]))} onSeek={seek} />
+            <Timeline at={at} duration={v.duration_s} marks={own.flatMap((c) => (c.start_s === null ? [] : [{ id: c.id, s: c.start_s, done: c.done_in !== null }]))} onSeek={seek} onHold={hold} />
           </Player>
         </div>
         <div className="rr-versions">

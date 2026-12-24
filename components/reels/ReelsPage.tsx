@@ -9,7 +9,7 @@ import { CompareReel } from "./CompareReel";
 import { Overview } from "./Overview";
 import { OwnerHome } from "./OwnerHome";
 import { OwnerReel } from "./OwnerReel";
-import { Glyph, Loader, Message, STATE_WORD, langOf, stateOf, two, type State } from "./Parts";
+import { Game, Glyph, Loader, Message, STATE_WORD, langOf, stateOf, two, type State } from "./Parts";
 import { RateReel } from "./RateReel";
 import "./reels.css";
 
@@ -94,6 +94,7 @@ function Card({ r, n, unsent }: { r: ReelRow; n: number; unsent: boolean }) {
           {unsent && <span className="rr-strip-end">Not sent</span>}
         </div>
         <div className="rr-card-in">
+          <Game game={r.game} />
           <h2 className="rr-title" lang={langOf(r.title)}>
             {r.title}
           </h2>

@@ -4,20 +4,21 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { syncVideos } from "@/lib/compareSync";
 import { reelHash, type Reel, type Version } from "@/lib/useReels";
 import { formatTime } from "@/lib/timecode";
-import { ReelTabs, Timeline } from "./OwnerReel";
-import { Glyph, Rule, STAGE_WORD, langOf, panelProps, stageOf, two } from "./Parts";
+import { useSeek } from "@/lib/useSeek";
+import { ReelTabs } from "./OwnerReel";
+import { Glyph, Rule, STAGE_WORD, Timeline, langOf, panelProps, stageOf, two } from "./Parts";
 import { TimeChip } from "./Ratings";
 
 /** Two versions of one reel side by side on one clock, with the older one's comments to check against. */
 export function CompareReel({ reel, left, right }: { reel: Reel; left: Version; right: Version }) {
   const videos = useRef<Record<"left" | "right", HTMLVideoElement | null>>({ left: null, right: null });
-  const [at, setAt] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [sound, setSound] = useState<"left" | "right">("right");
   const [failed, setFailed] = useState<number[]>([]);
   const [shape, setShape] = useState(0.8);
   // the longer one leads, so its end can be reached
   const lead = left.duration_s > right.duration_s ? "left" : "right";
+  const { at, seek, hold, onTime, reset } = useSeek(() => videos.current[lead]);
   const duration = Math.max(left.duration_s, right.duration_s);
 
   useEffect(() => {
@@ -33,12 +34,6 @@ export function CompareReel({ reel, left, right }: { reel: Reel; left: Version; 
     reveal();
     el.play().catch(() => null);
   };
-  const seek = (s: number) => {
-    const el = videos.current[lead];
-    if (!el) return;
-    el.currentTime = s;
-    setAt(s);
-  };
 
   const pane = (v: Version, side: "left" | "right") => {
     const other = side === "left" ? right : left;
@@ -52,6 +47,7 @@ export function CompareReel({ reel, left, right }: { reel: Reel; left: Version; 
               const to = Number(e.target.value);
               for (const el of Object.values(videos.current)) el?.pause();
               setPlaying(false);
+              reset(at);
               // replace: Back leaves the comparison instead of stepping through every pair tried
               window.location.replace(side === "left" ? reelHash(reel.key, to, other.version) : reelHash(reel.key, other.version, to));
             }}
@@ -84,7 +80,7 @@ export function CompareReel({ reel, left, right }: { reel: Reel; left: Version; 
             }}
             onError={() => setFailed((f) => [...f, v.version])}
             {...(side === lead && {
-              onTimeUpdate: (e: React.SyntheticEvent<HTMLVideoElement>) => setAt(e.currentTarget.currentTime),
+              onTimeUpdate: (e: React.SyntheticEvent<HTMLVideoElement>) => onTime(e.currentTarget.currentTime),
               onPlay: () => setPlaying(true),
               onPause: () => setPlaying(false),
             })}
@@ -123,7 +119,7 @@ export function CompareReel({ reel, left, right }: { reel: Reel; left: Version; 
             {pane(left, "left")}
             {pane(right, "right")}
           </div>
-          <Timeline at={at} duration={duration} marks={asked.flatMap((c) => (c.start_s === null ? [] : [{ id: c.id, s: c.start_s, done: c.done_in !== null }]))} onSeek={seek} />
+          <Timeline at={at} duration={duration} marks={asked.flatMap((c) => (c.start_s === null ? [] : [{ id: c.id, s: c.start_s, done: c.done_in !== null }]))} onSeek={seek} onHold={hold} />
           <div className="rr-actions">
             <button type="button" className="rr-main" onClick={toggle}>
               {playing ? "Pause both" : "Play both"}

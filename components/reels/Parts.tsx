@@ -1,5 +1,6 @@
-import { useEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
-import type { ReelRow, Stage, Version } from "@/lib/useReels";
+import { useEffect, useRef, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { formatTime } from "@/lib/timecode";
+import { gameName, type ReelRow, type Stage, type Version } from "@/lib/useReels";
 
 /** Line-drawn marks on a 24 unit grid, one stroke width. Always beside the words that say the same. */
 const GLYPHS = {
@@ -21,6 +22,7 @@ const GLYPHS = {
   approved: "M3 3h18v18H3zM7 12.500l3.500 3.500L17 8.500",
   with_friends: "M5 4h6v6H5zM2 21v-7h12v7M15 4h4v6h-4M17 14h5v7",
   compare: "M2 4h8v16H2zM14 4h8v16h-8z",
+  game: "M6 6h12l4 12h-4l-3-4H9l-3 4H2zM9 8v4M7 10h4M15.500 10h2",
   sound: "M3 9h4l6-5v16l-6-5H3zM17 8v8M21 5v14",
 } as const;
 
@@ -43,6 +45,58 @@ export const day = (at: number) => new Date(at * 1000).toLocaleDateString("en-GB
 export const two = (n: number) => String(n).padStart(2, "0");
 /** Devanagari needs its own tracking and line height (and a screen reader its own voice). */
 export const langOf = (text: string) => (/[\u0900-\u097f]/.test(text) ? "hi" : undefined);
+
+/** Which game a reel is of. Nothing at all while that is not known. */
+export function Game({ game }: { game?: string }) {
+  const name = gameName(game);
+  return name ? (
+    <span className="rr-game">
+      <span className="sr-only">Game: </span>
+      <Glyph name="game" />
+      {name}
+    </span>
+  ) : null;
+}
+
+export type Mark = { id: number; s: number; done?: boolean };
+
+/**
+ * The reel's length with a mark per comment or note. The keys and screen readers use a real range input. A pointer is read here
+ * instead: iOS moves a range only by its thumb, never by a touch elsewhere on it, and lets the page scroll away meanwhile.
+ */
+export function Timeline({ at, duration, marks, onSeek, onHold }: { at: number; duration: number; marks: Mark[]; onSeek: (s: number) => void; onHold: (on: boolean) => void }) {
+  const input = useRef<HTMLInputElement>(null);
+  const share = (s: number) => `${Math.min(100, (s / (duration || 1)) * 100)}%`;
+  const follow = (e: PointerEvent<HTMLElement>) => {
+    const { left, width } = e.currentTarget.getBoundingClientRect();
+    onSeek(Math.round(Math.min(1, Math.max(0, (e.clientX - left) / width)) * duration * 10) / 10);
+  };
+  return (
+    <div
+      className="rr-timeline"
+      style={{ "--at": share(at) } as CSSProperties}
+      onPointerDown={(e) => {
+        if (e.button || !e.isPrimary) return;
+        e.currentTarget.setPointerCapture(e.pointerId);
+        onHold(true);
+        follow(e);
+      }}
+      onPointerMove={(e) => e.currentTarget.hasPointerCapture(e.pointerId) && follow(e)}
+      onLostPointerCapture={() => onHold(false)}
+      onMouseDown={(e) => {
+        e.preventDefault(); // selects no text, and leaves the focus where the arrow keys go on from here
+        input.current?.focus({ preventScroll: true });
+      }}
+    >
+      <span aria-hidden>
+        {marks.map((m) => (
+          <i key={m.id} data-done={m.done || undefined} style={{ left: share(m.s) }} />
+        ))}
+      </span>
+      <input ref={input} type="range" min={0} max={duration} step={0.1} value={Math.min(at, duration)} aria-label="Position in the reel" aria-valuetext={formatTime(at)} onChange={(e) => onSeek(Number(e.target.value))} />
+    </div>
+  );
+}
 
 /** The divider between major sections: heading, stripes, stencil label. */
 export function Rule({ title, label }: { title: string; label: string }) {
