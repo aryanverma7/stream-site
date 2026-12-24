@@ -4,7 +4,10 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 
 /** The page API of /reels (stream-backend docs/REELS.md). Times are Unix seconds. */
 export type Note = { start_s: number; text: string };
-export type Rating = { name: string; owner: boolean; score: number; reason: string; would_share: boolean; notes: Note[]; updated_at: number };
+export type Rating = { name: string; owner: boolean; score: number; reason: string; /** Only an owner's may be null: not said. */ would_share: boolean | null; notes: Note[]; updated_at: number };
+/** The owner's remark on one version. `done_in`: the version the pipeline says it is fixed in, null while open. */
+export type OwnerComment = { id: number; version: number; start_s: number | null; text: string; reply: string | null; done_in: number | null };
+export type Verdict = "none" | "changes" | "approved";
 export type Version = {
   version: number;
   duration_s: number;
@@ -18,8 +21,29 @@ export type Version = {
   revealed: boolean;
   average: number | null;
   ratings: Rating[] | null;
+  /** The next three only for the admin, and only from a backend that has the testing stage. */
+  released_at?: number | null;
+  verdict?: Verdict;
+  owner_comments?: OwnerComment[];
 };
-export type Reel = { key: string; title: string; type: string; open: boolean; versions: Version[] };
+export type Reel = { key: string; title: string; type: string; open: boolean; versions: Version[]; reviewers?: string[] };
+export type Stage = "testing" | "changes" | "approved" | "with_friends" | "closed";
+export type NewRating = { key: string; title: string; version: number; name: string; score: number; updated_at: number };
+export type Waiting = { key: string; title: string; version: number; uploaded_at: number };
+export type HomeRow = {
+  key: string;
+  title: string;
+  type: string;
+  version: number;
+  uploaded_at: number;
+  stage: Stage;
+  my_score: number | null;
+  open_comments: number;
+  /** About the newest version friends can see, which may be older than `version`. */
+  friends: { version: number; average: number | null; rated: number; total: number; votes: { name: string; score: number }[]; not_rated: string[] } | null;
+};
+export type Person = { name: string; listed: boolean; given: number; average: number | null; to_rate: number };
+export type Home = { waiting_review: Waiting[]; approved_not_shown: Waiting[]; new_ratings: NewRating[]; seen_up_to: number | null; reels: HomeRow[]; people: Person[] };
 export type ReelRow = {
   key: string;
   title: string;
@@ -49,16 +73,23 @@ export type Draft = {
 };
 export const EMPTY: Draft = { score: null, reason: "", would_share: null, notes: [] };
 
-export type Route = { view: "next" | "list" | "overview" } | { view: "reel"; key: string };
+export type HomeTab = "todo" | "reels" | "friends";
+export type Route = { view: "next" | "list" | "overview" } | { view: "home"; tab: HomeTab } | { view: "reel"; key: string; version?: number; vs?: number; friends?: true };
 
 export function parseHash(hash: string): Route {
-  const reel = hash.match(/^#\/r\/([\w-]+)$/);
-  if (reel) return { view: "reel", key: reel[1] };
+  const reel = hash.match(/^#\/r\/([\w-]+)(?:\/v(\d+)(?:-v(\d+))?)?(\/friends)?$/);
+  if (reel) return { view: "reel", key: reel[1], ...(reel[2] && { version: Number(reel[2]) }), ...(reel[3] && { vs: Number(reel[3]) }), ...(reel[4] && { friends: true }) };
+  if (hash === "#/home/reels") return { view: "home", tab: "reels" };
+  if (hash === "#/home/friends") return { view: "home", tab: "friends" };
+  if (hash === "#/home") return { view: "home", tab: "todo" };
   if (hash === "#/list") return { view: "list" };
   if (hash === "#/overview") return { view: "overview" };
   return { view: "next" };
 }
-export const reelHash = (key: string) => `#/r/${key}`;
+/** One reel; for the owner also one version of it, or two side by side. */
+export const reelHash = (key: string, version?: number, vs?: number) => `#/r/${key}${version ? `/v${version}` : ""}${vs ? `-v${vs}` : ""}`;
+/** The owner's Friends tab of a reel. */
+export const friendsHash = (key: string, version?: number) => `${reelHash(key, version)}/friends`;
 /** GitHub sign-in that comes back to the same place. */
 export const loginHref = () => `/auth/login?next=${encodeURIComponent("/reels" + (typeof window === "undefined" ? "" : window.location.hash))}`;
 
@@ -81,16 +112,17 @@ const onNet = (cb: () => void) => {
 };
 export const useOnline = () => useSyncExternalStore(onNet, () => navigator.onLine, () => true);
 
-type ApiError = Error & { status?: number; kind?: string };
+export type ApiError = Error & { status?: number; kind?: string };
 
 /** An error without a status means no answer: offline, a timeout, or something that is not the backend. */
-export async function reelsApi<T>(path: string, body?: unknown): Promise<T> {
+export async function reelsApi<T>(path: string, body?: unknown, method = body === undefined ? "GET" : "PUT"): Promise<T> {
   const stop = new AbortController();
   const timer = setTimeout(() => stop.abort(), 20_000);
   try {
     const r = await fetch(`/api/reels${path}`, {
       signal: stop.signal,
-      ...(body !== undefined && { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
+      method,
+      ...(body !== undefined && { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
     });
     const data = await r.json().catch(() => null);
     if (r.ok && data) return data as T;
@@ -102,6 +134,8 @@ export async function reelsApi<T>(path: string, body?: unknown): Promise<T> {
 
 export const draftId = (key: string, version: number) => `${key}.${version}`;
 const PREFIX = "reels.draft.";
+/** The owner's unsent comments and scores (lib/useReelOwner.ts). */
+export const OWNER_PREFIX = "reels.owner.";
 
 function readDrafts(username: string): Record<string, Draft> {
   const out: Record<string, Draft> = {};
@@ -124,7 +158,7 @@ function readDrafts(username: string): Record<string, Draft> {
 /** Whether anybody's unsent text is on this device (the signed-out screen says so). */
 export function hasSavedText(): boolean {
   try {
-    return Object.keys(localStorage).some((k) => k.startsWith(PREFIX));
+    return Object.keys(localStorage).some((k) => k.startsWith(PREFIX) || k.startsWith(OWNER_PREFIX));
   } catch {
     return false;
   }
@@ -140,13 +174,15 @@ export function missing(d: Draft): "score" | "reason" | "share" | null {
 export const nextReel = (rows: ReelRow[], except?: string) => rows.find((r) => r.open && r.status !== "done" && r.key !== except);
 export const leftToRate = (rows: ReelRow[]) => rows.filter((r) => r.open && r.status !== "done").length;
 
-const RETRY_MS = 15_000;
+export const RETRY_MS = 15_000;
 const without = <T,>(o: Record<string, T>, id: string) => Object.fromEntries(Object.entries(o).filter(([k]) => k !== id));
 
 /** Everything /reels knows: who is here, the reels, the open one, and the ratings written but not yet sent. */
 export function useReels(openKey: string | null) {
   const [me, setMe] = useState<Me | null>(null);
   const [reels, setReels] = useState<ReelRow[] | null>(null);
+  /** The owner's home; "old" when the backend has none yet, and then the admin gets the pages from before it. */
+  const [home, setHome] = useState<Home | "old" | null>(null);
   const [details, setDetails] = useState<Record<string, Reel | "gone">>({});
   const [unreachable, setUnreachable] = useState(false);
   /** The session ended while the page was open: the screen stays, so nothing written is lost. */
@@ -186,6 +222,7 @@ export function useReels(openKey: string | null) {
       setDrafts(draftsRef.current);
       setDetails({});
       setReels(null);
+      setHome(null);
     }
     meRef.current = next;
     setMe(next);
@@ -224,6 +261,33 @@ export function useReels(openKey: string | null) {
       failed(e);
     }
   }, [failed]);
+
+  const loadHome = useCallback(async () => {
+    try {
+      const got = await reelsApi<Home>("/home");
+      // Ratings already marked seen stay listed until the page is reloaded, so going through them one by one works.
+      const id = (r: NewRating) => `${r.key} ${r.version} ${r.name}`;
+      setHome((before) => {
+        const fresh = new Set(got.new_ratings.map(id));
+        const kept = before && before !== "old" ? before.new_ratings.filter((r) => !fresh.has(id(r))) : [];
+        return { ...got, new_ratings: [...got.new_ratings, ...kept].sort((a, b) => b.updated_at - a.updated_at) };
+      });
+      setUnreachable(false);
+    } catch (e) {
+      const { status } = e as ApiError;
+      if (!status || status >= 500 || status === 401 || status === 403) return failed(e);
+      setHome("old");
+      await loadList();
+    }
+  }, [failed, loadList]);
+
+  /** Puts an answer into the reel on screen without asking for it again. */
+  const patchReel = useCallback((key: string, change: (r: Reel) => Reel) => {
+    setDetails((all) => {
+      const reel = all[key];
+      return !reel || reel === "gone" ? all : { ...all, [key]: change(reel) };
+    });
+  }, []);
 
   /** Sends one queued draft. Safe to repeat: the backend replaces the whole rating, so a retry is never a duplicate. */
   const deliver = useCallback(
@@ -275,16 +339,17 @@ export function useReels(openKey: string | null) {
   }, [deliver]);
 
   const refresh = useCallback(async () => {
+    let now: Me;
     try {
-      const now = await checkMe();
+      now = await checkMe();
       setUnreachable(false);
       if (now.state !== "reviewer" && now.state !== "admin") return;
     } catch {
       return setUnreachable(true);
     }
     flush();
-    await Promise.all([loadList(), openKey ? loadReel(openKey) : null]);
-  }, [checkMe, flush, loadList, loadReel, openKey]);
+    await Promise.all([now.state === "admin" ? loadHome() : loadList(), openKey ? loadReel(openKey) : null]);
+  }, [checkMe, flush, loadHome, loadList, loadReel, openKey]);
 
   // The first load, a reel being opened, the tab coming back, and the connection coming back.
   useEffect(() => {
@@ -331,6 +396,6 @@ export function useReels(openKey: string | null) {
     [setDraft],
   );
 
-  return { me, reels, details, unreachable, ended, drafts, sending, errors, setDraft, send, carry, refresh };
+  return { me, reels, home, loadReel, patchReel, details, unreachable, ended, drafts, sending, errors, setDraft, send, carry, refresh };
 }
 export type ReelsHub = ReturnType<typeof useReels>;

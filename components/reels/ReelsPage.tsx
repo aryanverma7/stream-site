@@ -1,10 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { BusyButton } from "@/components/BusyButton";
 import { formatTime } from "@/lib/timecode";
 import { draftId, hasSavedText, leftToRate, loginHref, nextReel, reelHash, useOnline, useReelRoute, useReels, type ReelRow, type ReelsHub } from "@/lib/useReels";
+import { unsentId, useReelOwner, type ReelOwner, type Unsent } from "@/lib/useReelOwner";
+import { CompareReel } from "./CompareReel";
 import { Overview } from "./Overview";
+import { OwnerHome } from "./OwnerHome";
+import { OwnerReel } from "./OwnerReel";
 import { Glyph, Loader, Message, STATE_WORD, langOf, stateOf, two, type State } from "./Parts";
 import { RateReel } from "./RateReel";
 import "./reels.css";
@@ -189,7 +193,43 @@ function Progress({ reels }: { reels: ReelRow[] }) {
   );
 }
 
-/** /reels: friends watch a reel, score it and say why; the owner also gets the overview. */
+/** What the owner wrote that did not go out, where its reel is not on screen: a link to the reel, or (`gone`) a way to throw it away. */
+function NotSent({ items, titles, gone, drop }: { items: Unsent[]; titles?: Map<string, string>; gone?: boolean; drop: ReelOwner["drop"] }) {
+  return (
+    <ul className="rr-comments" aria-label="Not sent yet">
+      {items.map((u) => {
+        const words = u.kind === "score" ? `Score ${u.score}` : u.text;
+        const title = titles?.get(u.key);
+        return (
+          <li key={unsentId(u)} className="rr-comment" data-unsent>
+            {title && (
+              <p className="rr-hint" lang={langOf(title)}>
+                {title}
+              </p>
+            )}
+            <p className="rr-text" lang={langOf(words)}>
+              {words}
+            </p>
+            <p className="rr-hint">{gone ? "Not sent, and the reel is gone." : u.error ? `Not saved. ${u.error}` : "Not sent yet."}</p>
+            <div className="rr-comment-do">
+              {gone ? (
+                <button type="button" className="rr-ghost" onClick={() => drop(u)}>
+                  Throw it away
+                </button>
+              ) : (
+                <a className="rr-ghost" href={reelHash(u.key, u.version)}>
+                  Open the reel
+                </a>
+              )}
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** /reels: friends watch a reel, score it and say why; the owner reviews every version and decides what they see. */
 export function ReelsPage() {
   const route = useReelRoute();
   const openKey = route.view === "reel" ? route.key : null;
@@ -198,26 +238,42 @@ export function ReelsPage() {
   const [filter, setFilter] = useState<Filter>("all");
   const { me, reels } = hub;
   const inside = me?.state === "reviewer" || me?.state === "admin";
-  const next = reels && nextReel(reels);
+  // An older backend has no home for the owner: then everything is as it was before there was one.
+  const ownerHome = me?.state === "admin" && hub.home !== "old" ? hub.home : null;
+  const isOwner = me?.state === "admin" && hub.home !== "old";
+  const owner = useReelOwner(hub, isOwner);
+  const next = !isOwner && reels && nextReel(reels);
+  const landing = route.view === "next" || route.view === "home";
 
-  // No address of its own: land on the first reel not rated yet (Back skips this hop).
+  // No address of its own: land on the first reel not rated yet (Back skips this hop). The owner lands on Home.
   useEffect(() => {
-    if (inside && route.view === "next" && next) window.location.replace(reelHash(next.key));
-  }, [inside, route.view, next]);
+    if (inside && landing && next) window.location.replace(reelHash(next.key));
+  }, [inside, landing, next]);
 
-  // A new screen starts at its top with its heading focused, so a screen reader hears where it is.
-  const place = `${me?.state ?? ""} ${route.view} ${openKey ?? ""}`;
+  // A new screen starts at its top with its heading focused, so a screen reader hears where it is. In the same step as it is
+  // drawn: a moment later it could take the focus from somebody who has already moved on.
+  const versus = route.view === "reel" ? (route.vs ?? "") : "";
+  const place = `${me?.state ?? ""} ${isOwner && !openKey ? "home" : route.view} ${openKey ?? ""} ${versus && "compare"}`;
   const was = useRef("");
   const root = useRef<HTMLDivElement>(null);
-  const drawn = !!me && (!inside || (openKey ? !!hub.details[openKey] : !!reels));
-  useEffect(() => {
+  /** The last click was on a tab: the Compare tab is a screen of its own, and the focus stays on the tabs there too. */
+  const tabbed = useRef(false);
+  const drawn = !!me && (!inside || (openKey ? !!hub.details[openKey] : !!reels || !!ownerHome));
+  useLayoutEffect(() => {
     if (!drawn || was.current === place) return;
     const first = !was.current;
     was.current = place;
+    const byTab = tabbed.current;
+    tabbed.current = false;
     if (first) return;
     window.scrollTo(0, 0);
-    root.current?.querySelector<HTMLElement>("h1")?.focus({ preventScroll: true });
+    const target = (byTab && root.current?.querySelector<HTMLElement>("[role=tab][aria-selected=true]")) || root.current?.querySelector<HTMLElement>("h1");
+    target?.focus({ preventScroll: true });
   }, [drawn, place]);
+
+  // not what is only just on its way, nor a comment with nothing in it
+  const left = Object.values(owner.unsent).filter((u) => (!u.queued || u.tried) && (u.kind === "score" || u.text.trim()));
+  const leftHere = left.filter((u) => u.key === openKey);
 
   let body: ReactNode;
   const loader = <Loader label="Loading the reels" />;
@@ -234,19 +290,30 @@ export function ReelsPage() {
   else if (me.state === "signed_out") body = <SignedOut ended={false} />;
   else if (me.state === "not_listed") body = <NotListed username={me.username} refresh={hub.refresh} />;
   else if (hub.ended && !(detail && detail !== "gone")) body = <SignedOut ended />;
+  else if (isOwner && !openKey) body = ownerHome ? <OwnerHome home={ownerHome} tab={route.view === "home" ? route.tab : "todo"} /> : hub.unreachable ? cannotReach : loader;
   else if (route.view === "overview" && me.state === "admin") body = <Overview />;
   else if (openKey) {
     if (detail === "gone")
       body = (
         <Message title="Reel not found" tag="Wrong link" tone="closed">
           <p className="rr-lead">This reel was taken down, or the link is wrong.</p>
+          {isOwner && leftHere.length > 0 && <NotSent items={leftHere} gone drop={owner.drop} />}
           <a className="rr-main" href="#/">
-            Go to the next reel
+            {isOwner ? "Go to home" : "Go to the next reel"}
             <Glyph name="arrow" />
           </a>
         </Message>
       );
-    else if (detail) body = <RateReel key={openKey} reel={detail} hub={hub} />;
+    else if (detail && me.state === "admin" && detail.versions[0].released_at !== undefined) {
+      const { version, vs, friends } = route as { version?: number; vs?: number; friends?: true };
+      const [left, right] = [version, vs].map((n) => detail.versions.find((v) => v.version === n));
+      body =
+        left && right && left !== right ? (
+          <CompareReel key={openKey} reel={detail} left={left} right={right} />
+        ) : (
+          <OwnerReel key={openKey} reel={detail} hub={hub} owner={owner} version={version} friends={!!friends} />
+        );
+    } else if (detail) body = <RateReel key={openKey} reel={detail} hub={hub} />;
     else body = hub.unreachable ? cannotReach : loader;
   } else if (!reels) body = hub.unreachable ? cannotReach : loader;
   else if (reels.length === 0)
@@ -258,7 +325,7 @@ export function ReelsPage() {
         </BusyButton>
       </Message>
     );
-  else if (route.view === "next")
+  else if (landing)
     body = next ? (
       loader
     ) : (
@@ -273,10 +340,16 @@ export function ReelsPage() {
   else body = <List reels={reels} drafts={hub.drafts} filter={filter} setFilter={setFilter} />;
 
   return (
-    <div className="rr" ref={root}>
+    <div
+      className="rr"
+      ref={root}
+      onClickCapture={(e) => {
+        tabbed.current = !!(e.target as Element).closest("[role=tab]");
+      }}
+    >
       {inside && (
         <header className="rr-top">
-          <a href="#/" className="rr-mark" aria-label="Reel ratings, next reel">
+          <a href="#/" className="rr-mark" aria-label={isOwner ? "Reel ratings, home" : "Reel ratings, next reel"}>
             <Glyph name="to_do" />
             Reel ratings
           </a>
@@ -284,16 +357,23 @@ export function ReelsPage() {
             <span className="rr-k">Signed in as</span>
             <strong className="rr-name">{me.username}</strong>
           </p>
-          {reels && <Progress reels={reels} />}
+          {!isOwner && reels && <Progress reels={reels} />}
           <nav aria-label="Reel ratings">
-            {me.state === "admin" && (
+            {isOwner && (
+              <a href="#/home" aria-current={openKey ? undefined : "page"}>
+                Home
+              </a>
+            )}
+            {!isOwner && me.state === "admin" && (
               <a href="#/overview" aria-current={route.view === "overview" ? "page" : undefined}>
                 Overview
               </a>
             )}
-            <a href="#/list" aria-current={route.view === "list" ? "page" : undefined}>
-              All reels
-            </a>
+            {!isOwner && (
+              <a href="#/list" aria-current={route.view === "list" ? "page" : undefined}>
+                All reels
+              </a>
+            )}
             {!hub.ended && (
               <button type="button" className="rr-out" onClick={() => void signOut()}>
                 Sign out
@@ -302,10 +382,15 @@ export function ReelsPage() {
           </nav>
         </header>
       )}
-      {inside && !online && (
+      {inside && (!online || owner.unstored) && (
         <p role="status" className="rr-offline">
-          You are offline. Keep writing, it is saved on this device.
+          {owner.unstored ? "This device has no room to keep what you wrote. Do not close this page until it is sent." : "You are offline. Keep writing, it is saved on this device."}
         </p>
+      )}
+      {ownerHome && !openKey && !hub.ended && left.length > 0 && (
+        <section className="rr-page" style={{ paddingBottom: "1.5rem" }} aria-label="Not sent yet">
+          <NotSent items={left} titles={new Map(ownerHome.reels.map((r) => [r.key, r.title]))} drop={owner.drop} />
+        </section>
       )}
       {body}
       {/* the same two things, where a small screen has no room for them in the header */}

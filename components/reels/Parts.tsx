@@ -1,5 +1,5 @@
-import type { ReactNode } from "react";
-import type { ReelRow } from "@/lib/useReels";
+import { useEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
+import type { ReelRow, Stage, Version } from "@/lib/useReels";
 
 /** Line-drawn marks on a 24 unit grid, one stroke width. Always beside the words that say the same. */
 const GLYPHS = {
@@ -16,6 +16,12 @@ const GLYPHS = {
   cross: "M5 5l14 14M19 5L5 19",
   play: "M6 3v18l14-9z",
   pause: "M7 3v18M17 3v18",
+  testing: "M8 2h8M10 2v7L4 21h16L14 9V2M7 15h10",
+  changes: "M3 21v-5L16 3l5 5L8 21zM13 6l5 5",
+  approved: "M3 3h18v18H3zM7 12.500l3.500 3.500L17 8.500",
+  with_friends: "M5 4h6v6H5zM2 21v-7h12v7M15 4h4v6h-4M17 14h5v7",
+  compare: "M2 4h8v16H2zM14 4h8v16h-8z",
+  sound: "M3 9h4l6-5v16l-6-5H3zM17 8v8M21 5v14",
 } as const;
 
 export function Glyph({ name }: { name: keyof typeof GLYPHS }) {
@@ -29,6 +35,10 @@ export function Glyph({ name }: { name: keyof typeof GLYPHS }) {
 export type State = ReelRow["status"] | "closed";
 export const STATE_WORD: Record<State, string> = { to_do: "To rate", new_version: "New version", done: "Rated", closed: "Closed" };
 export const stateOf = (r: ReelRow): State => (r.open ? r.status : "closed");
+
+export const STAGE_WORD: Record<Stage, string> = { testing: "Testing", changes: "Changes asked", approved: "Good to go", with_friends: "With friends", closed: "Closed" };
+export const stageOf = (v: Version, open = true): Stage => (!open ? "closed" : v.released_at ? "with_friends" : v.verdict === "changes" || v.verdict === "approved" ? v.verdict : "testing");
+export const day = (at: number) => new Date(at * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 
 export const two = (n: number) => String(n).padStart(2, "0");
 /** Devanagari needs its own tracking and line height (and a screen reader its own voice). */
@@ -46,6 +56,40 @@ export function Rule({ title, label }: { title: string; label: string }) {
     </div>
   );
 }
+
+const PANEL = "rr-panel";
+type Tab= { id: string; href: string; label: ReactNode };
+
+/** The owner's tabs. Each is an address, so reload and Back keep it; the panel is the element with id PANEL. */
+export function Tabs({ label, tabs, current }: { label: string; tabs: Tab[]; current: string }) {
+  const list = useRef<HTMLDivElement>(null);
+  const before = useRef(current); // on arrival nothing happens here: then the page puts the focus on its heading
+  // Arrow keys and Back change the tab while the focus is on another one, or on something that went away with its panel.
+  useEffect(() => {
+    if (before.current === current) return;
+    before.current = current;
+    const at = document.activeElement;
+    if (at === document.body || list.current?.contains(at)) list.current?.querySelector<HTMLElement>("[aria-selected=true]")?.focus({ preventScroll: true });
+  }, [current]);
+  const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
+    const all = [...e.currentTarget.querySelectorAll<HTMLElement>("[role=tab]")];
+    const i = all.indexOf(e.target as HTMLElement);
+    const to = { ArrowRight: (i + 1) % all.length, ArrowLeft: (i - 1 + all.length) % all.length, Home: 0, End: all.length - 1, " ": i }[e.key];
+    if (to === undefined || e.altKey || e.ctrlKey || e.metaKey) return; // Alt and an arrow is the browser's Back
+    e.preventDefault();
+    all[to].click();
+  };
+  return (
+    <div ref={list} role="tablist" aria-label={label} className="rr-tabs" onKeyDown={onKeyDown}>
+      {tabs.map((t) => (
+        <a key={t.id} id={`rr-tab-${t.id}`} role="tab" href={t.href} aria-selected={t.id === current} aria-controls={t.id === current ? PANEL : undefined} tabIndex={t.id === current ? 0 : -1}>
+          {t.label}
+        </a>
+      ))}
+    </div>
+  );
+}
+export const panelProps = (current: string) => ({ id: PANEL, role: "tabpanel", "aria-labelledby": `rr-tab-${current}` });
 
 /** Waiting: four calibration marks light up in turn. Still under reduced motion. */
 export function Loader({ label }: { label: string }) {

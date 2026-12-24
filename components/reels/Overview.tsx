@@ -15,7 +15,7 @@ function VersionFeedback({ v }: { v: OverviewVersion }) {
   return <Sheet ratings={[...v.ratings].sort((a, b) => a.score - b.score)} average={v.average} rated={v.rated} total={v.total} duration={v.duration_s} />;
 }
 
-/** The owner's view: every reel with its average, who said what (lowest score first), notes by time, who is missing. */
+/** The owner's view on a backend without the testing stage (OwnerHome replaces it): every reel with its average, who said what (lowest score first), notes by time, who is missing. */
 export function Overview() {
   const [reels, setReels] = useState<OverviewReel[] | null>(null);
   const [error, setError] = useState<string | null>(null);
