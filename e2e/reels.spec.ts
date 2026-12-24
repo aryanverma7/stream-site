@@ -17,14 +17,16 @@ const LONG = "The first three seconds are great because you see the enemy at onc
 
 type Rating = { name: string; owner: boolean; score: number; reason: string; would_share: boolean; notes: { start_s: number; text: string }[]; updated_at: number };
 type Ver = { version: number; what_changed: string; ratings: Rating[] };
-type R = { key: string; title: string; type: string; open: boolean; versions: Ver[] };
+type R = { key: string; title: string; type: string; game?: string; open: boolean; versions: Ver[] };
 const rating = (name: string, score: number, reason: string, more: Partial<Rating> = {}): Rating => ({ name, owner: false, score, reason, would_share: score > 5, notes: [], updated_at: 1798000000, ...more });
 const others = () => [
   rating("bela", 6, "Slow start, strong end.", { notes: [{ start_s: 4, text: "Nothing happens here yet" }] }),
   rating(LONG_NAME, 9, LONG, { notes: [{ start_s: 21.5, text: "Best moment" }] }),
   rating("chen", 3, HINDI, { notes: [{ start_s: 12, text: "यहाँ आवाज़ कम है" }] }),
 ];
-const reel = (n: number, title: string, more: Partial<R> = {}): R => ({ key: `vod_${n}`, title, type: "valorant", open: true, versions: [{ version: 1, what_changed: "", ratings: others() }], ...more });
+/** By number: the third is not known, and the sixth and later are left out as an older backend does. */
+const GAMES = [undefined, "valorant", "gta_6", "", "counter_strike_2", "deadlock"];
+const reel = (n: number, title: string, more: Partial<R> = {}): R => ({ key: `vod_${n}`, title, type: "clutch", game: GAMES[n], open: true, versions: [{ version: 1, what_changed: "", ratings: others() }], ...more });
 const mixed = (me: string): R[] => [
   reel(1, "Clutch on Ascent"),
   reel(2, "One versus four with a pistol and no armour, and then the longest title anybody will ever type for a short reel"),
@@ -167,7 +169,7 @@ class OwnerHub extends Hub {
         const shown = f && this.full(r, f);
         const gave = f?.ratings.filter((x) => !x.owner) ?? [];
         return {
-          key: r.key, title: r.title, type: r.type, open: r.open, created_at: i, version: v.version, uploaded_at: 1798000000 + i * 86400, verdict: v.verdict, released_at: v.released_at,
+          key: r.key, title: r.title, type: r.type, game: r.game, open: r.open, created_at: i, version: v.version, uploaded_at: 1798000000 + i * 86400, verdict: v.verdict, released_at: v.released_at,
           stage: !r.open ? "closed" : v.released_at ? "with_friends" : v.verdict === "none" ? "testing" : v.verdict,
           my_score: v.ratings.find((x) => x.owner)?.score ?? null, open_comments: this.vers(r).flatMap((x) => x.owner_comments).filter((c) => c.done_in === null).length,
           friends: shown ? { version: shown.version, average: shown.average, rated: shown.rated, total: 5, votes: gave.map(({ name, score }) => ({ name, score })), not_rated: this.people.filter((p) => !gave.some((x) => x.name === p)) } : null,
@@ -1132,6 +1134,199 @@ test.describe("touch", () => {
     await expect(page.getByRole("heading", { level: 1 })).toContainText("One versus four");
     await expect(send(page)).toHaveCSS("background-color", lime);
   });
+});
+
+/** A finger on the timeline, at shares of its width. Real touches in Chromium; the others have no way to send a moving one. */
+async function finger(page: Page) {
+  const bar = page.locator(".rr-timeline");
+  await bar.scrollIntoViewIfNeeded();
+  const box = (await bar.boundingBox())!;
+  const real = test.info().project.name === "chromium" ? await page.context().newCDPSession(page) : null;
+  if (!real)
+    await bar.evaluate((el) => {
+      let captured = false;
+      Object.assign(el, {
+        setPointerCapture: () => (captured = true),
+        hasPointerCapture: () => captured,
+        releasePointerCapture: () => (captured = false),
+      });
+    });
+  const point = async (type: "Start" | "Move" | "End", share = 0, dy = 0) => {
+    const [x, y] = [box.x + box.width * share, box.y + box.height / 2 + dy];
+    if (real) return real.send("Input.dispatchTouchEvent", { type: `touch${type}`, touchPoints: type === "End" ? [] : [{ x, y }] });
+    await bar.evaluate(
+      (el, [type, x, y]) => {
+        const name = { Start: "pointerdown", Move: "pointermove", End: "lostpointercapture" }[type as "Start"];
+        if (type === "End") el.releasePointerCapture(9);
+        el.dispatchEvent(new PointerEvent(name, { bubbles: true, pointerId: 9, pointerType: "touch", isPrimary: true, clientX: x, clientY: y }));
+      },
+      [type, x, y] as const,
+    );
+  };
+  return { down: (share: number) => point("Start", share), move: (share: number, dy = 0) => point("Move", share, dy), up: () => point("End") };
+}
+const position = (page: Page) => page.getByRole("slider", { name: "Position in the reel" });
+const off = async (page: Page, s: number) => Math.abs(Number(await position(page).inputValue()) - s);
+/** The thumb follows within a moment (the drawing comes with the next frame). */
+const shows = (page: Page, s: number) => expect.poll(() => off(page, s), { message: `the thumb is at ${s}`, intervals: [10], timeout: 1000 }).toBeLessThan(0.3);
+const times = (page: Page) => page.locator("video").evaluateAll((all) => all.map((v) => (v as HTMLVideoElement).currentTime));
+const lands = (page: Page, s: number) => expect.poll(async () => Math.max(...(await times(page)).map((t) => Math.abs(t - s)))).toBeLessThan(0.3);
+/** Counts the jumps asked of a video while it was still busy with the one before. */
+const countPiled = (page: Page) =>
+  page.addInitScript(() => {
+    const own = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, "currentTime")!;
+    const w = window as unknown as { piled: number; jumps: number };
+    w.piled = w.jumps = 0;
+    Object.defineProperty(HTMLMediaElement.prototype, "currentTime", {
+      ...own,
+      set(this: HTMLMediaElement, s: number) {
+        w.jumps++;
+        if (this.seeking) w.piled++;
+        own.set!.call(this, s);
+      },
+    });
+  });
+
+test.describe("timeline by touch", () => {
+  test.use({ viewport: { width: 390, height: 700 }, hasTouch: true });
+
+  test("drag before the first play, on both views", async ({ page, hub }) => {
+    await countPiled(page);
+    for (const key of ["vod_1", "vod_5"]) {
+      await open(page, hub, `#/r/${key}`);
+      await expect(position(page)).toBeVisible();
+      const bar = page.locator(".rr-timeline");
+      expect((await bar.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      await expect(bar).toHaveCSS("touch-action", "none");
+      const f = await finger(page);
+      const top = await page.evaluate(() => scrollY);
+      await page.evaluate(() => Object.assign(window, { piled: 0 }));
+      await f.down(0.1);
+      await shows(page, 3);
+      for (let i = 2; i <= 16; i++) {
+        await f.move(i / 20, -i * 8); // wanders up, as a thumb does
+        await shows(page, i * 1.5);
+      }
+      expect(await page.evaluate(() => (window as unknown as { piled: number }).piled), "no jump before the last one landed").toBe(0);
+      await f.up();
+      await lands(page, 24);
+      await shows(page, 24);
+      expect(await page.evaluate(() => scrollY), "the page stays").toBe(top);
+      expect(await page.locator("video").evaluate((v: HTMLVideoElement) => v.paused)).toBe(true);
+      await page.getByRole("button", { name: "Play", exact: true }).click();
+      await expect.poll(async () => (await times(page))[0]).toBeGreaterThan(24.2);
+      expect((await times(page))[0]).toBeLessThan(29.9);
+    }
+  });
+
+  test("a tap jumps, a finger that rests holds the reel, and it plays on after", async ({ page, hub }) => {
+    await open(page, hub, "#/r/vod_1");
+    const box = (await page.locator(".rr-timeline").boundingBox())!;
+    await page.touchscreen.tap(box.x + box.width / 2, box.y + 20);
+    await lands(page, 15);
+    await page.getByRole("button", { name: "Play", exact: true }).click();
+    await expect.poll(async () => (await times(page))[0]).toBeGreaterThan(15.3);
+    const f = await finger(page);
+    await f.down(0.5);
+    await f.move(0.2);
+    await shows(page, 6);
+    for (let i = 0; i < 12; i++) {
+      expect(await off(page, 6), "and stays under the finger").toBeLessThan(0.1);
+      await page.waitForTimeout(60);
+    }
+    await f.up();
+    await expect.poll(async () => (await times(page))[0]).toBeGreaterThan(6.3);
+    expect((await times(page))[0]).toBeLessThan(14);
+  });
+
+  test("owner: the review and the comparison drag too", async ({ page, own }) => {
+    for (const at of ["#/r/vod_1", "#/r/vod_1/v2-v3"]) {
+      await open(page, own, at);
+      await expect(position(page)).toBeVisible();
+      const f = await finger(page);
+      await f.down(0.2);
+      for (let i = 3; i <= 14; i++) {
+        await f.move(i / 20);
+        await shows(page, i * 1.5);
+      }
+      await f.up();
+      await lands(page, 21);
+    }
+  });
+});
+
+test("timeline by mouse and by keys, with my notes on it", async ({ page, hub }) => {
+  await open(page, hub, "#/r/vod_5");
+  await expect(page.locator(".rr-timeline i")).toHaveCount(1); // rated: the note that was sent
+  await open(page, hub, "#/r/vod_1");
+  await expect(position(page)).toBeVisible();
+  await expect(page.locator(".rr-timeline i")).toHaveCount(0);
+  const box = (await page.locator(".rr-timeline").boundingBox())!;
+  const to = (share: number, dy = 20) => page.mouse.move(box.x + box.width * share, box.y + dy);
+  await to(0.1);
+  await page.mouse.down();
+  await to(0.4, -80);
+  await shows(page, 12);
+  await to(1.2);
+  await shows(page, 30);
+  await to(0.5);
+  await page.mouse.up();
+  await to(0.9);
+  await shows(page, 15);
+  await lands(page, 15);
+  await expect(position(page)).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await shows(page, 15.1);
+  await page.keyboard.press("Home");
+  await lands(page, 0);
+  await page.keyboard.press("End");
+  await expect(position(page)).toHaveAttribute("aria-valuetext", "0:30");
+  await position(page).fill("12.3");
+  await page.getByRole("button", { name: "Add a note at 0:12" }).click();
+  await expect(page.locator(".rr-timeline i")).toHaveCount(1);
+  expect(await page.locator(".rr-timeline i").getAttribute("style")).toContain("left: 41%");
+});
+
+test("the game stands on every card, reel and row, and nothing where it is not known", async ({ page, hub, own }) => {
+  const names = ["Valorant", "GTA 6", null, "counter strike 2", "Deadlock", null];
+  const shot = async (name: string, width: number) => {
+    if (test.info().project.name === "chromium") await page.screenshot({ path: path.join(__dirname, "..", "screenshots", "reels-game", `${name}-${width}.png`), fullPage: name !== "reel" });
+  };
+  for (const [width, height] of [[360, 740], [390, 844], [768, 1024], [1440, 900]]) {
+    await page.setViewportSize({ width, height });
+    await open(page, hub, "#/list");
+    await expect(page.locator(".rr-card")).toHaveCount(6);
+    for (const [i, name] of names.entries()) {
+      const game = page.locator(`.rr-card[href="#/r/vod_${i + 1}"] .rr-game`);
+      if (name) await expect(game).toHaveText(`Game: ${name}`);
+      else await expect(game).toHaveCount(0);
+    }
+    await sound(page, "game-list");
+    await shot("list", width);
+    await open(page, hub, "#/r/vod_3");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("आखिरी");
+    await expect(page.locator(".rr-game")).toHaveCount(0);
+    await open(page, hub, "#/r/vod_1");
+    await expect(page.locator(".rr-reel-head .rr-game")).toHaveText("Game: Valorant");
+    await position(page).fill("9");
+    await lands(page, 9);
+    await expect(page.locator(".rr-timeline"), "the timeline is on the first screen").toBeInViewport({ ratio: 1 });
+    await position(page).blur();
+    await sound(page, "game-reel");
+    await shot("reel", width);
+    await open(page, own, "#/home/reels");
+    await expect(page.locator(".rr-row")).toHaveCount(6);
+    await expect(page.locator(".rr-row .rr-game")).toHaveText(["Game: Deadlock", "Game: counter strike 2", "Game: GTA 6", "Game: Valorant"]);
+    await shot("owner-reels", width);
+    await open(page, own, "#/home");
+    await expect(page.locator(".rr-queue .rr-game")).toHaveText(["Game: Valorant", "Game: GTA 6"]);
+    await shot("owner-home", width);
+    await open(page, own, "#/r/vod_1");
+    await expect(page.locator(".rr-reel-head .rr-game")).toHaveText("Game: Valorant");
+    await position(page).fill("9");
+    await lands(page, 9);
+    await shot("owner-reel", width);
+  }
 });
 
 test("no connection: the text stays, goes out by itself, and is never doubled", async ({ page, context, hub }) => {

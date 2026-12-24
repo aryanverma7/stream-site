@@ -2,7 +2,7 @@
 
 import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { friendsHash, reelHash, reelsApi, type Home, type HomeRow, type HomeTab, type Person, type Stage, type Waiting } from "@/lib/useReels";
-import { Glyph, STAGE_WORD, Tabs, day, langOf, panelProps, two } from "./Parts";
+import { Game, Glyph, STAGE_WORD, Tabs, day, langOf, panelProps, two } from "./Parts";
 
 const STAGES = Object.keys(STAGE_WORD) as Stage[];
 const SORTS = { newest: "Newest", average: "Best average" };
@@ -40,19 +40,25 @@ function Queue({ title, tone, items }: { title: string; tone: string; items: Ite
   );
 }
 
-const waitingItem = (w: Waiting): Item => ({
+const waitingItem = (w: Waiting, game?: string): Item => ({
   id: w.key,
   href: reelHash(w.key),
-  name: <span lang={langOf(w.title)}>{w.title}</span>,
+  name: (
+    <>
+      <Game game={game} />
+      <span lang={langOf(w.title)}>{w.title}</span>
+    </>
+  ),
   end: `V${w.version} / ${day(w.uploaded_at)}`,
 });
 
 function Todo({ home }: { home: Home }) {
   const { waiting_review: waiting, approved_not_shown: approved, new_ratings: ratings } = home;
+  const items = (list: Waiting[]) => list.map((w) => waitingItem(w, home.reels.find((r) => r.key === w.key)?.game));
   const main = waiting[0] ?? approved[0];
   const queues = [
-    { title: "Waiting for my review", none: "Nothing to review.", tone: "testing", items: waiting.map(waitingItem) },
-    { title: "Good to go, friends cannot see it yet", none: "Nothing held back.", tone: "approved", items: approved.map(waitingItem) },
+    { title: "Waiting for my review", none: "Nothing to review.", tone: "testing", items: items(waiting) },
+    { title: "Good to go, friends cannot see it yet", none: "Nothing held back.", tone: "approved", items: items(approved) },
     {
       title: "New votes from friends",
       none: "No new votes.",
@@ -104,8 +110,9 @@ function Row({ r, n }: { r: HomeRow; n: number }) {
           <Glyph name={r.stage} />
           {STAGE_WORD[r.stage]}
         </span>
-        <span className="rr-row-title" title={r.title} lang={langOf(r.title)}>
-          {r.title}
+        <span className="rr-row-title" title={r.title}>
+          <Game game={r.game} />
+          <span lang={langOf(r.title)}>{r.title}</span>
         </span>
         <span className="rr-row-open">{r.open_comments > 0 && plural(r.open_comments, "open comment")}</span>
         <span className="rr-row-nums">

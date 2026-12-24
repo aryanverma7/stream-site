@@ -1,10 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { PlaybackBar, playbackProblem } from "@/components/editor/PlaybackBar";
 import { formatTime } from "@/lib/timecode";
 import { EMPTY, draftId, leftToRate, loginHref, missing, nextReel, reelHash, type Draft, type Reel, type ReelsHub, type Version } from "@/lib/useReels";
-import { Glyph, Rule, STATE_WORD, langOf, two, type State } from "./Parts";
+import { useSeek } from "@/lib/useSeek";
+import { Game, Glyph, Rule, STATE_WORD, Timeline, langOf, two, type State } from "./Parts";
 import { Sheet, TimeChip } from "./Ratings";
 
 const NEEDS = {
@@ -89,7 +90,7 @@ export function Player({
       Load it again
     </button>
   ) : (
-    <button type="button" className="rr-playbar" onClick={toggle} style={{ "--at": `${Math.min(100, (at / (v.duration_s || 1)) * 100)}%` } as CSSProperties}>
+    <button type="button" className="rr-playbar" onClick={toggle}>
       <Glyph name={playing ? "pause" : "play"} />
       {playing ? (buffering ? "Loading" : "Pause") : "Play"}
       <span aria-hidden className="rr-strip-end">
@@ -201,11 +202,11 @@ export function RateReel({ reel, hub }: { reel: Reel; hub: ReelsHub }) {
   const d = saved ?? EMPTY;
   const { setDraft, carry, send: hubSend } = hub;
   const sending = !!hub.sending[id];
-  const [at, setAt] = useState(0);
   /** The note just added takes the focus; one restored from storage must not. */
   const [fresh, setFresh] = useState<number | null>(null);
   const [problem, setProblem] = useState<keyof typeof NEEDS | null>(null);
   const video = useRef<HTMLVideoElement>(null);
+  const { at, now, seek, hold, onTime, reset } = useSeek(() => video.current);
   const form = useRef<HTMLFormElement>(null);
   const result = useRef<HTMLHeadingElement>(null);
   const rating = reel.open && !replaced && (!v.mine || !!saved);
@@ -227,17 +228,13 @@ export function RateReel({ reel, hub }: { reel: Reel; hub: ReelsHub }) {
     setProblem(null);
     setDraft(id, { ...d, ...change, queued: false });
   };
-  const seek = useCallback((s: number) => {
-    const el = video.current;
-    if (!el) return;
-    el.currentTime = s;
-    el.play().catch(() => null);
-    el.scrollIntoView({ block: "nearest" });
-  }, []);
+  const play = (s: number) => {
+    seek(s, true);
+    video.current?.scrollIntoView({ block: "nearest" });
+  };
   const addNote = () => {
-    const el = video.current;
-    el?.pause();
-    const s = Math.min(Math.floor((el?.currentTime ?? 0) * 10) / 10, v.duration_s);
+    video.current?.pause();
+    const s = Math.min(Math.floor(now() * 10) / 10, v.duration_s);
     setFresh(d.notes.length);
     edit({ notes: [...d.notes, { start_s: s, text: "" }] });
   };
@@ -283,6 +280,7 @@ export function RateReel({ reel, hub }: { reel: Reel; hub: ReelsHub }) {
             )}
           </span>
         </p>
+        <Game game={reel.game} />
         <h1 tabIndex={-1} className="rr-title" data-long={reel.title.length > 60 || undefined} lang={langOf(reel.title)}>
           {reel.title}
         </h1>
@@ -299,7 +297,9 @@ export function RateReel({ reel, hub }: { reel: Reel; hub: ReelsHub }) {
       </div>
 
       <div className="rr-stage">
-        <Player key={v.version} v={v} title={reel.title} video={video} at={at} onTime={(s) => setAt(Math.floor(s))} onRetry={hub.refresh} />
+        <Player key={v.version} v={v} title={reel.title} video={video} at={at} onTime={onTime} onRetry={hub.refresh}>
+          <Timeline at={at} duration={v.duration_s} marks={((rating ? d : v.mine)?.notes ?? []).map((n, id) => ({ id, s: n.start_s }))} onSeek={seek} onHold={hold} />
+        </Player>
       </div>
 
       <div className="rr-side">
@@ -312,7 +312,7 @@ export function RateReel({ reel, hub }: { reel: Reel; hub: ReelsHub }) {
               className="rr-main"
               onClick={() => {
                 setSeen(newest.version);
-                setAt(0);
+                reset(0);
                 window.scrollTo(0, 0);
               }}
             >
@@ -399,7 +399,7 @@ export function RateReel({ reel, hub }: { reel: Reel; hub: ReelsHub }) {
                 </h2>
                 {d.notes.map((n, i) => (
                   <div key={i} className="rr-note">
-                    <TimeChip s={n.start_s} onSeek={seek} />
+                    <TimeChip s={n.start_s} onSeek={play} />
                     <input
                       className="rr-input"
                       autoFocus={fresh === i}
@@ -500,7 +500,7 @@ export function RateReel({ reel, hub }: { reel: Reel; hub: ReelsHub }) {
         {v.revealed ? (
           <section aria-label="What everyone said" className="rr-stack">
             <Rule title="What everyone said" label={`Ratings // ${two(all.length)}`} />
-            <Sheet ratings={all} me={v.mine} average={v.average} rated={v.rated} total={v.total} duration={v.duration_s} onSeek={seek} />
+            <Sheet ratings={all} me={v.mine} average={v.average} rated={v.rated} total={v.total} duration={v.duration_s} onSeek={play} />
             {!v.ratings?.length && <p className="rr-hint">Nobody else yet. Their ratings show up here.</p>}
           </section>
         ) : (
