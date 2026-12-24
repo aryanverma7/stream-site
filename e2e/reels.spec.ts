@@ -1341,7 +1341,7 @@ test("signed in but the reels do not load: no stand-in progress over No answer, 
   await expect(page.locator(".rr-progress")).toContainText("1 / 5 rated");
 });
 
-test("no connection: the text stays,goes out by itself, and is never doubled", async ({ page, context, hub }) => {
+test("no connection: the text stays, goes out by itself, and is never doubled", async ({ page, context, hub }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page, hub, "#/r/vod_1");
   await expect(page.locator("video")).toBeVisible();
