@@ -359,6 +359,10 @@ button.rr-time:is(:active, :focus-visible) { background: var(--fg); color: var(-
 .rr-frame { position: relative; min-height: 0; aspect-ratio: var(--ar); border: 1px solid var(--dim); background: var(--plus) 50% 50% no-repeat #000; }
 .rr-frame video { display: block; width: 100%; height: 100%; object-fit: contain; }
 .rr-frame video:focus-visible { outline-offset: 2px !important; }
+/* Browsers draw a spinner or a play disc of their own. Unseen while the marks are up (before the first frame, all of the <video>),
+   but still there for the keys and screen readers. Fullscreen has no marks, so there they stay. */
+.rr-frame[data-first] video:not(:fullscreen) { opacity: 0; }
+.rr-frame[aria-busy="true"] video:not(:fullscreen)::-webkit-media-controls { opacity: 0; }
 .rr-broken { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; gap: 0.625rem; padding: 1rem; background: var(--red); color: var(--ink); font-weight: 500; }
 .rr-broken .rr-glyph { width: 2.5rem; height: 2.5rem; }
 .rr-broken .rr-title { font-size: 1.5rem; }

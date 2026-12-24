@@ -1466,6 +1466,7 @@ for (const [width, height] of [[390, 844], [768, 1024], [1440, 900]] as const) {
 
     test("video: first frame, buffering, never while paused", async ({ page, hub, own }) => {
       const marks = page.locator(".rr-buffer");
+      const frame = page.locator(".rr-frame").first();
       const run = async (name: string, of: Hub, hash: string, play: string) => {
         const go = await hold(page, "**/video");
         await page.goto("about:blank");
@@ -1473,6 +1474,14 @@ for (const [width, height] of [[390, 844], [768, 1024], [1440, 900]] as const) {
         await expect(marks.first()).toBeVisible();
         await page.waitForTimeout(700);
         if (test.info().project.name === "chromium") await page.screenshot({ path: path.join(__dirname, "..", "screenshots", "reels-loading", `video-${name}-${width}.png`) });
+        // nothing of the browser's own beside the marks: the box looks the same without its <video>
+        const only = async (css: string) => {
+          const style = await page.addStyleTag({ content: `.rr-buffer { visibility: hidden; } ${css}` });
+          const png = await frame.screenshot({ path: test.info().outputPath(`${name}-${css ? "without" : "with"}-video.png`) });
+          await style.evaluate((el) => (el as Element).remove());
+          return png;
+        };
+        expect((await only("")).equals(await only(".rr-frame video { visibility: hidden; }")), `${name}: the browser draws something of its own`).toBe(true);
         go();
         await expect(marks).toHaveCount(0);
         await page.getByRole("button", { name: play, exact: true }).click();
@@ -1484,10 +1493,28 @@ for (const [width, height] of [[390, 844], [768, 1024], [1440, 900]] as const) {
           v.dispatchEvent(new Event("waiting"));
         });
         await expect(marks).toHaveCount(1);
+        await expect(video).toHaveCSS("opacity", "1"); // the picture stays
         await page.waitForTimeout(400);
         if (test.info().project.name === "chromium") await page.screenshot({ path: path.join(__dirname, "..", "screenshots", "reels-loading", `video-${name}-buffering-${width}.png`) });
         await video.evaluate((v: HTMLVideoElement) => v.pause());
         await expect(marks).toHaveCount(0);
+        if (name !== "compare") {
+          if (test.info().project.name === "chromium") {
+            // on a picture that stands still: busy looks like a <video> without controls, so their spinner cannot show either
+            await page.waitForTimeout(400);
+            const idle = await frame.screenshot();
+            await frame.evaluate((el) => el.setAttribute("aria-busy", "true"));
+            const busy = await frame.screenshot();
+            await frame.evaluate((el) => el.setAttribute("aria-busy", "false"));
+            await video.evaluate((v: HTMLVideoElement) => (v.controls = false));
+            const bare = await frame.screenshot();
+            await video.evaluate((v: HTMLVideoElement) => (v.controls = true));
+            expect([busy.equals(bare), idle.equals(bare)], `${name}: native controls while busy, and after`).toEqual([true, false]);
+          }
+          await video.focus(); // the native controls are back for the keys
+          await expect(video).toBeFocused();
+          await expect(video).toHaveJSProperty("controls", true);
+        }
         await page.unroute("**/video");
       };
       await run("rate", hub, "#/r/vod_1", "Play");

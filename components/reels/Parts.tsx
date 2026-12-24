@@ -215,6 +215,7 @@ export function Frame({ children }: { children: ReactNode }) {
     <div
       className="rr-frame"
       aria-busy={first || more}
+      data-first={first || undefined}
       onLoadStartCapture={() => setFirst(true)}
       onLoadedDataCapture={gotFirst}
       onSuspendCapture={gotFirst}
@@ -224,7 +225,10 @@ export function Frame({ children }: { children: ReactNode }) {
       }}
       // Safari can play on after a seek without `playing`, `canplay` or a readyState that says so: the time moving is the proof
       onTimeUpdateCapture={(e) => video(e).currentTime !== dryAt.current && gotMore()}
-      onPlayingCapture={gotMore}
+      onPlayingCapture={() => {
+        gotFirst();
+        gotMore();
+      }}
       onCanPlayCapture={gotMore}
       onPauseCapture={gotMore}
       onErrorCapture={() => {
