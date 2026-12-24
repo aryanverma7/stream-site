@@ -86,11 +86,11 @@ function CommentForm({ u, at, label, focus, form, onChange, onSave, onCancel }: 
 const waitingText = (u: Unsent, ended = false) => (ended ? "Not sent yet. It goes out after you sign in." : u.tried ? "Not sent yet. It goes out by itself when the site answers." : "Saving");
 
 /** One saved comment, with the pipeline's answer and what the owner can do about it. */
-function Comment({ c, shown, reelKey, at, owner, onJump }: { c: OwnerComment; shown: number; reelKey: string; at: number; owner: ReelOwner; onJump: (c: OwnerComment) => void }) {
+function Comment({ c, shown, reelKey, at, owner, ended, onJump }: { c: OwnerComment; shown: number; reelKey: string; at: number; owner: ReelOwner; ended: boolean; onJump: (c: OwnerComment) => void }) {
   const [asking, setAsking] = useState(false);
   const [editing, setEditing] = useState(false); // pressed here just now: a half-written change that was only restored takes no focus
   const [error, setError] = useState<string | null>(null);
-  const edit =owner.unsent[`edit.${c.id}`];
+  const edit = owner.unsent[`edit.${c.id}`];
   const act = (what: () => Promise<unknown>) => async () => {
     setError(null);
     await what().catch((e) => setError(sayError(e)));
@@ -138,7 +138,7 @@ function Comment({ c, shown, reelKey, at, owner, onJump }: { c: OwnerComment; sh
       )}
       {edit && (
         <p role="status" className="rr-hint">
-          {waitingText(edit)}
+          {waitingText(edit, ended)}
         </p>
       )}
       {error && (
@@ -163,16 +163,19 @@ function Comment({ c, shown, reelKey, at, owner, onJump }: { c: OwnerComment; sh
                 Not fixed, reopen
               </BusyButton>
             )}
-            <button
-              type="button"
-              className="rr-ghost"
-              onClick={() => {
-                setEditing(true);
-                owner.keep({ kind: "edit", key: reelKey, version: c.version, id: c.id, text: now.text, start_s: now.start_s, queued: false });
-              }}
-            >
-              Edit
-            </button>
+            {/* not while a change waits to go out: opening it again would take it back */}
+            {!edit && (
+              <button
+                type="button"
+                className="rr-ghost"
+                onClick={() => {
+                  setEditing(true);
+                  owner.keep({ kind: "edit", key: reelKey, version: c.version, id: c.id, text: c.text, start_s: c.start_s, queued: false });
+                }}
+              >
+                Edit
+              </button>
+            )}
             <button type="button" className="rr-ghost" onClick={() => setAsking(true)}>
               Delete
             </button>
@@ -242,7 +245,9 @@ function FriendsPanel({ reel, v, onPlay }: { reel: Reel; v: Version; onPlay: (ve
   const seen = seenByFriends(reel, v);
   if (!seen) return <p className="rr-lead">Friends have not seen any version yet.</p>;
   const all = (x: Version) => [...(x.mine ? [x.mine] : []), ...(x.ratings ?? [])];
-  const missing = (reel.reviewers ?? []).filter((p) => !seen.ratings?.some((r) => r.name === p));
+  // GitHub names are the same whatever their capitals
+  const voted = new Set(seen.ratings?.map((r) => r.name.toLowerCase()));
+  const missing = (reel.reviewers ?? []).filter((p) => !voted.has(p.toLowerCase()));
   const older = reel.versions.filter((x) => x.released_at && x !== seen);
   const sheet = (x: Version) => <Sheet ratings={all(x)} me={x.mine} average={x.average} rated={x.rated} total={x.total} duration={x.duration_s} onSeek={(s) => onPlay(x.version, s)} clamp />;
   return (
@@ -348,9 +353,11 @@ export function OwnerReel({ reel, hub, owner, version, friends }: { reel: Reel; 
   const open = comments.filter((c) => c.done_in === null);
   const done = comments.filter((c) => c.done_in !== null);
   const draft = mine.find((u) => u.kind === "comment" && u.version === v.version && !u.queued && !u.error);
-  // on their way or refused; also a change to a comment that is not there any more, so its words are never lost
+  // on their way or refused; also words for another version, and a change to a comment that is not listed here, so none are out of sight
   const known = new Set(reel.versions.flatMap((x) => (x.owner_comments ?? []).map((c) => c.id)));
-  const pending = mine.filter((u) => (u.kind === "comment" && u.version === v.version && u !== draft) || (u.kind === "edit" && !known.has(u.id)));
+  const isGone = (u: Unsent) => u.kind === "edit" && !known.has(u.id);
+  const pending = mine.filter((u) => (u.kind === "comment" && u !== draft && (u.version === v.version || !!u.text.trim())) || (u.kind === "edit" && !comments.some((c) => c.id === u.id)));
+  const whose = (u: Unsent) => (u.version === v.version || isGone(u) ? "" : ` It is for version ${u.version}.`);
   const own = v.owner_comments ?? [];
 
   /** The form on screen by the shortest way, so as much of the picture as fits stays there too. */
@@ -481,7 +488,7 @@ export function OwnerReel({ reel, hub, owner, version, friends }: { reel: Reel; 
               <p role="alert" className="rr-title">
                 You were signed out
               </p>
-              <p>What you wrote is saved on this device.</p>
+              <p>{owner.unstored ? "Sign in from another tab, then come back here." : "What you wrote is saved on this device."}</p>
               <a className="rr-main" href={loginHref()}>
                 Sign in again
                 <Glyph name="arrow" />
@@ -528,16 +535,20 @@ export function OwnerReel({ reel, hub, owner, version, friends }: { reel: Reel; 
                         <p className="rr-text">{u.kind !== "score" && u.text}</p>
                         {!u.queued ? (
                           <>
-                            {/* an edit is only here when its comment is gone; a new comment without an error is a second draft, from another tab */}
-                            {u.kind === "edit" || u.error ? (
+                            {/* without an error: a second draft from another tab, or words for another version */}
+                            {isGone(u) || u.error ? (
                               <p role="alert" className="rr-alert">
-                                Not saved. {u.kind === "edit" ? "This comment is gone." : u.error}
+                                Not saved. {isGone(u) ? "This comment is gone." : u.error}
+                                {whose(u)}
                               </p>
                             ) : (
-                              <p className="rr-hint">Not sent yet.{u.kind === "comment" && !u.text.trim() && " Nothing is written in it."}</p>
+                              <p className="rr-hint">
+                                Not sent yet.{whose(u)}
+                                {u.kind !== "score" && !u.text.trim() && " Nothing is written in it."}
+                              </p>
                             )}
                             <div className="rr-comment-do">
-                              {u.kind === "comment" && u.text.trim() && (
+                              {u.kind !== "score" && !isGone(u) && u.text.trim() && (
                                 <button type="button" className="rr-ghost" onClick={() => owner.send(u)}>
                                   {u.error ? "Try again" : "Send it"}
                                 </button>
@@ -550,6 +561,7 @@ export function OwnerReel({ reel, hub, owner, version, friends }: { reel: Reel; 
                         ) : (
                           <p role="status" className="rr-hint">
                             {waitingText(u, hub.ended)}
+                            {whose(u)}
                           </p>
                         )}
                       </li>
@@ -559,7 +571,7 @@ export function OwnerReel({ reel, hub, owner, version, friends }: { reel: Reel; 
                 {open.length > 0 && (
                   <ul className="rr-comments" aria-label="Open comments">
                     {open.map((c) => (
-                      <Comment key={c.id} c={c} shown={v.version} reelKey={reel.key} at={at} owner={owner} onJump={jump} />
+                      <Comment key={c.id} c={c} shown={v.version} reelKey={reel.key} at={at} owner={owner} ended={hub.ended} onJump={jump} />
                     ))}
                   </ul>
                 )}
@@ -568,7 +580,7 @@ export function OwnerReel({ reel, hub, owner, version, friends }: { reel: Reel; 
                     <h3 className="rr-k">Fixed, check them</h3>
                     <ul className="rr-comments" aria-label="Fixed comments">
                       {done.map((c) => (
-                        <Comment key={c.id} c={c} shown={v.version} reelKey={reel.key} at={at} owner={owner} onJump={jump} />
+                        <Comment key={c.id} c={c} shown={v.version} reelKey={reel.key} at={at} owner={owner} ended={hub.ended} onJump={jump} />
                       ))}
                     </ul>
                   </>

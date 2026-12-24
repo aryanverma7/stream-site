@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "re
 import { BusyButton } from "@/components/BusyButton";
 import { formatTime } from "@/lib/timecode";
 import { draftId, hasSavedText, leftToRate, loginHref, nextReel, reelHash, useOnline, useReelRoute, useReels, type ReelRow, type ReelsHub } from "@/lib/useReels";
-import { useReelOwner } from "@/lib/useReelOwner";
+import { unsentId, useReelOwner, type ReelOwner, type Unsent } from "@/lib/useReelOwner";
 import { CompareReel } from "./CompareReel";
 import { Overview } from "./Overview";
 import { OwnerHome } from "./OwnerHome";
@@ -193,6 +193,42 @@ function Progress({ reels }: { reels: ReelRow[] }) {
   );
 }
 
+/** What the owner wrote that did not go out, where its reel is not on screen: a link to the reel, or (`gone`) a way to throw it away. */
+function NotSent({ items, titles, gone, drop }: { items: Unsent[]; titles?: Map<string, string>; gone?: boolean; drop: ReelOwner["drop"] }) {
+  return (
+    <ul className="rr-comments" aria-label="Not sent yet">
+      {items.map((u) => {
+        const words = u.kind === "score" ? `Score ${u.score}` : u.text;
+        const title = titles?.get(u.key);
+        return (
+          <li key={unsentId(u)} className="rr-comment" data-unsent>
+            {title && (
+              <p className="rr-hint" lang={langOf(title)}>
+                {title}
+              </p>
+            )}
+            <p className="rr-text" lang={langOf(words)}>
+              {words}
+            </p>
+            <p className="rr-hint">{gone ? "Not sent, and the reel is gone." : u.error ? `Not saved. ${u.error}` : "Not sent yet."}</p>
+            <div className="rr-comment-do">
+              {gone ? (
+                <button type="button" className="rr-ghost" onClick={() => drop(u)}>
+                  Throw it away
+                </button>
+              ) : (
+                <a className="rr-ghost" href={reelHash(u.key, u.version)}>
+                  Open the reel
+                </a>
+              )}
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 /** /reels: friends watch a reel, score it and say why; the owner reviews every version and decides what they see. */
 export function ReelsPage() {
   const route = useReelRoute();
@@ -235,6 +271,10 @@ export function ReelsPage() {
     target?.focus({ preventScroll: true });
   }, [drawn, place]);
 
+  // not what is only just on its way, nor a comment with nothing in it
+  const left = Object.values(owner.unsent).filter((u) => (!u.queued || u.tried) && (u.kind === "score" || u.text.trim()));
+  const leftHere = left.filter((u) => u.key === openKey);
+
   let body: ReactNode;
   const loader = <Loader label="Loading the reels" />;
   const cannotReach = (
@@ -257,6 +297,7 @@ export function ReelsPage() {
       body = (
         <Message title="Reel not found" tag="Wrong link" tone="closed">
           <p className="rr-lead">This reel was taken down, or the link is wrong.</p>
+          {isOwner && leftHere.length > 0 && <NotSent items={leftHere} gone drop={owner.drop} />}
           <a className="rr-main" href="#/">
             {isOwner ? "Go to home" : "Go to the next reel"}
             <Glyph name="arrow" />
@@ -341,10 +382,15 @@ export function ReelsPage() {
           </nav>
         </header>
       )}
-      {inside && !online && (
+      {inside && (!online || owner.unstored) && (
         <p role="status" className="rr-offline">
-          You are offline. Keep writing, it is saved on this device.
+          {owner.unstored ? "This device has no room to keep what you wrote. Do not close this page until it is sent." : "You are offline. Keep writing, it is saved on this device."}
         </p>
+      )}
+      {ownerHome && !openKey && !hub.ended && left.length > 0 && (
+        <section className="rr-page" style={{ paddingBottom: "1.5rem" }} aria-label="Not sent yet">
+          <NotSent items={left} titles={new Map(ownerHome.reels.map((r) => [r.key, r.title]))} drop={owner.drop} />
+        </section>
       )}
       {body}
       {/* the same two things, where a small screen has no room for them in the header */}

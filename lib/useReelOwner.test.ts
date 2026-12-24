@@ -43,12 +43,13 @@ describe("useReelOwner", () => {
     act(() => first.result.current.send(u));
     await waitFor(() => expect(first.result.current.unsent["comment.x-1"]).toMatchObject({ queued: true, tried: true }));
     first.unmount();
-    fetchMock.mockResolvedValue(new Response(JSON.stringify(c(12, 3, 2)), { status: 201 }));
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({ ...c(12, 3, 2), text: u.text }), { status: 201 }));
     const again = renderHook(() => useReelOwner(hub, true));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(again.result.current.unsent).toEqual({}));
     expect(fetchMock.mock.calls.map(([, init]) => JSON.parse(init.body).client_id)).toEqual(["x-1", "x-1"]);
     expect(localStorage).toHaveLength(0);
+    expect(hub.loadReel).toHaveBeenCalledWith("a_1"); // the reel on screen may have been read just before it was saved
   });
   it("keeps the words when the backend refuses", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ error: "Too late in the video." }), { status: 400 })));
@@ -68,5 +69,53 @@ describe("useReelOwner", () => {
     });
     await act(async () => rerender({ hub: { ...hub, refresh: vi.fn() } })); // what opening a reel does
     expect(Object.keys(result.current.unsent)).toEqual(["comment.x-1", "comment.x-2"]);
+    // the same when the owner's part was away for a moment, and the browser asks before the page is left
+    await act(async () => rerender({ hub: { ...hub, me: null } }));
+    await act(async () => rerender({ hub }));
+    expect(Object.keys(result.current.unsent)).toEqual(["comment.x-1", "comment.x-2"]);
+    expect(result.current.unstored).toBe(true);
+    const leave = () => !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+    expect(leave()).toBe(true);
+    act(() => {
+      result.current.drop(u);
+      result.current.drop({ ...u, client_id: "x-2" });
+    });
+    expect(result.current.unstored).toBe(false);
+    expect(leave()).toBe(false);
+  });
+  it("follows what another tab writes, sends or drops, but keeps words that only this one has", () => {
+    const { result } = renderHook(() => useReelOwner(hub, true));
+    const key = "reels.owner.aryan.comment.x-1";
+    const other = (newValue: string | null) => act(() => void window.dispatchEvent(new StorageEvent("storage", { key, newValue })));
+    other(JSON.stringify(u));
+    expect(result.current.unsent["comment.x-1"]).toEqual(u);
+    other(null);
+    expect(result.current.unsent).toEqual({});
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("full", "QuotaExceededError");
+    });
+    act(() => result.current.keep({ ...u, text: "Only here" }));
+    other(null);
+    expect(result.current.unsent["comment.x-1"]).toMatchObject({ text: "Only here" });
+  });
+  it("keeps the words when the same comment was already saved with others", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify(c(12, 3, 2)), { status: 200 })));
+    const { result } = renderHook(() => useReelOwner(hub, true));
+    act(() => result.current.send(u));
+    await waitFor(() => expect(Object.values(result.current.unsent)).toMatchObject([{ queued: false, text: "Cut this", error: expect.stringContaining("other words") }]));
+    expect(result.current.unsent["comment.x-1"]).toBeUndefined();
+  });
+  it("does not bring a deleted comment back when its edit is answered late", async () => {
+    let answer: (r: Response) => void = () => {};
+    const edited = new Promise<Response>((done) => (answer = done));
+    vi.stubGlobal("fetch", vi.fn((_: string, init: RequestInit) => (init.method === "PATCH" ? edited : Promise.resolve(new Response('{"deleted":true}')))));
+    const patchReel = vi.fn();
+    const { result } = renderHook(() => useReelOwner({ ...hub, patchReel }, true));
+    act(() => result.current.send({ kind: "edit", key: "a_1", version: 3, id: 9, text: "New words", start_s: 1, queued: true }));
+    await act(() => result.current.remove("a_1", 9));
+    expect(result.current.unsent).toEqual({});
+    expect(patchReel).toHaveBeenCalledTimes(1);
+    await act(async () => answer(new Response(JSON.stringify(c(9, 3, 1)))));
+    expect(patchReel).toHaveBeenCalledTimes(1);
   });
 });

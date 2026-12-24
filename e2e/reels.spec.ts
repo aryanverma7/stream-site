@@ -907,7 +907,110 @@ test("owner, what is left on this device says what it is and has a way out", asy
   }
 });
 
-test("owner, a carried comment is never given a moment of the version on screen",async ({ page, own }) => {
+test("owner, a change that waits to go out cannot be opened again, and goes with its comment", async ({ page, own }) => {
+  own.fail = "drop";
+  await open(page, own, "#/r/vod_1");
+  const row = (text: string) => page.getByRole("list", { name: "Open comments" }).getByRole("listitem").filter({ hasText: text });
+  const change = async (from: string, to: string) => {
+    await row(from).getByRole("button", { name: "Edit" }).click();
+    await page.getByRole("form", { name: "Change the comment" }).getByRole("textbox").fill(to);
+    await page.getByRole("button", { name: "Save comment" }).click();
+    await expect(row(to)).toContainText("Not sent yet. It goes out by itself");
+    await expect(row(to).locator(".rr-comment-do button")).toHaveText(["Delete"]);
+  };
+  await change("zoom", "Zoom earlier");
+  await page.reload();
+  await expect(row("Zoom earlier").locator(".rr-comment-do button")).toHaveText(["Delete"]);
+  own.fail = null;
+  await page.reload(); // it goes out, and can be changed again
+  await expect(row("Zoom earlier").locator(".rr-comment-do button")).toHaveText(["Edit", "Delete"]);
+  expect(own.vers(own.reels[0])[0].owner_comments.map((c) => c.text)).toContain("Zoom earlier");
+
+  own.fail = "drop";
+  await change("Zoom earlier", "No zoom");
+  own.fail = null;
+  await row("No zoom").getByRole("button", { name: "Delete" }).click();
+  await page.getByRole("button", { name: "Yes, delete it" }).click();
+  await expect(row("oom")).toHaveCount(0);
+  expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("reels.owner.")))).toEqual([]);
+});
+
+test("owner, a friend whose name is spelled with other capitals has voted", async ({ page, own }) => {
+  own.people = ["Bela", ...PEOPLE.slice(1)];
+  const v = own.vers(own.reels[0])[1];
+  v.ratings = v.ratings.filter((r) => r.name === "bela");
+  expect(v.ratings).toHaveLength(1);
+  await open(page, own, "#/r/vod_1/friends");
+  await expect(page.locator(".rr-missing li")).toHaveText(PEOPLE.slice(1));
+});
+
+test("owner, words for another version are shown until they are sent or thrown away", async ({ page, own }) => {
+  await open(page, own, "#/r/vod_2");
+  await page.getByRole("button", { name: "Comment at 0:00" }).click();
+  await page.getByRole("form", { name: "New comment" }).getByRole("textbox").fill("Half a thought");
+  own.reels[1].versions.unshift(ownVer(2));
+  await page.reload();
+  const items = page.locator(".rr-comment[data-unsent]");
+  await expect(items).toContainText("Not sent yet. It is for version 1.");
+  await expect(items.getByRole("button")).toHaveText(["Send it", "Throw it away"]);
+  await items.getByRole("button", { name: "Send it" }).click();
+  await expect(items).toHaveCount(0);
+  await expect(page.getByRole("list", { name: "Open comments" })).toContainText("Half a thought");
+  expect(own.vers(own.reels[1])[1].owner_comments).toHaveLength(1);
+});
+
+test("owner, unsent words show on home, and on a reel that was taken down", async ({ page, own }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  own.fail = 400;
+  await open(page, own, "#/r/vod_2");
+  await page.getByRole("button", { name: "Comment at 0:00" }).click();
+  await page.getByRole("form", { name: "New comment" }).getByRole("textbox").fill("Left behind");
+  await page.getByRole("button", { name: "Save comment" }).click();
+  await expect(page.getByText("Not saved. Try later.")).toBeVisible();
+  await page.getByRole("link", { name: "Reel ratings, home" }).click();
+  const item = page.getByRole("list", { name: "Not sent yet" }).getByRole("listitem");
+  await expect(item).toContainText("Left behind");
+  await expect(item).toContainText("Not saved. Try later.");
+  await sound(page, "owner-home-unsent");
+  await axe(page);
+  own.reels.splice(1, 1);
+  await item.getByRole("link", { name: /^Open / }).click();
+  await expect(item).toContainText("the reel is gone");
+  await expect(item).toContainText("Left behind");
+  await sound(page, "owner-gone-unsent");
+  await axe(page);
+  await item.getByRole("button", { name: "Throw it away" }).click();
+  await expect(item).toHaveCount(0);
+  await page.getByRole("link", { name: "Go to home" }).click();
+  await expect(page.getByRole("tab").first()).toBeVisible();
+  await expect(item).toHaveCount(0);
+});
+
+test("owner, two tabs share a half-written change, and a full device says so", async ({ page, context, own }) => {
+  await open(page, own, "#/r/vod_1");
+  const other = await context.newPage();
+  await open(other, own, "#/r/vod_1");
+  const box = (p: Page) => p.getByRole("form", { name: "Change the comment" }).getByRole("textbox");
+  await expect(other.getByRole("list", { name: "Open comments" })).toBeVisible();
+  await page.getByRole("listitem").filter({ hasText: "zoom" }).getByRole("button", { name: "Edit" }).click();
+  await box(page).fill("From the first tab");
+  await expect(box(other)).toHaveValue("From the first tab");
+  await other.close();
+  const warning = page.getByText("This device has no room");
+  await expect(warning).toHaveCount(0);
+  await page.evaluate(() => {
+    Storage.prototype.setItem = () => {
+      throw new DOMException("full", "QuotaExceededError");
+    };
+  });
+  await box(page).fill("Too much for this device");
+  await expect(warning).toBeVisible();
+  await page.getByRole("button", { name: "Save comment" }).click();
+  await expect(page.getByRole("list", { name: "Open comments" })).toContainText("Too much for this device");
+  await expect(warning).toHaveCount(0);
+});
+
+test("owner, a carried comment is never given a moment of the version on screen", async ({ page, own }) => {
   own.vers(own.reels[0])[2].owner_comments.push(comment(9, 1, null, "Too long overall"));
   await open(page, own, "#/r/vod_1");
   const slider = page.getByRole("slider", { name: "Position in the reel" });
@@ -954,8 +1057,10 @@ test("owner, the whole way: home, score, comment, needs changes, next, good to g
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("1 to show");
   await expect(todo).toHaveCount(0);
   await page.getByRole("tab", { name: "Reels (6)" }).click();
-  await expect(page.getByRole("link", { name: /Clutch on Ascent/ })).toContainText("Changes asked");
-  await expect(page.getByRole("link", { name: /One versus four/ })).toContainText(/With friends.*0 of 5 voted/);
+  const row = (title: string) => page.locator(".rr-row").filter({ hasText: title }); // not the links of the tab before, there for a moment longer
+  await expect(row("Clutch on Ascent")).toBeVisible();
+  await expect(row("Clutch on Ascent")).toContainText("Changes asked");
+  await expect(row("One versus four")).toContainText(/With friends.*0 of 5 voted/);
 });
 
 test("owner, tabs by keyboard: arrows, Home and End, Back, reload", async ({ page, own }) => {

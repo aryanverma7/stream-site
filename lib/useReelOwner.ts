@@ -16,18 +16,24 @@ export type Unsent = {
 
 export const unsentId = (u: Unsent) => (u.kind === "score" ? `score.${u.key}.${u.version}` : u.kind === "edit" ? `edit.${u.id}` : `comment.${u.client_id}`);
 
+/** One stored entry, or null when it is not one of ours. */
+function parseUnsent(id: string, raw: string | null): Unsent | null {
+  try {
+    const u = JSON.parse(raw ?? "") as Unsent;
+    return typeof u.key === "string" && unsentId(u) === id ? u : null;
+  } catch {
+    return null;
+  }
+}
+
 function readUnsent(username: string): Record<string, Unsent> {
   const out: Record<string, Unsent> = {};
   const start = `${OWNER_PREFIX}${username}.`;
   try {
     for (const k of Object.keys(localStorage)) {
       if (!k.startsWith(start)) continue;
-      try {
-        const u = JSON.parse(localStorage.getItem(k) ?? "") as Unsent;
-        if (typeof u.key === "string" && unsentId(u) === k.slice(start.length)) out[k.slice(start.length)] = u;
-      } catch {
-        /* not one of ours: leave it */
-      }
+      const u = parseUnsent(k.slice(start.length), localStorage.getItem(k));
+      if (u) out[k.slice(start.length)] = u;
     }
   } catch {
     /* no storage here: in memory for this page */
@@ -70,6 +76,9 @@ export function useReelOwner(hub: ReelsHub, active: boolean) {
   const [unsent, setUnsent] = useState<Record<string, Unsent>>({});
   const items = useRef<Record<string, Unsent>>({}); // the truth for async work; the state is what is drawn
   const inFlight = useRef(new Set<string>());
+  const onlyHere = useRef(new Set<string>()); // what storage had no room for: this page has the only copy
+  const owns = useRef<string | null>(null); // whose items these are
+  const [unstored, setUnstored] = useState(false);
 
   const put = useCallback(
     (id: string, u: Unsent | null) => {
@@ -81,9 +90,12 @@ export function useReelOwner(hub: ReelsHub, active: boolean) {
       try {
         if (u) localStorage.setItem(`${OWNER_PREFIX}${username}.${id}`, JSON.stringify(u));
         else localStorage.removeItem(`${OWNER_PREFIX}${username}.${id}`);
+        onlyHere.current.delete(id);
       } catch {
-        /* no storage: in memory only */
+        if (u) onlyHere.current.add(id);
+        else onlyHere.current.delete(id);
       }
+      setUnstored(onlyHere.current.size > 0);
     },
     [username],
   );
@@ -95,7 +107,7 @@ export function useReelOwner(hub: ReelsHub, active: boolean) {
 
   /** Safe to repeat: a score and an edit replace, and a comment is known by its client_id. */
   const deliver = useCallback(
-    async (id: string) => {
+    async (id: string, byItself = false) => {
       if (inFlight.current.has(id)) return;
       inFlight.current.add(id);
       try {
@@ -109,9 +121,17 @@ export function useReelOwner(hub: ReelsHub, active: boolean) {
                 u.kind === "edit"
                   ? await reelsApi<OwnerComment>(`/comments/${u.id}`, { text: u.text.trim(), start_s: u.start_s }, "PATCH")
                   : await reelsApi<OwnerComment>(`/${key}/versions/${u.version}/comments`, { client_id: u.client_id, text: u.text.trim(), start_s: u.start_s }, "POST");
-              patchReel(key, (r) => withComment(r, c.id, c));
+              if (u.kind === "comment" && c.text !== u.text.trim()) {
+                // another tab had sent this one already, with other words: these become a comment of their own
+                const copy: Unsent = { ...u, client_id: crypto.randomUUID(), queued: false, tried: undefined, error: "This comment was already sent from another tab, with other words." };
+                put(unsentId(copy), copy);
+              }
+              // an edit that is not there any more went with its comment: a late answer must not bring that back
+              if (u.kind === "comment" || items.current[id]) patchReel(key, (r) => withComment(r, c.id, c));
             }
             if (items.current[id] === u) put(id, null);
+            // the page was loading the reel at the same time, maybe from just before this was saved: read it again
+            if (byItself) void loadReel(key);
           } catch (e) {
             const { status } = e as ApiError;
             const now = items.current[id];
@@ -131,15 +151,42 @@ export function useReelOwner(hub: ReelsHub, active: boolean) {
   );
 
   const flush = useCallback(() => {
-    for (const [id, u] of Object.entries(items.current)) if (u.queued) void deliver(id);
+    for (const [id, u] of Object.entries(items.current)) if (u.queued) void deliver(id, true);
   }, [deliver]);
 
-  // Storage is read once per user: with no room there, what is in memory is the only copy.
+  // With no room in storage, what is in memory is the only copy: reading again must not lose it.
   useEffect(() => {
     if (!username) return;
-    items.current = readUnsent(username);
-    void Promise.resolve().then(() => setUnsent(items.current));
+    if (owns.current !== username) onlyHere.current.clear();
+    owns.current = username;
+    const kept = Object.entries(items.current).filter(([id]) => onlyHere.current.has(id));
+    items.current = { ...readUnsent(username), ...Object.fromEntries(kept) };
+    void Promise.resolve().then(() => {
+      setUnsent(items.current);
+      setUnstored(onlyHere.current.size > 0);
+    });
+    // Tabs share what is written, so none of them overwrites or drops the words of another without showing them.
+    const start = `${OWNER_PREFIX}${username}.`;
+    const follow = (e: StorageEvent) => {
+      if (!e.key?.startsWith(start)) return;
+      const id = e.key.slice(start.length);
+      const u = parseUnsent(id, e.newValue);
+      if (onlyHere.current.has(id) || (e.newValue !== null && !u)) return;
+      const next = { ...items.current };
+      if (u) next[id] = u;
+      else delete next[id];
+      items.current = next;
+      setUnsent(next);
+    };
+    window.addEventListener("storage", follow);
+    return () => window.removeEventListener("storage", follow);
   }, [username]);
+  useEffect(() => {
+    if (!unstored) return;
+    const ask = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", ask);
+    return () => window.removeEventListener("beforeunload", ask);
+  }, [unstored]);
   useEffect(() => {
     if (username) flush();
   }, [username, flush]);
@@ -158,6 +205,8 @@ export function useReelOwner(hub: ReelsHub, active: boolean) {
   return useMemo(
     () => ({
       unsent,
+      /** Some of it is only on this page, since the device has no room: leaving loses it. */
+      unstored,
       /** Keeps what is being written; nothing is sent. */
       keep: (u: Unsent) => put(unsentId(u), u),
       drop: (u: Unsent) => put(unsentId(u), null),
@@ -181,7 +230,7 @@ export function useReelOwner(hub: ReelsHub, active: boolean) {
         patchReel(key, (r) => withComment(r, id, null));
       },
     }),
-    [unsent, put, deliver, patchVersion, patchReel],
+    [unsent, unstored, put, deliver, patchVersion, patchReel],
   );
 }
 export type ReelOwner = ReturnType<typeof useReelOwner>;
