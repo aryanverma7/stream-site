@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EMPTY, leftToRate, missing, nextReel, parseHash, reelHash, type ReelRow } from "./useReels";
+import { EMPTY, friendsHash, leftToRate, missing, nextReel, parseHash, reelHash, type ReelRow } from "./useReels";
 
 const row = (key: string, status: ReelRow["status"], open = true) => ({ key, status, open }) as ReelRow;
 
@@ -8,6 +8,10 @@ describe("useReels helpers", () => {
     expect(parseHash("#/r/2026-12-20-vod_3")).toEqual({ view: "reel", key: "2026-12-20-vod_3" });
     expect(parseHash("#/r/a_1/v2")).toEqual({ view: "reel", key: "a_1", version: 2 });
     expect(parseHash(reelHash("a_1", 2, 3))).toEqual({ view: "reel", key: "a_1", version: 2, vs: 3 });
+    expect(parseHash(friendsHash("a_1", 2))).toEqual({ view: "reel", key: "a_1", version: 2, friends: true });
+    expect(parseHash(friendsHash("friends"))).toEqual({ view: "reel", key: "friends", friends: true });
+    expect(parseHash("#/home")).toEqual({ view: "home", tab: "todo" });
+    expect(parseHash("#/home/reels")).toEqual({ view: "home", tab: "reels" });
     expect(parseHash("#/list")).toEqual({ view: "list" });
     expect(parseHash("#/r/../../x")).toEqual({ view: "next" });
   });

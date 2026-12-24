@@ -10,7 +10,7 @@ import { Sheet } from "./Ratings";
 type OverviewVersion = { version: number; duration_s: number; what_changed: string; rated: number; total: number; average: number | null; ratings: Rating[] };
 type OverviewReel = { key: string; title: string; type: string; open: boolean; not_rated: string[]; versions: OverviewVersion[] };
 
-export function VersionFeedback({ v }: { v: OverviewVersion }) {
+function VersionFeedback({ v }: { v: OverviewVersion }) {
   if (v.ratings.length === 0) return <p className="rr-hint">Nobody has rated this version yet.</p>;
   return <Sheet ratings={[...v.ratings].sort((a, b) => a.score - b.score)} average={v.average} rated={v.rated} total={v.total} duration={v.duration_s} />;
 }

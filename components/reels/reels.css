@@ -410,12 +410,7 @@ textarea.rr-input { min-height: 6.5rem; resize: vertical; }
 .rr :is([data-state="approved"], [data-tone="approved"]) { --ac: var(--cyan); }
 .rr :is([data-state="with_friends"], [data-tone="with_friends"]) { --ac: var(--green); }
 .rr :is([data-state="testing"], [data-tone="testing"]) { --ac: var(--lime); }
-.rr-seg i[data-stage] { background: var(--lime); }
-.rr-seg i[data-stage="changes"] { background: var(--amber); }
-.rr-seg i[data-stage="approved"] { background: var(--cyan); }
-.rr-seg i[data-stage="with_friends"] { background: var(--green); }
-.rr-seg i[data-stage="closed"] { background: var(--red); }
-.rr :where(.rr-queue-end, .rr-row-go > *, .rr-people thead th, .rr-people td, .rr-voters b, .rr-plot b, .rr-open, .rr-versions button > span, .rr-verdict [role="group"] button, .rr-pane-end) {
+.rr :where(.rr-queue-end, .rr-tabs a, .rr-more, .rr-row-stage, .rr-row-nums, .rr-row-open, .rr-people thead th, .rr-people td, .rr-versions button > span, .rr-verdict [role="group"] button, .rr-pane-end) {
   font-family: var(--code);
   font-size: 0.75rem;
   font-weight: 500;
@@ -424,9 +419,28 @@ textarea.rr-input { min-height: 6.5rem; resize: vertical; }
   text-transform: uppercase;
 }
 
+/* tabs: index cards; the chosen one is open towards its panel */
+.rr-tabs { --side: 0px; display: flex; padding-inline: var(--side); background: var(--deep); box-shadow: inset 0 -1px var(--line); }
+.rr .rr-tabs a { display: flex; flex: 1 1 auto; min-width: 0; max-width: 16rem; min-height: 52px; align-items: center; justify-content: center; gap: 0.375rem; padding: 0 0.25rem; border-top: 4px solid transparent; color: var(--dim); font-weight: 700; letter-spacing: 0; white-space: nowrap; }
+.rr-tabs a + a { border-left: 1px solid var(--line); }
+.rr .rr-tabs a[aria-selected="true"] { border-top-color: var(--lime); background: var(--ink); color: var(--fg); }
+.rr-tabs a:last-child { border-right: 1px solid var(--line); }
+.rr-tabs a:active { background: var(--fg); color: var(--ink); }
+.rr-tabs a:focus-visible { outline-offset: -6px !important; box-shadow: none; }
+.rr-new { min-width: 1.25rem; padding: 0 0.25rem; background: var(--green); color: var(--ink); text-align: center; }
+@media (max-width: 639px) {
+  .rr-tabs a:last-child { border-right: 0; }
+}
+@media (min-width: 640px) {
+  .rr .rr-tabs a { font-size: 0.875rem; padding-inline: 1.25rem; }
+  .rr main > .rr-tabs { --side: max(var(--gut), (100% - 84rem) / 2 + var(--gut)); }
+}
+.rr [role="tabpanel"]:focus-visible { outline-offset: -4px !important; }
+
 /* home: what needs the owner now */
-.rr-home { gap: 2rem; }
 .rr-home .rr-head h1 { font-size: clamp(3.25rem, 11vw, 7.5rem); }
+.rr-home h1 { font-size: clamp(2.5rem, 7vw, 4.5rem); }
+.rr-panel-in:not([hidden]) { display: flex; flex-direction: column; gap: 1.5rem; }
 .rr-queues { display: grid; gap: 1rem; }
 .rr-queue { display: flex; min-width: 0; flex-direction: column; border: 1px solid var(--line); border-top: 0.5rem solid var(--line); background: var(--deep); }
 .rr-queue[data-tone] { border-top-color: var(--ac); }
@@ -446,78 +460,106 @@ textarea.rr-input { min-height: 6.5rem; resize: vertical; }
 .rr-queue[data-tone="testing"] li a:is(:active, :focus-visible) { background: var(--ink); color: var(--lime); }
 .rr-queue[data-tone="testing"] :focus-visible { outline-offset: -4px !important; box-shadow: none; }
 @media (min-width: 640px) {
-  .rr-queues { grid-template-columns: 1fr 1fr; }
-  .rr-queue:first-child { grid-column: 1 / -1; }
+  .rr-queues:has(> :nth-child(2)) { grid-template-columns: 1fr 1fr; }
+  .rr-queue:first-child:nth-last-child(3) { grid-column: 1 / -1; }
 }
 @media (min-width: 1000px) {
-  .rr-queues { grid-template-columns: 1.35fr 1fr 1fr; }
-  .rr-queue:first-child { grid-column: auto; }
+  .rr-queues:has(> :nth-child(3)) { grid-template-columns: 1.35fr 1fr 1fr; }
+  .rr-queue:first-child:nth-last-child(3) { grid-column: auto; }
+  .rr-queue h2, .rr-queue li a { padding-inline: 1.25rem; }
 }
 
-/* home: a row per reel */
-.rr-tools { display: grid; gap: 0.75rem; }
+/* home: a compact row per reel, all of it one link */
+.rr-picks { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+.rr-picks label { display: grid; min-width: 0; gap: 0.25rem; }
+.rr-picks select { width: 100%; min-height: 44px; padding: 0 0.5rem; border: 1px solid #6b7280; border-radius: 0; background: var(--deep); color: var(--fg); font: 500 1rem var(--face); }
+.rr-tools { display: none; }
 .rr-tools .rr-filter button { border-top: 3px solid transparent; }
 .rr-tools .rr-filter [data-state]:not([data-state="all"], :disabled) { border-top-color: var(--ac); }
+.rr-rows { display: grid; gap: 0.5rem; }
+.rr-row { display: grid; grid-template: "stage open" auto "title title" auto "nums nums" auto / auto 1fr; gap: 0.375rem 0.75rem; padding: 0.625rem 0.75rem; border: 1px solid var(--line); border-left: 6px solid var(--ac); background: var(--deep); }
+.rr .rr-row-stage { display: flex; grid-area: stage; align-items: center; gap: 0.5rem; color: var(--ac); font-weight: 700; letter-spacing: 0; white-space: nowrap; }
+.rr-row-stage b { color: var(--fg); }
+.rr .rr-row-open { grid-area: open; align-self: center; color: var(--amber); font-weight: 700; letter-spacing: 0; text-align: right; }
+.rr-row-title { display: -webkit-box; grid-area: title; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 1.125rem; font-weight: 700; line-height: 1.2; letter-spacing: -0.02em; overflow-wrap: anywhere; }
+.rr .rr-row-nums { display: flex; grid-area: nums; flex-wrap: wrap; align-items: baseline; gap: 0 1rem; color: var(--dim); letter-spacing: 0; }
+.rr-row-nums b { color: var(--fg); font-size: 1rem; font-weight: 700; }
+.rr-row:is(:active, :focus-visible) { border-color: var(--ac); background: #1b2029; }
+@media (min-width: 1000px) {
+  .rr-picks { display: none; }
+  .rr-tools { display: grid; gap: 0.75rem; }
+  .rr-row { grid-template: "stage title open nums" minmax(3rem, auto) / 12.5rem minmax(0, 1fr) auto 25rem; align-items: center; gap: 1.5rem; padding: 0.5rem 1.25rem; }
+  .rr-row-title { font-size: 1.25rem; }
+  .rr .rr-row-nums { display: grid; grid-template-columns: 4rem 7rem 1fr; }
+}
 @media (min-width: 1200px) {
   .rr-tools { grid-template-columns: 1fr auto; }
   .rr-tools .rr-filter { flex-wrap: nowrap; }
   .rr-tools .rr-filter button { flex: 1 1 auto; }
 }
-.rr-rows { display: grid; gap: 1rem; }
-.rr-row-in { display: grid; gap: 1.25rem; padding: 1rem 0.75rem 1.25rem; }
-.rr-row-what { display: grid; min-width: 0; align-content: start; justify-items: start; gap: 0.375rem; }
-.rr-row-what .rr-title { font-size: 1.625rem; }
-.rr-row-what .rr-title a { display: block; min-height: 44px; padding-block: 0.5rem; }
-.rr-row-what .rr-title a:is(:active, :focus-visible) { background: var(--fg); color: var(--ink); }
-.rr .rr-open { color: var(--amber); font-weight: 700; }
-.rr-duo { display: grid; grid-template-columns: 1fr 1fr; align-content: start; gap: 1px; border-block: 1px solid var(--line); background: #40434a; }
-.rr-duo > div { display: grid; min-width: 6.5rem; gap: 0.5rem; padding: 0.625rem 0.75rem 0.75rem 0; background: var(--deep); }
-.rr-duo > div + div { padding-left: 0.75rem; }
-.rr .rr-duo dd { font-family: var(--face); font-size: 3rem; font-weight: 700; line-height: 0.95; letter-spacing: -0.04em; }
-.rr .rr-duo > div + div dd { color: var(--green); }
-.rr .rr-duo dd[data-empty] { color: var(--dim) !important; }
-.rr-votes { display: grid; min-width: 0; align-content: start; gap: 0.625rem; }
-.rr-plot { position: relative; display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 2px; min-height: 4.5rem; }
-.rr-plot span { display: flex; flex-direction: column; justify-content: end; gap: 2px; background: linear-gradient(var(--line), var(--line)) 0 calc(100% - 1.375rem) / 100% 1px no-repeat; }
-.rr-plot i { height: 1.125rem; background: var(--green); }
-.rr .rr-plot b { height: 1.375rem; padding-top: 0.25rem; color: var(--dim); letter-spacing: 0; text-align: center; }
-.rr-plot[style]::after { content: ""; position: absolute; top: 0; bottom: 1.375rem; left: var(--avg); width: 2px; background: var(--fg); }
-.rr-voters { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; font-size: 0.9375rem; }
-.rr .rr-voters b { font-size: 0.9375rem; font-weight: 700; }
-.rr-row-go { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--line); }
-.rr .rr-row-go > * { display: flex; min-height: 48px; align-items: center; gap: 0.625rem; padding: 0 0.75rem; font-weight: 700; }
-.rr-row-go > a { justify-content: space-between; background: var(--plate); color: var(--ink); }
-.rr-row-go > :is(:active, :focus-visible) { background: var(--ac); color: var(--ink); }
-.rr-row-more { container-type: inline-size; display: grid; min-width: 0; gap: 1.25rem; padding: 1.25rem 0.75rem; border-top: 1px solid var(--line); }
-@media (min-width: 640px) {
-  .rr-row-in { grid-template-columns: minmax(0, 1fr) 14rem; }
-  .rr-votes { grid-column: 1 / -1; }
-  .rr-row-go { grid-template-columns: 1fr 14rem; }
-  .rr-row-go > button { padding-inline: 0.75rem; }
-}
-@media (min-width: 1000px) {
-  .rr-row-in { grid-template-columns: minmax(0, 1fr) 14rem minmax(0, 1.15fr); gap: 2rem; padding: 1.25rem; }
-  .rr-votes { grid-column: auto; }
-  .rr-row-what .rr-title { font-size: 2rem; }
-  .rr-duo { border: 0; background: none; }
-  .rr-duo > div { padding-top: 0; }
-  .rr-duo > div + div { border-left: 1px solid var(--line); }
-  .rr .rr-row-go > *, .rr-queue h2 { padding-inline: 1.25rem; }
-  .rr-queue li a, .rr-queue > .rr-hint { padding-inline: 1.25rem; }
-  .rr-row-more { padding: 1.5rem 1.25rem; }
-}
 
+/* home: a line per friend, which opens to what they still have to rate */
 .rr-people { width: 100%; border-collapse: collapse; table-layout: fixed; }
-.rr-people :is(th, td) { padding: 0.75rem 0.5rem; border-bottom: 1px solid var(--line); text-align: right; vertical-align: baseline; }
-.rr-people :is(th, td):first-child { width: 34%; padding-left: 0; text-align: left; }
+.rr-people :is(th, td) { padding: 0.75rem 0.5rem; border-bottom: 1px solid var(--line); text-align: right; vertical-align: middle; }
+.rr-people :is(th, td):first-child { width: 40%; padding-left: 0; text-align: left; }
 .rr .rr-people thead th { color: var(--dim); letter-spacing: 0; vertical-align: bottom; }
 .rr .rr-people td { font-size: 1.125rem; font-weight: 700; letter-spacing: 0; }
 .rr .rr-people td[data-due] { color: var(--lime); }
 .rr-people tbody th { font-weight: 700; }
+.rr-people tbody th:has(button) { padding-block: 0; }
+.rr-people th button { display: flex; width: 100%; min-height: 52px; align-items: center; gap: 0.625rem; font-weight: 700; text-align: left; overflow-wrap: anywhere; }
+.rr-sign { flex: none; width: 0.75rem; color: var(--lime); font: 700 1.125rem var(--code); }
+.rr-people th button:active { color: var(--lime); }
+.rr-people tr[data-open] > * { border-bottom-color: transparent; }
+.rr .rr-due td { padding: 0 0 1rem; font: 400 1rem/1.3 var(--face); text-transform: none; }
+.rr-due ul { margin-top: 0.5rem; border-left: 4px solid var(--lime); }
+.rr-due a { display: flex; min-height: 48px; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.5rem 0.75rem; background: var(--deep); }
+.rr-due li + li a { border-top: 1px solid var(--line); }
+.rr-due a:is(:active, :focus-visible) { background: var(--fg); color: var(--ink); }
 
-/* review: the player with its timeline, then the owner's tools */
+/*
+ * review: the reel, its title and its versions stay; one tab at a time under them (phone) or beside them.
+ * The bars are as wide as the column and the picture stands in the middle, so Play and Comment fit beside each other.
+ */
 .rr-own { --rest: 18.25rem; }
-.rr-own .rr-player { background-position: 0 11px, 100% 11px, 0 calc(100% - 82px), 100% calc(100% - 82px); }
+.rr-left, .rr-work { min-width: 0; }
+.rr-own .rr-player { width: 100%; padding: 0; background: none; }
+.rr-own .rr-stage { padding-top: 0.625rem; }
+.rr-own .rr-frame { width: min(100%, max(11rem, var(--vh) - var(--rest)) * var(--ar)); margin-inline: auto; }
+.rr-controls { display: flex; border-top: 1px solid var(--dim); }
+.rr-own .rr-frame { border-bottom: 0; }
+.rr .rr-controls .rr-playbar { width: auto; min-height: 48px; flex: 1 1 auto; }
+.rr .rr-controls .rr-say { flex: none; border-left: 0; background: var(--deep); color: var(--lime); letter-spacing: 0; }
+.rr .rr-controls .rr-say:is(:active, :focus-visible) { background: var(--lime); color: var(--ink); }
+.rr-controls :focus-visible { position: relative; z-index: 1; }
+@container (max-width: 21rem) {
+  .rr-controls .rr-strip-end { display: none; }
+}
+.rr-own .rr-versions { padding: 0.5rem var(--gut) 1rem; }
+.rr-next { display: grid; gap: 0.5rem; }
+.rr-missing { display: grid; gap: 0.75rem; }
+.rr-text[data-clamp] { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; }
+.rr .rr-more { justify-self: start; min-height: 44px; padding-inline: 0.25rem; margin-left: -0.25rem; font-weight: 700; text-decoration: underline; text-underline-offset: 0.3em; }
+.rr-more:is(:active, :focus-visible) { background: var(--fg); color: var(--ink); }
+@media (min-width: 640px) and (max-height: 699px) {
+  .rr-own { grid-template: "stage head" auto "stage versions" auto "stage work" 1fr / auto minmax(0, 1fr); --rest: 10rem; }
+  .rr-left { display: contents; }
+  .rr-own .rr-versions { grid-area: versions; }
+  .rr-work { grid-area: work; }
+  .rr-own .rr-player { width: min(44vw, max(17.5rem, (var(--vh) - var(--rest)) * var(--ar))); }
+}
+@media (min-width: 640px) and (min-height: 700px) {
+  .rr-own { --rest: 24rem; grid-template: "left work" 1fr / min(46vw, max(22rem, (var(--vh) - var(--rest)) * 0.8 + 3rem)) minmax(0, 1fr); }
+  .rr-left { position: sticky; top: 0; grid-area: left; align-self: start; }
+  .rr-own :is(.rr-left, .rr-reel-head) { --gut: 1.5rem; }
+  .rr-own .rr-stage { padding: 1rem var(--gut) 0.5rem; border: 0; background: none; }
+  .rr-own .rr-player { position: static; }
+  .rr-own .rr-reel-head > .rr-title { margin-top: 1.25rem; font-size: 1.875rem; }
+  .rr-own .rr-reel-head > .rr-title[data-long] { font-size: 1.25rem; line-height: 1.2; }
+  .rr-work { grid-area: work; border-left: 1px solid var(--line); }
+  .rr-own .rr-side { padding-top: 1.5rem; }
+}
+
 .rr-timeline { position: relative; height: 44px; border: 1px solid var(--dim); border-top: 0; background: linear-gradient(rgb(194 254 11 / 0.16), rgb(194 254 11 / 0.16)) 0 0 / var(--at) 100% no-repeat, repeating-linear-gradient(90deg, var(--line) 0 1px, transparent 1px 10%) 0 100% / 100% 0.5rem no-repeat var(--deep); }
 .rr-timeline > span { position: absolute; inset: 0; pointer-events: none; }
 .rr-timeline i { position: absolute; top: 0; width: 5px; height: 1.25rem; margin-left: -2px; background: var(--amber); }
@@ -534,10 +576,10 @@ textarea.rr-input { min-height: 6.5rem; resize: vertical; }
 .rr-versions button b { font-size: 1.375rem; font-weight: 700; line-height: 1.1; letter-spacing: -0.03em; }
 .rr .rr-versions button > span { letter-spacing: 0; }
 .rr-versions button:is([aria-pressed="true"], :active) { border-color: var(--fg); border-top-color: var(--ac); background: var(--fg); color: var(--ink); }
-.rr-versions .rr-text strong, .rr-was strong { color: var(--cyan); }
+.rr-was strong { color: var(--cyan); }
 .rr .rr-saved { min-height: 1.5rem; margin-top: 0.5rem; }
 
-.rr-compose { display: grid; gap: 3px; padding: 0.75rem; border: 1px solid var(--lime); background: var(--ink); }
+.rr-compose { display: grid; gap: 3px; scroll-margin: 0.75rem; padding: 0.75rem; border: 1px solid var(--lime); background: var(--ink); }
 .rr-compose .rr-actions { margin-top: 0.5rem; }
 .rr-comments { display: grid; gap: 0.5rem; }
 .rr-comment { display: grid; min-width: 0; gap: 0.625rem; padding: 0.75rem; border: 1px solid var(--line); border-left: 5px solid var(--amber); background: var(--deep); }
@@ -569,7 +611,7 @@ textarea.rr-input { min-height: 6.5rem; resize: vertical; }
 .rr-seers li { padding: 0.25rem 0.625rem; background: var(--plate); color: var(--ink); font-weight: 700; }
 
 /* two versions side by side, also on a phone: that is the point of it */
-.rr-compare .rr-head > div { display: grid; min-width: 0; gap: 0.5rem; }
+.rr-compare .rr-head { display: grid; justify-content: start; gap: 0.5rem; }
 .rr-compare .rr-head h1 { font-size: clamp(2.25rem, 7vw, 5rem); }
 .rr-compare .rr-head .rr-k { overflow-wrap: anywhere; }
 .rr-bench { width: min(100%, max(24rem, (var(--vh) - 21rem) * var(--ar) * 2)); margin-inline: auto; }
@@ -580,13 +622,6 @@ textarea.rr-input { min-height: 6.5rem; resize: vertical; }
 .rr-bench .rr-actions { flex-wrap: wrap; margin-top: 0.5rem; }
 .rr-bench .rr-actions .rr-main { flex: 2 1 15rem; width: auto; }
 .rr-bench .rr-actions .rr-ghost { flex: 1 1 8rem; }
-
-@media (min-width: 640px) and (min-height: 451px) {
-  .rr-own .rr-player { width: min(46vw, calc((var(--vh) - 11.75rem) * var(--ar) + 34px)); }
-}
-@media (min-width: 640px) and (min-height: 700px) {
-  .rr-own .rr-player { width: min(46vw, calc((var(--vh) - 14.75rem) * var(--ar) + 34px)); }
-}
 
 /* a phone on its side: every line counts */
 @media (max-height: 450px) {
@@ -604,9 +639,11 @@ textarea.rr-input { min-height: 6.5rem; resize: vertical; }
   .rr-card:hover .rr-card-go { background: var(--ac); }
   .rr .rr-playbar:hover { background-color: var(--fg); color: var(--ink); }
   .rr-cell:hover > span { border-color: var(--fg); background: var(--fg); color: var(--ink); }
-  .rr-queue li a:hover, .rr-row-what .rr-title a:hover, .rr-versions button:hover { background: var(--fg); color: var(--ink); }
+  .rr-queue li a:hover, .rr-due a:hover, .rr-more:hover, .rr-versions button:hover { background: var(--fg); color: var(--ink); }
   .rr-queue[data-tone="testing"] li a:hover { background: var(--ink); color: var(--lime); }
-  .rr-row-go > :hover { background: var(--ac); color: var(--ink); }
+  .rr .rr-tabs a:hover, .rr-people th button:hover { color: var(--lime); }
+  .rr-row:hover { border-color: var(--ac); background: #1b2029; }
+  .rr .rr-controls .rr-say:hover { background: var(--lime); color: var(--ink); }
   .rr .rr-verdict [role="group"] button:hover { border-color: var(--fg); }
   .rr .rr-danger:hover { background: var(--fg); }
 }

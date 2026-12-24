@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
 import type { ReelRow, Stage, Version } from "@/lib/useReels";
 
 /** Line-drawn marks on a 24 unit grid, one stroke width. Always beside the words that say the same. */
@@ -56,6 +56,40 @@ export function Rule({ title, label }: { title: string; label: string }) {
     </div>
   );
 }
+
+export const PANEL = "rr-panel";
+export type Tab = { id: string; href: string; label: ReactNode };
+
+/** The owner's tabs. Each is an address, so reload and Back keep it; the panel is the element with id PANEL. */
+export function Tabs({ label, tabs, current }: { label: string; tabs: Tab[]; current: string }) {
+  const list = useRef<HTMLDivElement>(null);
+  const before = useRef(current); // on arrival nothing happens here: then the page puts the focus on its heading
+  // Arrow keys and Back change the tab while the focus is on another one, or on something that went away with its panel.
+  useEffect(() => {
+    if (before.current === current) return;
+    before.current = current;
+    const at = document.activeElement;
+    if (at === document.body || list.current?.contains(at)) list.current?.querySelector<HTMLElement>("[aria-selected=true]")?.focus({ preventScroll: true });
+  }, [current]);
+  const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
+    const all = [...e.currentTarget.querySelectorAll<HTMLElement>("[role=tab]")];
+    const i = all.indexOf(e.target as HTMLElement);
+    const to = { ArrowRight: (i + 1) % all.length, ArrowLeft: (i - 1 + all.length) % all.length, Home: 0, End: all.length - 1, " ": i }[e.key];
+    if (to === undefined || e.altKey || e.ctrlKey || e.metaKey) return; // Alt and an arrow is the browser's Back
+    e.preventDefault();
+    all[to].click();
+  };
+  return (
+    <div ref={list} role="tablist" aria-label={label} className="rr-tabs" onKeyDown={onKeyDown}>
+      {tabs.map((t) => (
+        <a key={t.id} id={`rr-tab-${t.id}`} role="tab" href={t.href} aria-selected={t.id === current} aria-controls={t.id === current ? PANEL : undefined} tabIndex={t.id === current ? 0 : -1}>
+          {t.label}
+        </a>
+      ))}
+    </div>
+  );
+}
+export const panelProps = (current: string) => ({ id: PANEL, role: "tabpanel", "aria-labelledby": `rr-tab-${current}` });
 
 /** Waiting: four calibration marks light up in turn. Still under reduced motion. */
 export function Loader({ label }: { label: string }) {

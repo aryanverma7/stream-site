@@ -73,18 +73,23 @@ export type Draft = {
 };
 export const EMPTY: Draft = { score: null, reason: "", would_share: null, notes: [] };
 
-export type Route = { view: "next" | "list" | "overview" | "home" } | { view: "reel"; key: string; version?: number; vs?: number };
+export type HomeTab = "todo" | "reels" | "friends";
+export type Route = { view: "next" | "list" | "overview" } | { view: "home"; tab: HomeTab } | { view: "reel"; key: string; version?: number; vs?: number; friends?: true };
 
 export function parseHash(hash: string): Route {
-  const reel = hash.match(/^#\/r\/([\w-]+)(?:\/v(\d+)(?:-v(\d+))?)?$/);
-  if (reel) return { view: "reel", key: reel[1], ...(reel[2] && { version: Number(reel[2]) }), ...(reel[3] && { vs: Number(reel[3]) }) };
-  if (hash === "#/home") return { view: "home" };
+  const reel = hash.match(/^#\/r\/([\w-]+)(?:\/v(\d+)(?:-v(\d+))?)?(\/friends)?$/);
+  if (reel) return { view: "reel", key: reel[1], ...(reel[2] && { version: Number(reel[2]) }), ...(reel[3] && { vs: Number(reel[3]) }), ...(reel[4] && { friends: true }) };
+  if (hash === "#/home/reels") return { view: "home", tab: "reels" };
+  if (hash === "#/home/friends") return { view: "home", tab: "friends" };
+  if (hash === "#/home") return { view: "home", tab: "todo" };
   if (hash === "#/list") return { view: "list" };
   if (hash === "#/overview") return { view: "overview" };
   return { view: "next" };
 }
 /** One reel; for the owner also one version of it, or two side by side. */
 export const reelHash = (key: string, version?: number, vs?: number) => `#/r/${key}${version ? `/v${version}` : ""}${vs ? `-v${vs}` : ""}`;
+/** The owner's Friends tab of a reel. */
+export const friendsHash = (key: string, version?: number) => `${reelHash(key, version)}/friends`;
 /** GitHub sign-in that comes back to the same place. */
 export const loginHref = () => `/auth/login?next=${encodeURIComponent("/reels" + (typeof window === "undefined" ? "" : window.location.hash))}`;
 

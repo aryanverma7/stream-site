@@ -3,9 +3,10 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { syncVideos } from "@/lib/compareSync";
 import { reelHash, type Reel, type Version } from "@/lib/useReels";
-import { Timeline } from "./OwnerReel";
-import { Glyph, Rule, STAGE_WORD, langOf, stageOf, two } from "./Parts";
-import { TimeChip, clock } from "./Ratings";
+import { formatTime } from "@/lib/timecode";
+import { ReelTabs, Timeline } from "./OwnerReel";
+import { Glyph, Rule, STAGE_WORD, langOf, panelProps, stageOf, two } from "./Parts";
+import { TimeChip } from "./Ratings";
 
 /** Two versions of one reel side by side on one clock, with the older one's comments to check against. */
 export function CompareReel({ reel, left, right }: { reel: Reel; left: Version; right: Version }) {
@@ -106,9 +107,10 @@ export function CompareReel({ reel, left, right }: { reel: Reel; left: Version; 
   const [older, newer] = left.version < right.version ? [left, right] : [right, left];
   const asked = older.owner_comments ?? [];
   return (
-    <main className="rr-page rr-compare">
-      <div className="rr-head">
-        <div>
+    <main>
+      <ReelTabs reel={reel} v={newer} pinned={newer.version} current="compare" />
+      <div className="rr-page rr-compare" {...panelProps("compare")}>
+        <div className="rr-head">
           <p className="rr-k" lang={langOf(reel.title)}>
             {reel.title}
           </p>
@@ -116,66 +118,63 @@ export function CompareReel({ reel, left, right }: { reel: Reel; left: Version; 
             V{left.version} next to V{right.version}
           </h1>
         </div>
-        <a className="rr-ghost" href={reelHash(reel.key, newer.version)}>
-          Back to version {newer.version}
-        </a>
-      </div>
-      <div className="rr-bench" style={{ "--ar": shape } as CSSProperties}>
-        <div className="rr-pair">
-          {pane(left, "left")}
-          {pane(right, "right")}
+        <div className="rr-bench" style={{ "--ar": shape } as CSSProperties}>
+          <div className="rr-pair">
+            {pane(left, "left")}
+            {pane(right, "right")}
+          </div>
+          <Timeline at={at} duration={duration} marks={asked.flatMap((c) => (c.start_s === null ? [] : [{ id: c.id, s: c.start_s, done: c.done_in !== null }]))} onSeek={seek} />
+          <div className="rr-actions">
+            <button type="button" className="rr-main" onClick={toggle}>
+              {playing ? "Pause both" : "Play both"}
+              <span aria-hidden className="rr-strip-end">
+                {formatTime(at)} / {formatTime(duration)}
+              </span>
+            </button>
+            <button type="button" className="rr-ghost" onClick={() => setSound(sound === "left" ? "right" : "left")}>
+              <Glyph name="sound" />
+              Sound: V{(sound === "left" ? left : right).version}
+            </button>
+          </div>
         </div>
-        <Timeline at={at} duration={duration} marks={asked.flatMap((c) => (c.start_s === null ? [] : [{ id: c.id, s: c.start_s, done: c.done_in !== null }]))} onSeek={seek} />
-        <div className="rr-actions">
-          <button type="button" className="rr-main" onClick={toggle}>
-            {playing ? "Pause both" : "Play both"}
-            <span aria-hidden className="rr-strip-end">
-              {clock(at)} / {clock(duration)}
-            </span>
-          </button>
-          <button type="button" className="rr-ghost" onClick={() => setSound(sound === "left" ? "right" : "left")}>
-            <Glyph name="sound" />
-            Sound: V{(sound === "left" ? left : right).version}
-          </button>
-        </div>
-      </div>
-      {newer.what_changed && (
-        <p className="rr-text rr-was">
-          <strong>What changed in version {newer.version}: </strong>
-          {newer.what_changed}
-        </p>
-      )}
-      <section className="rr-stack" aria-label={`What I asked for in version ${older.version}`}>
-        <Rule title={`What I asked for in V${older.version}`} label={`Comments // ${two(asked.length)}`} />
-        {asked.length === 0 && <p className="rr-hint">No comments on that version.</p>}
-        <ul className="rr-comments">
-          {asked.map((c) => (
-            <li key={c.id} className="rr-comment" data-done={c.done_in !== null || undefined}>
-              <p className="rr-comment-at">
-                {c.start_s === null ? <span className="rr-k">Whole reel</span> : (
-                  <TimeChip
-                    s={c.start_s}
-                    onSeek={(s) => {
-                      seek(s);
-                      reveal();
-                    }}
-                  />
-                )}
-                <span className={c.done_in === null ? "rr-chip" : "rr-chip rr-fixed"}>{c.done_in === null ? "Open" : `Fixed in V${c.done_in}`}</span>
-              </p>
-              <p className="rr-text" lang={langOf(c.text)}>
-                {c.text}
-              </p>
-              {c.reply && (
-                <p className="rr-reply rr-text">
-                  <strong>Answer: </strong>
-                  {c.reply}
+        {newer.what_changed && (
+          <p className="rr-text rr-was">
+            <strong>What changed in version {newer.version}: </strong>
+            {newer.what_changed}
+          </p>
+        )}
+        <section className="rr-stack" aria-label={`What I asked for in version ${older.version}`}>
+          <Rule title={`What I asked for in V${older.version}`} label={`Comments // ${two(asked.length)}`} />
+          {asked.length === 0 && <p className="rr-hint">No comments on that version.</p>}
+          <ul className="rr-comments">
+            {asked.map((c) => (
+              <li key={c.id} className="rr-comment" data-done={c.done_in !== null || undefined}>
+                <p className="rr-comment-at">
+                  {c.start_s === null ? <span className="rr-k">Whole reel</span> : (
+                    <TimeChip
+                      s={c.start_s}
+                      onSeek={(s) => {
+                        seek(s);
+                        reveal();
+                      }}
+                    />
+                  )}
+                  <span className={c.done_in === null ? "rr-chip" : "rr-chip rr-fixed"}>{c.done_in !== null ? `Fixed in V${c.done_in}` : c.reply ? "Not fixed yet" : "Open"}</span>
                 </p>
-              )}
-            </li>
-          ))}
-        </ul>
-      </section>
+                <p className="rr-text" lang={langOf(c.text)}>
+                  {c.text}
+                </p>
+                {c.reply && (
+                  <p className="rr-reply rr-text">
+                    <strong>Answer: </strong>
+                    {c.reply}
+                  </p>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      </div>
     </main>
   );
 }

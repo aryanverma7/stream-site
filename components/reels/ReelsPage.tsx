@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { BusyButton } from "@/components/BusyButton";
 import { formatTime } from "@/lib/timecode";
-import { draftId, hasSavedText, leftToRate, loginHref, nextReel, reelHash, useOnline, useReelRoute, useReels, type HomeRow, type ReelRow, type ReelsHub } from "@/lib/useReels";
+import { draftId, hasSavedText, leftToRate, loginHref, nextReel, reelHash, useOnline, useReelRoute, useReels, type ReelRow, type ReelsHub } from "@/lib/useReels";
 import { useReelOwner } from "@/lib/useReelOwner";
 import { CompareReel } from "./CompareReel";
 import { Overview } from "./Overview";
@@ -193,23 +193,6 @@ function Progress({ reels }: { reels: ReelRow[] }) {
   );
 }
 
-/** The owner's header bar: one cell per reel in the colour of its stage. */
-function Stages({ reels }: { reels: HomeRow[] }) {
-  const shown = reels.filter((r) => r.stage === "with_friends").length;
-  return (
-    <p className="rr-progress">
-      <span>
-        {shown} / {reels.length} with friends
-      </span>
-      <span aria-hidden className="rr-seg">
-        {reels.slice(-40).map((r) => (
-          <i key={r.key} data-stage={r.stage} />
-        ))}
-      </span>
-    </p>
-  );
-}
-
 /** /reels: friends watch a reel, score it and say why; the owner reviews every version and decides what they see. */
 export function ReelsPage() {
   const route = useReelRoute();
@@ -231,19 +214,25 @@ export function ReelsPage() {
     if (inside && landing && next) window.location.replace(reelHash(next.key));
   }, [inside, landing, next]);
 
-  // A new screen starts at its top with its heading focused, so a screen reader hears where it is.
+  // A new screen starts at its top with its heading focused, so a screen reader hears where it is. In the same step as it is
+  // drawn: a moment later it could take the focus from somebody who has already moved on.
   const versus = route.view === "reel" ? (route.vs ?? "") : "";
   const place = `${me?.state ?? ""} ${isOwner && !openKey ? "home" : route.view} ${openKey ?? ""} ${versus && "compare"}`;
   const was = useRef("");
   const root = useRef<HTMLDivElement>(null);
+  /** The last click was on a tab: the Compare tab is a screen of its own, and the focus stays on the tabs there too. */
+  const tabbed = useRef(false);
   const drawn = !!me && (!inside || (openKey ? !!hub.details[openKey] : !!reels || !!ownerHome));
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!drawn || was.current === place) return;
     const first = !was.current;
     was.current = place;
+    const byTab = tabbed.current;
+    tabbed.current = false;
     if (first) return;
     window.scrollTo(0, 0);
-    root.current?.querySelector<HTMLElement>("h1")?.focus({ preventScroll: true });
+    const target = (byTab && root.current?.querySelector<HTMLElement>("[role=tab][aria-selected=true]")) || root.current?.querySelector<HTMLElement>("h1");
+    target?.focus({ preventScroll: true });
   }, [drawn, place]);
 
   let body: ReactNode;
@@ -261,7 +250,7 @@ export function ReelsPage() {
   else if (me.state === "signed_out") body = <SignedOut ended={false} />;
   else if (me.state === "not_listed") body = <NotListed username={me.username} refresh={hub.refresh} />;
   else if (hub.ended && !(detail && detail !== "gone")) body = <SignedOut ended />;
-  else if (isOwner && !openKey) body = ownerHome ? <OwnerHome home={ownerHome} hub={hub} /> : hub.unreachable ? cannotReach : loader;
+  else if (isOwner && !openKey) body = ownerHome ? <OwnerHome home={ownerHome} tab={route.view === "home" ? route.tab : "todo"} /> : hub.unreachable ? cannotReach : loader;
   else if (route.view === "overview" && me.state === "admin") body = <Overview />;
   else if (openKey) {
     if (detail === "gone")
@@ -275,13 +264,13 @@ export function ReelsPage() {
         </Message>
       );
     else if (detail && me.state === "admin" && detail.versions[0].released_at !== undefined) {
-      const { version, vs } = route as { version?: number; vs?: number };
+      const { version, vs, friends } = route as { version?: number; vs?: number; friends?: true };
       const [left, right] = [version, vs].map((n) => detail.versions.find((v) => v.version === n));
       body =
         left && right && left !== right ? (
           <CompareReel key={openKey} reel={detail} left={left} right={right} />
         ) : (
-          <OwnerReel key={openKey} reel={detail} hub={hub} owner={owner} version={version} />
+          <OwnerReel key={openKey} reel={detail} hub={hub} owner={owner} version={version} friends={!!friends} />
         );
     } else if (detail) body = <RateReel key={openKey} reel={detail} hub={hub} />;
     else body = hub.unreachable ? cannotReach : loader;
@@ -310,7 +299,13 @@ export function ReelsPage() {
   else body = <List reels={reels} drafts={hub.drafts} filter={filter} setFilter={setFilter} />;
 
   return (
-    <div className="rr" ref={root}>
+    <div
+      className="rr"
+      ref={root}
+      onClickCapture={(e) => {
+        tabbed.current = !!(e.target as Element).closest("[role=tab]");
+      }}
+    >
       {inside && (
         <header className="rr-top">
           <a href="#/" className="rr-mark" aria-label={isOwner ? "Reel ratings, home" : "Reel ratings, next reel"}>
@@ -321,7 +316,7 @@ export function ReelsPage() {
             <span className="rr-k">Signed in as</span>
             <strong className="rr-name">{me.username}</strong>
           </p>
-          {isOwner ? !!ownerHome?.reels.length && <Stages reels={ownerHome.reels} /> : reels && <Progress reels={reels} />}
+          {!isOwner && reels && <Progress reels={reels} />}
           <nav aria-label="Reel ratings">
             {isOwner && (
               <a href="#/home" aria-current={openKey ? undefined : "page"}>

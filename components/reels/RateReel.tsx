@@ -5,7 +5,7 @@ import { PlaybackBar, playbackProblem } from "@/components/editor/PlaybackBar";
 import { formatTime } from "@/lib/timecode";
 import { EMPTY, draftId, leftToRate, loginHref, missing, nextReel, reelHash, type Draft, type Reel, type ReelsHub, type Version } from "@/lib/useReels";
 import { Glyph, Rule, STATE_WORD, langOf, two, type State } from "./Parts";
-import { Sheet, TimeChip, clock } from "./Ratings";
+import { Sheet, TimeChip } from "./Ratings";
 
 const NEEDS = {
   score: "Pick a score first",
@@ -50,6 +50,7 @@ export function Player({
   onTime,
   onRetry,
   start,
+  action,
   children,
 }: {
   v: Version;
@@ -60,6 +61,8 @@ export function Player({
   onRetry: () => Promise<void>;
   /** Where to begin, when another version was on screen before this one. Read once. */
   start?: { s: number; play: boolean };
+  /** A button beside Play. */
+  action?: ReactNode;
   /** What sits under the play bar. */
   children?: ReactNode;
 }) {
@@ -81,6 +84,19 @@ export function Player({
     setBroken(false);
     video.current?.load();
   };
+  const bar = broken ? (
+    <button type="button" className="rr-playbar" onClick={() => void retry()}>
+      Load it again
+    </button>
+  ) : (
+    <button type="button" className="rr-playbar" onClick={toggle} style={{ "--at": `${Math.min(100, (at / (v.duration_s || 1)) * 100)}%` } as CSSProperties}>
+      <Glyph name={playing ? "pause" : "play"} />
+      {playing ? (buffering ? "Loading" : "Pause") : "Play"}
+      <span aria-hidden className="rr-strip-end">
+        {formatTime(at)} / {formatTime(v.duration_s)}
+      </span>
+    </button>
+  );
   return (
     <div className="rr-player" style={shape ? ({ "--ar": shape } as CSSProperties) : undefined}>
       <PlaybackBar problem={playbackProblem(null, cannotDecode)} overlay={false} />
@@ -126,18 +142,13 @@ export function Player({
           </div>
         )}
       </div>
-      {broken ? (
-        <button type="button" className="rr-playbar" onClick={() => void retry()}>
-          Load it again
-        </button>
+      {action ? (
+        <div className="rr-controls">
+          {bar}
+          {action}
+        </div>
       ) : (
-        <button type="button" className="rr-playbar" onClick={toggle} style={{ "--at": `${Math.min(100, (at / (v.duration_s || 1)) * 100)}%` } as CSSProperties}>
-          <Glyph name={playing ? "pause" : "play"} />
-          {playing ? (buffering ? "Loading" : "Pause") : "Play"}
-          <span aria-hidden className="rr-strip-end">
-            {clock(at)} / {clock(v.duration_s)}
-          </span>
-        </button>
+        bar
       )}
       {children}
     </div>
