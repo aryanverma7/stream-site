@@ -861,7 +861,53 @@ test("owner, a half-written change to a comment deleted elsewhere can be thrown 
   await expect(left).toHaveCount(0);
 });
 
-test("owner, a carried comment is never given a moment of the version on screen", async ({ page, own }) => {
+test("owner, what is left on this device says what it is and has a way out", async ({ page, own }) => {
+  const leave = (what: { kind: string; id: string | number; [k: string]: unknown }[]) =>
+    page.evaluate((all) => {
+      for (const u of all) localStorage.setItem(`reels.owner.aryan.${u.kind}.${u.id}`, JSON.stringify({ key: "vod_1", version: 3, start_s: null, queued: false, client_id: u.id, ...u }));
+    }, what);
+  const items = page.locator(".rr-comment[data-unsent]");
+  const form = page.getByRole("form", { name: "New comment" });
+  const list = page.getByRole("list", { name: "Open comments" });
+  await open(page, own, "#/r/vod_1");
+  await expect(list).toBeVisible();
+
+  // two tabs each left a new comment: one is in the form (which one is up to the browser), the other is listed
+  const texts = ["From one tab", "From another tab"];
+  await leave(texts.map((text, i) => ({ kind: "comment", id: `tab-${i}`, text })));
+  await page.reload();
+  await expect(items).toHaveCount(1);
+  await expect(items).toContainText("Not sent yet.");
+  await expect(items).not.toContainText("gone");
+  await expect(items.getByRole("button")).toHaveText(["Send it", "Throw it away"]);
+  const inForm = await form.getByRole("textbox").inputValue();
+  const listed = texts.find((t) => t !== inForm)!;
+  await expect(items).toContainText(listed);
+  await items.getByRole("button", { name: "Send it" }).click();
+  await expect(list).toContainText(listed);
+  await expect(items).toHaveCount(0);
+  await expect(form.getByRole("textbox")).toHaveValue(inForm);
+  await form.getByRole("button", { name: "Cancel" }).click();
+
+  // one with nothing in it cannot be sent
+  await leave(["a", "b"].map((id) => ({ kind: "comment", id, text: " " })));
+  await page.reload();
+  await expect(items).toContainText("Nothing is written in it.");
+  await expect(items.getByRole("button")).toHaveText(["Throw it away"]);
+  await items.getByRole("button", { name: "Throw it away" }).click();
+  await expect(items).toHaveCount(0);
+  await form.getByRole("button", { name: "Cancel" }).click();
+
+  // a change refused for another reason, or still waiting to go out, whose comment was deleted: trying again cannot work
+  for (const how of [{ error: "Try later." }, { queued: true }]) {
+    await leave([{ kind: "edit", id: 999, text: "A change", ...how }]);
+    await page.reload();
+    await expect(items).toContainText("Not saved. This comment is gone.");
+    await expect(items.getByRole("button")).toHaveText(["Throw it away"]);
+  }
+});
+
+test("owner, a carried comment is never given a moment of the version on screen",async ({ page, own }) => {
   own.vers(own.reels[0])[2].owner_comments.push(comment(9, 1, null, "Too long overall"));
   await open(page, own, "#/r/vod_1");
   const slider = page.getByRole("slider", { name: "Position in the reel" });

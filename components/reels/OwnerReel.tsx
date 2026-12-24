@@ -528,13 +528,18 @@ export function OwnerReel({ reel, hub, owner, version, friends }: { reel: Reel; 
                         <p className="rr-text">{u.kind !== "score" && u.text}</p>
                         {!u.queued ? (
                           <>
-                            <p role="alert" className="rr-alert">
-                              Not saved. {u.error ?? "This comment is gone."}
-                            </p>
+                            {/* an edit is only here when its comment is gone; a new comment without an error is a second draft, from another tab */}
+                            {u.kind === "edit" || u.error ? (
+                              <p role="alert" className="rr-alert">
+                                Not saved. {u.kind === "edit" ? "This comment is gone." : u.error}
+                              </p>
+                            ) : (
+                              <p className="rr-hint">Not sent yet.{u.kind === "comment" && !u.text.trim() && " Nothing is written in it."}</p>
+                            )}
                             <div className="rr-comment-do">
-                              {u.error && (
+                              {u.kind === "comment" && u.text.trim() && (
                                 <button type="button" className="rr-ghost" onClick={() => owner.send(u)}>
-                                  Try again
+                                  {u.error ? "Try again" : "Send it"}
                                 </button>
                               )}
                               <button type="button" className="rr-ghost" onClick={() => owner.drop(u)}>
