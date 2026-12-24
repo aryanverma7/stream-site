@@ -30,6 +30,7 @@ describe("owner comments", () => {
 describe("useReelOwner", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
     localStorage.clear();
   });
   const hub = { me: { state: "admin", username: "aryan" }, ended: false, patchReel: vi.fn(), loadReel: vi.fn(), refresh: vi.fn() } as unknown as ReelsHub;
@@ -54,5 +55,18 @@ describe("useReelOwner", () => {
     const { result } = renderHook(() => useReelOwner(hub, true));
     act(() => result.current.send(u));
     await waitFor(() => expect(result.current.unsent["comment.x-1"]).toMatchObject({ queued: false, error: "Too late in the video.", text: "Cut this" }));
+  });
+  it("keeps what storage had no room for when another reel is opened", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("offline")));
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("full", "QuotaExceededError");
+    });
+    const { result, rerender } = renderHook((props) => useReelOwner(props.hub, true), { initialProps: { hub } });
+    await act(async () => {
+      result.current.keep(u);
+      result.current.send({ ...u, client_id: "x-2" });
+    });
+    await act(async () => rerender({ hub: { ...hub, refresh: vi.fn() } })); // what opening a reel does
+    expect(Object.keys(result.current.unsent)).toEqual(["comment.x-1", "comment.x-2"]);
   });
 });

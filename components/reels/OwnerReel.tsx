@@ -45,8 +45,8 @@ export function Timeline({ at, duration, marks, onSeek }: { at: number; duration
   );
 }
 
-/** Writing a comment, new or changed: when in the reel, and what. */
-function CommentForm({ u, at, label, focus, form, onChange, onSave, onCancel }: { u: Extract<Unsent, { text: string }>; at: number; label: string; focus?: boolean; form?: RefObject<HTMLFormElement | null>; onChange: (u: Unsent) => void; onSave: () => void; onCancel: () => void }) {
+/** Writing a comment, new or changed: when in the reel, and what. `at`: the moment to offer, null for none. */
+function CommentForm({ u, at, label, focus, form, onChange, onSave, onCancel }: { u: Extract<Unsent, { text: string }>; at: number | null; label: string; focus?: boolean; form?: RefObject<HTMLFormElement | null>; onChange: (u: Unsent) => void; onSave: () => void; onCancel: () => void }) {
   const [first] = useState(u.start_s); // "Whole reel" and back again must not lose the moment
   const time = u.start_s ?? first ?? at;
   const name = `when-${unsentId(u)}`;
@@ -62,10 +62,10 @@ function CommentForm({ u, at, label, focus, form, onChange, onSave, onCancel }: 
     >
       <fieldset className="rr-yesno">
         <legend className="sr-only">About</legend>
-        {[true, false].map((timed) => (
+        {(time === null ? [false] : [true, false]).map((timed) => (
           <label key={String(timed)} className="rr-cell" data-on={(u.start_s !== null) === timed || undefined}>
             <input type="radio" name={name} checked={(u.start_s !== null) === timed} onChange={() => onChange({ ...u, start_s: timed ? time : null })} />
-            <span>{timed ? `At ${formatTime(time)}` : "Whole reel"}</span>
+            <span>{timed && time !== null ? `At ${formatTime(time)}` : "Whole reel"}</span>
           </label>
         ))}
       </fieldset>
@@ -98,7 +98,8 @@ function Comment({ c, shown, reelKey, at, owner, onJump }: { c: OwnerComment; sh
   if (edit?.kind === "edit" && !edit.queued)
     return (
       <li className="rr-comment">
-        <CommentForm u={edit} at={at} label="Change the comment" focus={editing} onChange={owner.keep} onSave={() => owner.send(edit)} onCancel={() => owner.drop(edit)} />
+        {/* `at` is a moment of the version on screen: a comment of another one has only its own */}
+        <CommentForm u={edit} at={c.version === shown ? at : c.start_s} label="Change the comment" focus={editing} onChange={owner.keep} onSave={() => owner.send(edit)} onCancel={() => owner.drop(edit)} />
         {edit.error && (
           <p role="alert" className="rr-alert">
             {edit.error}
@@ -525,15 +526,17 @@ export function OwnerReel({ reel, hub, owner, version, friends }: { reel: Reel; 
                     {pending.map((u) => (
                       <li key={unsentId(u)} className="rr-comment" data-unsent>
                         <p className="rr-text">{u.kind !== "score" && u.text}</p>
-                        {u.error ? (
+                        {!u.queued ? (
                           <>
                             <p role="alert" className="rr-alert">
-                              Not saved. {u.error}
+                              Not saved. {u.error ?? "This comment is gone."}
                             </p>
                             <div className="rr-comment-do">
-                              <button type="button" className="rr-ghost" onClick={() => owner.send(u)}>
-                                Try again
-                              </button>
+                              {u.error && (
+                                <button type="button" className="rr-ghost" onClick={() => owner.send(u)}>
+                                  Try again
+                                </button>
+                              )}
                               <button type="button" className="rr-ghost" onClick={() => owner.drop(u)}>
                                 Throw it away
                               </button>

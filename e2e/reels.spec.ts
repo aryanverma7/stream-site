@@ -844,6 +844,45 @@ test("owner, no connection: a half-written and a saved comment survive a reload 
   await expect.poll(() => own.vers(own.reels[1])[0].ratings.map((r) => r.score)).toEqual([7]);
 });
 
+test("owner, a half-written change to a comment deleted elsewhere can be thrown away", async ({ page, own }) => {
+  await open(page, own, "#/r/vod_1");
+  await page.getByRole("listitem").filter({ hasText: "zoom" }).getByRole("button", { name: "Edit" }).click();
+  await page.getByRole("form", { name: "Change the comment" }).getByRole("textbox").fill("Half a change");
+  const v = own.vers(own.reels[0])[0];
+  v.owner_comments = v.owner_comments.filter((c) => c.id !== 6);
+  await page.reload();
+  const left = page.getByRole("listitem").filter({ hasText: "Half a change" });
+  await expect(left).toContainText("This comment is gone");
+  await expect(left).not.toContainText("Saving");
+  await left.getByRole("button", { name: "Throw it away" }).click();
+  await expect(left).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole("list", { name: "Open comments" })).toBeVisible();
+  await expect(left).toHaveCount(0);
+});
+
+test("owner, a carried comment is never given a moment of the version on screen", async ({ page, own }) => {
+  own.vers(own.reels[0])[2].owner_comments.push(comment(9, 1, null, "Too long overall"));
+  await open(page, own, "#/r/vod_1");
+  const slider = page.getByRole("slider", { name: "Position in the reel" });
+  const form = page.getByRole("form", { name: "Change the comment" });
+  const edit = (text: string) => page.getByRole("listitem").filter({ hasText: text }).getByRole("button", { name: "Edit" }).click();
+  await slider.fill("20");
+  await expect(page.getByRole("button", { name: "Comment at 0:20" })).toBeVisible();
+  await edit("Too long overall");
+  await expect(form.getByRole("radio")).toHaveCount(1);
+  await expect(form.getByRole("radio", { name: "Whole reel" })).toBeChecked();
+  await form.getByRole("button", { name: "Cancel" }).click();
+  await edit(HINDI); // of the version on screen
+  await expect(form.getByRole("radio", { name: "At 0:20" })).toBeVisible();
+  await form.getByRole("button", { name: "Cancel" }).click();
+  // a carried one with a moment keeps its own, also when "Whole reel" was picked before a reload
+  await edit("Music too loud");
+  await form.getByRole("radio", { name: "Whole reel" }).check();
+  await page.reload();
+  await expect(form.getByRole("radio", { name: "At 0:21" })).toBeVisible();
+});
+
 test("owner, the whole way: home, score, comment, needs changes, next, good to go, show to friends, home", async ({ page, own }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const todo = page.locator('.rr-queue[data-tone="testing"]');

@@ -134,13 +134,14 @@ export function useReelOwner(hub: ReelsHub, active: boolean) {
     for (const [id, u] of Object.entries(items.current)) if (u.queued) void deliver(id);
   }, [deliver]);
 
+  // Storage is read once per user: with no room there, what is in memory is the only copy.
   useEffect(() => {
     if (!username) return;
     items.current = readUnsent(username);
-    void Promise.resolve().then(() => {
-      setUnsent(items.current);
-      flush();
-    });
+    void Promise.resolve().then(() => setUnsent(items.current));
+  }, [username]);
+  useEffect(() => {
+    if (username) flush();
   }, [username, flush]);
 
   const waiting = !ended && Object.values(unsent).some((u) => u.queued);

@@ -57,8 +57,8 @@ export function Rule({ title, label }: { title: string; label: string }) {
   );
 }
 
-export const PANEL = "rr-panel";
-export type Tab = { id: string; href: string; label: ReactNode };
+const PANEL = "rr-panel";
+type Tab= { id: string; href: string; label: ReactNode };
 
 /** The owner's tabs. Each is an address, so reload and Back keep it; the panel is the element with id PANEL. */
 export function Tabs({ label, tabs, current }: { label: string; tabs: Tab[]; current: string }) {
