@@ -1330,7 +1330,18 @@ test("the game stands on every card, reel and row, and nothing where it is not k
   }
 });
 
-test("no connection: the text stays, goes out by itself, and is never doubled", async ({ page, context, hub }) => {
+test("signed in but the reels do not load: no stand-in progress over No answer, the real one after Try again", async ({ page, hub }) => {
+  await page.route("**/api/reels", (r) => r.abort());
+  await open(page, hub, "#/list");
+  await expect(page.getByRole("heading", { name: "No answer" })).toBeVisible();
+  await expect(page.locator(".rr-top")).toBeVisible();
+  await expect(page.locator(".rr-progress")).toHaveCount(0);
+  await page.unroute("**/api/reels");
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.locator(".rr-progress")).toContainText("1 / 5 rated");
+});
+
+test("no connection: the text stays,goes out by itself, and is never doubled", async ({ page, context, hub }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page, hub, "#/r/vod_1");
   await expect(page.locator("video")).toBeVisible();

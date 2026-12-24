@@ -386,7 +386,7 @@ export function ReelsPage() {
             <span className="rr-k">Signed in as</span>
             <strong className="rr-name">{me.username}</strong>
           </p>
-          {!isOwner && <Progress reels={reels ?? REELS} waiting={!reels} />}
+          {!isOwner && (reels || (!hub.unreachable && !hub.ended)) && <Progress reels={reels ?? REELS} waiting={!reels} />}
           <nav aria-label="Reel ratings">
             {isOwner && (
               <a href="#/home" aria-current={openKey ? undefined : "page"}>
