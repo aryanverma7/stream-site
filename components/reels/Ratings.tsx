@@ -55,13 +55,18 @@ export function Sheet({ ratings, me, average, rated, total, duration, onSeek }: 
                   {r.score}
                 </span>
                 <span aria-hidden className="rr-bar" style={{ "--s": pct(r.score / 10) } as CSSProperties} />
-                <div className="rr-line-text">
-                  <p className="rr-text">{r.reason}</p>
-                  <p className="rr-share">
-                    <Glyph name={r.would_share ? "done" : "closed"} />
-                    {r.would_share ? "Would share it" : "Would not share it"}
-                  </p>
-                </div>
+                {/* the owner may give a score alone */}
+                {(r.reason || r.would_share !== null) && (
+                  <div className="rr-line-text">
+                    {r.reason && <p className="rr-text">{r.reason}</p>}
+                    {r.would_share !== null && (
+                      <p className="rr-share">
+                        <Glyph name={r.would_share ? "done" : "closed"} />
+                        {r.would_share ? "Would share it" : "Would not share it"}
+                      </p>
+                    )}
+                  </div>
+                )}
               </li>
             ))}
           </ul>

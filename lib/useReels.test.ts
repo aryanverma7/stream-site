@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { EMPTY, leftToRate, missing, nextReel, parseHash, type ReelRow } from "./useReels";
+import { EMPTY, leftToRate, missing, nextReel, parseHash, reelHash, type ReelRow } from "./useReels";
 
 const row = (key: string, status: ReelRow["status"], open = true) => ({ key, status, open }) as ReelRow;
 
 describe("useReels helpers", () => {
   it("reads the address, and sends anything odd to the next reel", () => {
     expect(parseHash("#/r/2026-12-20-vod_3")).toEqual({ view: "reel", key: "2026-12-20-vod_3" });
+    expect(parseHash("#/r/a_1/v2")).toEqual({ view: "reel", key: "a_1", version: 2 });
+    expect(parseHash(reelHash("a_1", 2, 3))).toEqual({ view: "reel", key: "a_1", version: 2, vs: 3 });
     expect(parseHash("#/list")).toEqual({ view: "list" });
     expect(parseHash("#/r/../../x")).toEqual({ view: "next" });
   });

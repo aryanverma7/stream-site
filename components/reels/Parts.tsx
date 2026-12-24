@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { ReelRow } from "@/lib/useReels";
+import type { ReelRow, Stage, Version } from "@/lib/useReels";
 
 /** Line-drawn marks on a 24 unit grid, one stroke width. Always beside the words that say the same. */
 const GLYPHS = {
@@ -16,6 +16,12 @@ const GLYPHS = {
   cross: "M5 5l14 14M19 5L5 19",
   play: "M6 3v18l14-9z",
   pause: "M7 3v18M17 3v18",
+  testing: "M8 2h8M10 2v7L4 21h16L14 9V2M7 15h10",
+  changes: "M3 21v-5L16 3l5 5L8 21zM13 6l5 5",
+  approved: "M3 3h18v18H3zM7 12.500l3.500 3.500L17 8.500",
+  with_friends: "M5 4h6v6H5zM2 21v-7h12v7M15 4h4v6h-4M17 14h5v7",
+  compare: "M2 4h8v16H2zM14 4h8v16h-8z",
+  sound: "M3 9h4l6-5v16l-6-5H3zM17 8v8M21 5v14",
 } as const;
 
 export function Glyph({ name }: { name: keyof typeof GLYPHS }) {
@@ -29,6 +35,10 @@ export function Glyph({ name }: { name: keyof typeof GLYPHS }) {
 export type State = ReelRow["status"] | "closed";
 export const STATE_WORD: Record<State, string> = { to_do: "To rate", new_version: "New version", done: "Rated", closed: "Closed" };
 export const stateOf = (r: ReelRow): State => (r.open ? r.status : "closed");
+
+export const STAGE_WORD: Record<Stage, string> = { testing: "Testing", changes: "Changes asked", approved: "Good to go", with_friends: "With friends", closed: "Closed" };
+export const stageOf = (v: Version, open = true): Stage => (!open ? "closed" : v.released_at ? "with_friends" : v.verdict === "changes" || v.verdict === "approved" ? v.verdict : "testing");
+export const day = (at: number) => new Date(at * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 
 export const two = (n: number) => String(n).padStart(2, "0");
 /** Devanagari needs its own tracking and line height (and a screen reader its own voice). */

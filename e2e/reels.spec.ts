@@ -109,7 +109,129 @@ class Hub {
   }
 }
 
-const test = base.extend<{ hub: Hub }>({
+type OwnComment = { id: number; version: number; start_s: number | null; text: string; reply: string | null; done_in: number | null };
+type OwnVer = Ver & { released_at: number | null; verdict: "none" | "changes" | "approved"; owner_comments: OwnComment[] };
+const PEOPLE = ["bela", "chen", "dev", LONG_NAME];
+const ownVer = (version: number, more: Partial<OwnVer> = {}): OwnVer => ({ version, what_changed: version > 1 ? "Shorter intro, and the music now starts on the first kill" : "", ratings: [], released_at: null, verdict: "none", owner_comments: [], ...more });
+const comment = (id: number, version: number, start_s: number | null, text: string, more: Partial<OwnComment> = {}): OwnComment => ({ id, version, start_s, text, reply: null, done_in: null, ...more });
+const mineOnly = (score: number) => rating("aryan", score, "", { owner: true, would_share: null as unknown as boolean });
+const owned = (): R[] => [
+  reel(1, "Clutch on Ascent", {
+    versions: [
+      ownVer(3, { owner_comments: [comment(5, 3, null, HINDI), comment(6, 3, 12.4, "The zoom comes half a second late")] }),
+      ownVer(2, {
+        released_at: 1,
+        verdict: "changes",
+        ratings: [...others(), mineOnly(6)],
+        owner_comments: [comment(3, 2, 4, "Cut the walk before the first shot", { reply: "Cut 2 seconds", done_in: 3 }), comment(4, 2, 21.5, "Music too loud under the voice", { reply: "Which part? The whole ending?" })],
+      }),
+      ownVer(1, { released_at: 1, ratings: others().slice(0, 2), owner_comments: [comment(1, 1, 8, "Old and settled", { done_in: 2 })] }),
+    ],
+  }),
+  reel(2, "One versus four with a pistol and no armour, and then the longest title anybody will ever type for a short reel", { versions: [ownVer(1)] }),
+  reel(3, "आखिरी गोली से जीता हुआ राउंड", { versions: [ownVer(1, { verdict: "approved", ratings: [mineOnly(9)] })] }),
+  reel(4, "The flank nobody saw", { versions: [ownVer(2, { verdict: "changes" }), ownVer(1, { released_at: 1, ratings: others().slice(0, 1) })] }),
+  reel(5, "Ace in eleven seconds", { type: "gta v", versions: [ownVer(1, { released_at: 1, verdict: "approved" })] }),
+  reel(6, "Old idea", { open: false, versions: [ownVer(1, { released_at: 1, ratings: others() })] }),
+];
+
+/** The same, for the admin, with the testing stage (the plain Hub has none: it stands for an older backend). */
+class OwnerHub extends Hub {
+  me = { state: "admin", username: "aryan" as string | null };
+  reels: R[] = owned();
+  people = PEOPLE;
+  seen = 0;
+  sent: string[] = [];
+  /** Comments by client_id: the same one again is not a second comment. */
+  saved = new Map<string, OwnComment>();
+  private friend = this.answer;
+
+  vers = (r: R) => r.versions as OwnVer[];
+  full(r: R, v: OwnVer) {
+    const { released_at, verdict, owner_comments } = v;
+    const base = this.view(r, v);
+    return { ...base, total: released_at ? 5 : 0, released_at, verdict, owner_comments, owner_score: base.mine?.score ?? null };
+  }
+  home() {
+    const wait = (want: string) => this.reels.filter((r) => r.open && !this.vers(r)[0].released_at && this.vers(r)[0].verdict === want).map((r) => ({ key: r.key, title: r.title, version: r.versions[0].version, uploaded_at: 1798000000 }));
+    const votes = this.reels.flatMap((r) => this.vers(r).flatMap((v) => v.ratings.filter((x) => !x.owner).map((x) => ({ key: r.key, title: r.title, version: v.version, name: x.name, score: x.score, updated_at: x.updated_at }))));
+    return {
+      waiting_review: wait("none"),
+      approved_not_shown: wait("approved"),
+      new_ratings: votes.filter((v) => v.updated_at > this.seen),
+      seen_up_to: Math.max(this.seen, ...votes.map((v) => v.updated_at)),
+      reels: this.reels.map((r, i) => {
+        const v = this.vers(r)[0];
+        const f = this.vers(r).find((x) => x.released_at);
+        const shown = f && this.full(r, f);
+        const gave = f?.ratings.filter((x) => !x.owner) ?? [];
+        return {
+          key: r.key, title: r.title, type: r.type, open: r.open, created_at: i, version: v.version, uploaded_at: 1798000000 + i * 86400, verdict: v.verdict, released_at: v.released_at,
+          stage: !r.open ? "closed" : v.released_at ? "with_friends" : v.verdict === "none" ? "testing" : v.verdict,
+          my_score: v.ratings.find((x) => x.owner)?.score ?? null, open_comments: this.vers(r).flatMap((x) => x.owner_comments).filter((c) => c.done_in === null).length,
+          friends: shown ? { version: shown.version, average: shown.average, rated: shown.rated, total: 5, votes: gave.map(({ name, score }) => ({ name, score })), not_rated: this.people.filter((p) => !gave.some((x) => x.name === p)) } : null,
+        };
+      }),
+      people: this.people.map((name, i) => ({ name, listed: name !== "dev", given: i * 3, average: i ? 5.5 + i : null, to_rate: name === "dev" ? 0 : 3 - i })),
+    };
+  }
+  answer = (req: IncomingMessage, res: ServerResponse, p: string): boolean => {
+    const rest = p.slice("/api/reels".length);
+    const get = req.method === "GET";
+    if (!p.startsWith("/api/reels") || rest === "/me" || rest.endsWith("/video") || this.me.state !== "admin") return this.friend(req, res, p);
+    if (rest === "/home") return this.json(res, 200, this.home());
+    const [, key, , n, what] = rest.split("/");
+    const r = this.reels.find((x) => x.key === key);
+    if (get) return r ? this.json(res, 200, { ...r, versions: this.vers(r).map((v) => this.full(r, v)), carried_comments: [], reviewers: this.people }) : this.json(res, 404, { error: "No such reel." });
+    let raw = "";
+    req.on("data", (c) => (raw += c));
+    req.on("end", () => {
+      this.puts++;
+      if (this.fail === "drop") return req.socket.destroy();
+      if (this.fail) return this.json(res, this.fail, { error: "Try later." });
+      const body = raw ? JSON.parse(raw) : {};
+      this.sent.push(`${req.method} ${rest} ${raw}`);
+      if (rest === "/home/seen") return this.json(res, 200, { seen_up_to: (this.seen = body.up_to) });
+      if (rest.startsWith("/comments/")) {
+        const [, , id, reopen] = rest.split("/");
+        const v = this.reels.flatMap((x) => this.vers(x)).find((x) => x.owner_comments.some((c) => c.id === Number(id)));
+        const c = v?.owner_comments.find((x) => x.id === Number(id));
+        if (!v || !c) return this.json(res, 404, { error: "That comment is gone." });
+        if (req.method === "DELETE") return (v.owner_comments = v.owner_comments.filter((x) => x !== c)), this.json(res, 200, { id: c.id, deleted: true });
+        return this.json(res, 200, Object.assign(c, reopen ? { done_in: null } : body));
+      }
+      const v = r && this.vers(r).find((x) => x.version === Number(n));
+      if (!r || !v) return this.json(res, 404, { error: "No such reel." });
+      if (what === "comments") {
+        const before = this.saved.get(body.client_id);
+        if (before) return this.json(res, 200, before);
+        const c = comment(100 + this.puts, v.version, body.start_s, body.text);
+        this.saved.set(body.client_id, c);
+        v.owner_comments = [...v.owner_comments, c];
+        return this.json(res, 201, c);
+      }
+      if (what === "rating") v.ratings = [...v.ratings.filter((x) => !x.owner), mineOnly(body.score)];
+      if (what === "verdict") v.verdict = body.verdict;
+      if (what === "release") {
+        if (v !== r.versions[0]) return this.json(res, 409, { error: "There is a newer version.", kind: "new_version", version: r.versions[0].version });
+        v.released_at = body.released ? 1 : null;
+      }
+      return this.json(res, 200, this.full(r, v));
+    });
+    return true;
+  };
+}
+
+const test = base.extend<{ hub: Hub; own: OwnerHub }>({
+  own: async ({}, provide) => {
+    const hub = new OwnerHub();
+    const drive = await startDrive({});
+    const backend = await startBackend(OUT, drive, [], hub.answer);
+    hub.origin = backend.origin;
+    await provide(hub);
+    await backend.close();
+    await drive.close();
+  },
   hub: async ({}, provide) => {
     const hub = new Hub();
     const drive = await startDrive({});
@@ -138,7 +260,7 @@ async function sound(page: Page, name: string) {
     const out: string[] = [];
     const w = document.documentElement.clientWidth;
     if (document.documentElement.scrollWidth > w) out.push(`scrolls sideways: ${document.documentElement.scrollWidth} > ${w}`);
-    const root = document.querySelector(".rr")!;
+    const root = document.querySelector(".rr dialog[open]") ?? document.querySelector(".rr")!; // an open dialog covers the rest on purpose
     const say = (e: Element) => `${e.tagName}.${e.getAttribute("class") ?? ""} "${(e.textContent ?? "").trim().slice(0, 30)}"`;
     const shown = (e: Element) => e.checkVisibility() && !e.closest(".sr-only") && e.getBoundingClientRect().width > 0;
     const targets = [...root.querySelectorAll("a, button, summary, textarea, .rr-cell, .rr-input")].filter(shown);
@@ -403,6 +525,250 @@ for (const [width, height] of SIZES) {
     });
   });
 }
+
+for (const [width, height] of SIZES) {
+  test.describe(`owner ${width}x${height}`, () => {
+    test.use({ viewport: { width, height } });
+    const heading = (page: Page) => page.getByRole("heading", { level: 1 });
+
+    test("home", async ({ page, own }) => {
+      await open(page, own);
+      await expect(heading(page)).toHaveText("2 to review");
+      await expect(page.getByRole("link", { name: "Review the next one" })).toHaveAttribute("href", "#/r/vod_1");
+      await expect(page.getByRole("link", { name: "Home", exact: true })).toHaveAttribute("aria-current", "page");
+      await expect.poll(() => own.seen).toBe(1798000000);
+      const rows = page.locator(".rr-row");
+      await expect(rows).toHaveCount(6);
+      await expect(rows.first()).toContainText("Old idea"); // newest first
+      const clutch = rows.filter({ hasText: "Clutch on Ascent" });
+      await expect(clutch).toContainText("Friends on version 2: 3 of 5 voted");
+      await expect(clutch.locator(".rr-voters li").first()).toContainText(LONG_NAME); // the 9
+      await expect(clutch).toContainText("Not yet: dev");
+      await expect(clutch).toContainText("3 open comments");
+      await sound(page, "owner-home");
+      await axe(page);
+
+      await clutch.getByRole("button", { name: "Feedback: Clutch on Ascent" }).click();
+      await expect(clutch.getByText("Slow start, strong end.").first()).toBeVisible();
+      await sound(page, "owner-home-feedback");
+      await axe(page);
+      await page.getByRole("group", { name: "Sort by" }).getByRole("button", { name: "Best average" }).click();
+      await expect(rows.first()).toContainText(/Clutch|flank|Old idea/);
+      await expect(rows.last()).toContainText(/Ace|One versus|आखिरी/); // nobody voted
+      await page.getByRole("group", { name: "Show" }).getByRole("button", { name: "Changes asked 1" }).click();
+      await expect(rows).toHaveCount(1);
+      await sound(page, "owner-home-filtered");
+
+      // seen on the server, still listed here while they are gone through
+      await page.getByRole("button", { name: "Show all 9" }).click();
+      await page.getByRole("link", { name: /^bela on The flank/ }).click();
+      await expect(page).toHaveURL(/#\/r\/vod_4\/v1$/);
+      await expect(page.getByRole("heading", { name: "What friends said" })).toBeVisible();
+      await page.getByRole("link", { name: "Home", exact: true }).click();
+      await expect(page.getByRole("button", { name: "Show all 9" })).toBeVisible();
+
+      own.reels = owned().slice(4, 5);
+      await page.reload();
+      await expect(heading(page)).toHaveText("All clear");
+      await sound(page, "owner-home-clear");
+      own.reels = [];
+      own.people = [];
+      await open(page, own, "#/overview");
+      await page.reload();
+      await expect(page.getByText("No reels yet.")).toBeVisible();
+      await sound(page, "owner-home-empty");
+    });
+
+    test("review: score, comments, verdict, show to friends", async ({ page, own }) => {
+      await open(page, own, "#/r/vod_2");
+      await expect(page.locator("video")).toBeVisible();
+      const bar = (await page.locator(".rr-playbar").boundingBox())!;
+      if (height > 400) expect(bar.y + bar.height, "picture and Play are on the first screen").toBeLessThanOrEqual(height);
+      await sound(page, "owner-review-new");
+      await axe(page);
+      await page.getByRole("radio", { name: "8", exact: true }).check();
+      await expect(page.locator(".rr-saved")).toHaveText("Saved");
+      expect(own.sent.filter((s) => s.includes("/rating"))).toEqual(['PUT /vod_2/versions/1/rating {"score":8}']);
+
+      await page.getByRole("slider", { name: "Position in the reel" }).fill("12.3");
+      await page.getByRole("button", { name: "Comment at 0:12" }).click();
+      await expect(page.getByRole("textbox", { name: "Comment" })).toBeFocused();
+      await page.getByRole("textbox", { name: "Comment" }).fill(HINDI);
+      await sound(page, "owner-comment-writing");
+      await axe(page);
+      await page.getByRole("button", { name: "Save comment" }).click();
+      const list = page.getByRole("list", { name: "Open comments" });
+      await expect(list.getByRole("listitem")).toHaveCount(1);
+      await expect(page.getByRole("button", { name: "Comment at 0:12" })).toBeFocused();
+      expect(own.vers(own.reels[1])[0].owner_comments).toMatchObject([{ start_s: 12.3, text: HINDI }]);
+
+      const good = page.getByRole("button", { name: "Good to go", exact: true });
+      await good.click();
+      await expect(good).toHaveAttribute("aria-pressed", "true");
+      await sound(page, "owner-approved");
+      await page.getByRole("button", { name: "Show to friends" }).click();
+      const dialog = page.getByRole("dialog", { name: "Show it to 4 friends?" });
+      for (const name of PEOPLE) await expect(dialog).toContainText(name);
+      await sound(page, "owner-show-confirm");
+      await axe(page);
+      await page.keyboard.press("Escape");
+      await expect(dialog).toBeHidden();
+      expect(own.vers(own.reels[1])[0].released_at).toBeNull();
+      await page.getByRole("button", { name: "Show to friends" }).click();
+      await dialog.getByRole("button", { name: "Show it" }).click();
+      await expect(page.locator(".rr-reel-head")).toContainText("With friends");
+      await expect(page.getByRole("link", { name: "Review the next one (1 left)" })).toBeVisible();
+      await sound(page, "owner-with-friends");
+      await page.getByRole("button", { name: "Hide from friends" }).click();
+      await expect(page.locator(".rr-reel-head")).toContainText("Good to go");
+
+      // the pipeline uploaded another one while the question was open
+      await page.getByRole("button", { name: "Show to friends" }).click();
+      own.reels[1].versions.unshift(ownVer(2));
+      await page.getByRole("button", { name: "Show it", exact: true }).click();
+      await expect(page.getByText("There is a newer version.")).toBeVisible();
+      await expect(page.getByText("Version 2 just came in")).toBeVisible();
+      await sound(page, "owner-replaced");
+    });
+
+    test("review: versions, carried comments, answers, compare", async ({ page, own }) => {
+      await open(page, own, "#/r/vod_1");
+      const todo = page.getByRole("list", { name: "Open comments" });
+      const fixed = page.getByRole("list", { name: "Fixed comments" });
+      await expect(todo.getByRole("listitem")).toHaveCount(3); // two of its own, one still open from version 2
+      await expect(todo).toContainText("From V2");
+      await expect(todo).toContainText("Which part? The whole ending?");
+      await expect(fixed.getByRole("listitem")).toHaveCount(1);
+      await expect(page.getByText("Old and settled")).toHaveCount(0);
+      await sound(page, "owner-review-comments");
+      await axe(page);
+
+      await fixed.getByRole("button", { name: "Not fixed, reopen" }).click();
+      await expect(todo.getByRole("listitem")).toHaveCount(4);
+      const zoom = todo.getByRole("listitem").filter({ hasText: "zoom" });
+      await zoom.getByRole("button", { name: "Edit" }).click();
+      const form = page.getByRole("form", { name: "Change the comment" });
+      await form.getByRole("textbox").fill("The zoom comes too late");
+      await form.getByRole("radio", { name: "Whole reel" }).check();
+      await sound(page, "owner-comment-edit");
+      await form.getByRole("button", { name: "Save comment" }).click();
+      await expect(zoom).toContainText("The zoom comes too late");
+      expect(own.sent.at(-1)).toBe('PATCH /comments/6 {"text":"The zoom comes too late","start_s":null}');
+      await zoom.getByRole("button", { name: "Delete" }).click();
+      await sound(page, "owner-comment-delete");
+      await zoom.getByRole("button", { name: "Yes, delete it" }).click();
+      await expect(todo.getByRole("listitem")).toHaveCount(3);
+
+      // a carried comment is about a moment of its own version
+      await page.getByRole("button", { name: "Play version 2 from 0:21" }).click();
+      await expect(page).toHaveURL(/#\/r\/vod_1\/v2$/);
+      await expect.poll(() => page.locator("video").evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThanOrEqual(21.4);
+      await expect(page.getByText("3 of 5 voted, so it cannot be hidden")).toBeVisible();
+      await expect(page.locator(".rr-line[data-me]")).not.toContainText("share");
+      await page.locator("video").evaluate((v: HTMLVideoElement) => v.pause());
+      await sound(page, "owner-older-version");
+      // switching keeps the moment
+      await page.getByRole("group", { name: "Version" }).getByRole("button", { name: /Version 3/ }).click();
+      await expect.poll(() => page.locator("video").evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThanOrEqual(21.4);
+
+      await page.getByRole("link", { name: "Compare with version 2" }).click();
+      await expect(heading(page)).toHaveText("V2 next to V3");
+      await expect(heading(page)).toBeFocused();
+      await expect.poll(() => page.locator("video").evaluateAll((all) => all.every((v) => (v as HTMLVideoElement).readyState >= 2))).toBe(true);
+      await page.getByRole("button", { name: "Play from 0:04" }).click();
+      await expect.poll(() => page.locator("video").evaluateAll((all) => all.map((v) => Math.round((v as HTMLVideoElement).currentTime)))).toEqual([4, 4]);
+      await sound(page, "owner-compare");
+      await axe(page);
+      await page.getByRole("button", { name: /Play both/ }).click();
+      await expect.poll(() => page.locator("video").evaluateAll((all) => all.every((v) => (v as HTMLVideoElement).currentTime > 4.3))).toBe(true);
+      await page.getByRole("button", { name: /Pause both/ }).click();
+      await page.getByRole("combobox", { name: "Left version" }).selectOption("1");
+      await expect(heading(page)).toHaveText("V1 next to V3");
+      await page.goBack();
+      await expect(page.getByRole("heading", { name: "Clutch on Ascent" })).toBeVisible();
+    });
+
+    test("review: closed, signed out, video failed, gone", async ({ page, own }) => {
+      await open(page, own, "#/r/vod_6");
+      await expect(page.locator(".rr-reel-head")).toContainText("Closed");
+      await page.getByRole("radio", { name: "4", exact: true }).check(); // the owner may still score it
+      await expect(page.locator(".rr-saved")).toHaveText("Saved");
+      await sound(page, "owner-closed");
+
+      own.fail = 400;
+      await page.getByRole("button", { name: "Comment at 0:00" }).click();
+      await page.getByRole("textbox", { name: "Comment" }).fill("Refused, but not lost");
+      await page.getByRole("button", { name: "Save comment" }).click();
+      await expect(page.getByText("Not saved. Try later.")).toBeVisible();
+      await sound(page, "owner-comment-refused");
+      own.fail = null;
+      await page.getByRole("button", { name: "Try again" }).click();
+      await expect(page.getByRole("list", { name: "Open comments" })).toContainText("Refused, but not lost");
+
+      own.me = { state: "signed_out", username: null };
+      await page.getByRole("button", { name: /^Comment at/ }).click();
+      await page.getByRole("textbox", { name: "Comment" }).fill("Written while signed out");
+      await page.getByRole("button", { name: "Save comment" }).click();
+      await expect(page.getByRole("link", { name: "Sign in again" })).toBeVisible();
+      await sound(page, "owner-session-ended");
+      own.me = { state: "admin", username: "aryan" };
+      own.video = false;
+      await open(page, own, "#/r/vod_3");
+      await page.reload();
+      await expect(page.getByText("The video did not load")).toBeVisible();
+      await expect.poll(() => own.vers(own.reels[5])[0].owner_comments.length).toBe(2);
+      await sound(page, "owner-video-failed");
+      await open(page, own, "#/r/nope_1");
+      await expect(page.getByRole("link", { name: "Go to home" })).toBeVisible();
+    });
+  });
+}
+
+test("owner, no connection: a half-written and a saved comment survive a reload and go out once", async ({ page, context, own }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, own, "#/r/vod_2");
+  await expect(page.locator("video")).toBeVisible();
+  await context.setOffline(true);
+  await page.getByRole("radio", { name: "7", exact: true }).check();
+  await page.getByRole("button", { name: "Comment at 0:00" }).click();
+  await page.getByRole("textbox", { name: "Comment" }).fill("Sent offline");
+  await page.getByRole("button", { name: "Save comment" }).click();
+  await expect(page.locator(".rr-comment")).toContainText("Not sent yet.");
+  await page.getByRole("button", { name: "Comment at 0:00" }).click();
+  await page.getByRole("textbox", { name: "Comment" }).fill("Half a thought");
+  await sound(page, "owner-offline");
+  own.fail = "drop";
+  await context.setOffline(false);
+  await expect.poll(() => own.puts).toBeGreaterThan(0);
+  own.fail = null;
+  await page.reload();
+  await expect(page.getByRole("textbox", { name: "Comment" })).toHaveValue("Half a thought");
+  await expect.poll(() => own.vers(own.reels[1])[0].owner_comments.map((c) => c.text)).toEqual(["Sent offline"]);
+  await expect.poll(() => own.vers(own.reels[1])[0].ratings.map((r) => r.score)).toEqual([7]);
+});
+
+test("owner, keyboard only: score, comment, verdict, and the dialog hands the focus back", async ({ page, own }) => {
+  await open(page, own, "#/r/vod_2");
+  await page.getByRole("radio", { name: "1, bad" }).focus();
+  for (let i = 0; i < 5; i++) await page.keyboard.press("ArrowRight");
+  await expect(page.locator(".rr-saved")).toHaveText("Saved");
+  expect(own.sent.filter((s) => s.includes("/rating")).at(-1)).toContain('{"score":6}');
+  const position = page.getByRole("slider", { name: "Position in the reel" });
+  await position.focus();
+  await page.keyboard.press("End");
+  await expect(position).toHaveAttribute("aria-valuetext", "0:30");
+  const good = page.getByRole("button", { name: "Good to go", exact: true });
+  await good.focus();
+  await page.keyboard.press("Enter");
+  await expect(good).toHaveAttribute("aria-pressed", "true");
+  await expect(good).toBeFocused();
+  const show = page.getByRole("button", { name: "Show to friends" });
+  await show.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(show).toBeFocused();
+});
 
 test.describe("touch", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });

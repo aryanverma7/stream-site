@@ -10,12 +10,12 @@ import { Sheet } from "./Ratings";
 type OverviewVersion = { version: number; duration_s: number; what_changed: string; rated: number; total: number; average: number | null; ratings: Rating[] };
 type OverviewReel = { key: string; title: string; type: string; open: boolean; not_rated: string[]; versions: OverviewVersion[] };
 
-function VersionFeedback({ v }: { v: OverviewVersion }) {
+export function VersionFeedback({ v }: { v: OverviewVersion }) {
   if (v.ratings.length === 0) return <p className="rr-hint">Nobody has rated this version yet.</p>;
   return <Sheet ratings={[...v.ratings].sort((a, b) => a.score - b.score)} average={v.average} rated={v.rated} total={v.total} duration={v.duration_s} />;
 }
 
-/** The owner's view: every reel with its average, who said what (lowest score first), notes by time, who is missing. */
+/** The owner's view on a backend without the testing stage (OwnerHome replaces it): every reel with its average, who said what (lowest score first), notes by time, who is missing. */
 export function Overview() {
   const [reels, setReels] = useState<OverviewReel[] | null>(null);
   const [error, setError] = useState<string | null>(null);

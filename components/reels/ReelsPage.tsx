@@ -3,8 +3,12 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { BusyButton } from "@/components/BusyButton";
 import { formatTime } from "@/lib/timecode";
-import { draftId, hasSavedText, leftToRate, loginHref, nextReel, reelHash, useOnline, useReelRoute, useReels, type ReelRow, type ReelsHub } from "@/lib/useReels";
+import { draftId, hasSavedText, leftToRate, loginHref, nextReel, reelHash, useOnline, useReelRoute, useReels, type HomeRow, type ReelRow, type ReelsHub } from "@/lib/useReels";
+import { useReelOwner } from "@/lib/useReelOwner";
+import { CompareReel } from "./CompareReel";
 import { Overview } from "./Overview";
+import { OwnerHome } from "./OwnerHome";
+import { OwnerReel } from "./OwnerReel";
 import { Glyph, Loader, Message, STATE_WORD, langOf, stateOf, two, type State } from "./Parts";
 import { RateReel } from "./RateReel";
 import "./reels.css";
@@ -189,7 +193,24 @@ function Progress({ reels }: { reels: ReelRow[] }) {
   );
 }
 
-/** /reels: friends watch a reel, score it and say why; the owner also gets the overview. */
+/** The owner's header bar: one cell per reel in the colour of its stage. */
+function Stages({ reels }: { reels: HomeRow[] }) {
+  const shown = reels.filter((r) => r.stage === "with_friends").length;
+  return (
+    <p className="rr-progress">
+      <span>
+        {shown} / {reels.length} with friends
+      </span>
+      <span aria-hidden className="rr-seg">
+        {reels.slice(-40).map((r) => (
+          <i key={r.key} data-stage={r.stage} />
+        ))}
+      </span>
+    </p>
+  );
+}
+
+/** /reels: friends watch a reel, score it and say why; the owner reviews every version and decides what they see. */
 export function ReelsPage() {
   const route = useReelRoute();
   const openKey = route.view === "reel" ? route.key : null;
@@ -198,18 +219,24 @@ export function ReelsPage() {
   const [filter, setFilter] = useState<Filter>("all");
   const { me, reels } = hub;
   const inside = me?.state === "reviewer" || me?.state === "admin";
-  const next = reels && nextReel(reels);
+  // An older backend has no home for the owner: then everything is as it was before there was one.
+  const ownerHome = me?.state === "admin" && hub.home !== "old" ? hub.home : null;
+  const isOwner = me?.state === "admin" && hub.home !== "old";
+  const owner = useReelOwner(hub, isOwner);
+  const next = !isOwner && reels && nextReel(reels);
+  const landing = route.view === "next" || route.view === "home";
 
-  // No address of its own: land on the first reel not rated yet (Back skips this hop).
+  // No address of its own: land on the first reel not rated yet (Back skips this hop). The owner lands on Home.
   useEffect(() => {
-    if (inside && route.view === "next" && next) window.location.replace(reelHash(next.key));
-  }, [inside, route.view, next]);
+    if (inside && landing && next) window.location.replace(reelHash(next.key));
+  }, [inside, landing, next]);
 
   // A new screen starts at its top with its heading focused, so a screen reader hears where it is.
-  const place = `${me?.state ?? ""} ${route.view} ${openKey ?? ""}`;
+  const versus = route.view === "reel" ? (route.vs ?? "") : "";
+  const place = `${me?.state ?? ""} ${isOwner && !openKey ? "home" : route.view} ${openKey ?? ""} ${versus && "compare"}`;
   const was = useRef("");
   const root = useRef<HTMLDivElement>(null);
-  const drawn = !!me && (!inside || (openKey ? !!hub.details[openKey] : !!reels));
+  const drawn = !!me && (!inside || (openKey ? !!hub.details[openKey] : !!reels || !!ownerHome));
   useEffect(() => {
     if (!drawn || was.current === place) return;
     const first = !was.current;
@@ -234,6 +261,7 @@ export function ReelsPage() {
   else if (me.state === "signed_out") body = <SignedOut ended={false} />;
   else if (me.state === "not_listed") body = <NotListed username={me.username} refresh={hub.refresh} />;
   else if (hub.ended && !(detail && detail !== "gone")) body = <SignedOut ended />;
+  else if (isOwner && !openKey) body = ownerHome ? <OwnerHome home={ownerHome} hub={hub} /> : hub.unreachable ? cannotReach : loader;
   else if (route.view === "overview" && me.state === "admin") body = <Overview />;
   else if (openKey) {
     if (detail === "gone")
@@ -241,12 +269,21 @@ export function ReelsPage() {
         <Message title="Reel not found" tag="Wrong link" tone="closed">
           <p className="rr-lead">This reel was taken down, or the link is wrong.</p>
           <a className="rr-main" href="#/">
-            Go to the next reel
+            {isOwner ? "Go to home" : "Go to the next reel"}
             <Glyph name="arrow" />
           </a>
         </Message>
       );
-    else if (detail) body = <RateReel key={openKey} reel={detail} hub={hub} />;
+    else if (detail && me.state === "admin" && detail.versions[0].released_at !== undefined) {
+      const { version, vs } = route as { version?: number; vs?: number };
+      const [left, right] = [version, vs].map((n) => detail.versions.find((v) => v.version === n));
+      body =
+        left && right && left !== right ? (
+          <CompareReel key={openKey} reel={detail} left={left} right={right} />
+        ) : (
+          <OwnerReel key={openKey} reel={detail} hub={hub} owner={owner} version={version} />
+        );
+    } else if (detail) body = <RateReel key={openKey} reel={detail} hub={hub} />;
     else body = hub.unreachable ? cannotReach : loader;
   } else if (!reels) body = hub.unreachable ? cannotReach : loader;
   else if (reels.length === 0)
@@ -258,7 +295,7 @@ export function ReelsPage() {
         </BusyButton>
       </Message>
     );
-  else if (route.view === "next")
+  else if (landing)
     body = next ? (
       loader
     ) : (
@@ -276,7 +313,7 @@ export function ReelsPage() {
     <div className="rr" ref={root}>
       {inside && (
         <header className="rr-top">
-          <a href="#/" className="rr-mark" aria-label="Reel ratings, next reel">
+          <a href="#/" className="rr-mark" aria-label={isOwner ? "Reel ratings, home" : "Reel ratings, next reel"}>
             <Glyph name="to_do" />
             Reel ratings
           </a>
@@ -284,16 +321,23 @@ export function ReelsPage() {
             <span className="rr-k">Signed in as</span>
             <strong className="rr-name">{me.username}</strong>
           </p>
-          {reels && <Progress reels={reels} />}
+          {isOwner ? !!ownerHome?.reels.length && <Stages reels={ownerHome.reels} /> : reels && <Progress reels={reels} />}
           <nav aria-label="Reel ratings">
-            {me.state === "admin" && (
+            {isOwner && (
+              <a href="#/home" aria-current={openKey ? undefined : "page"}>
+                Home
+              </a>
+            )}
+            {!isOwner && me.state === "admin" && (
               <a href="#/overview" aria-current={route.view === "overview" ? "page" : undefined}>
                 Overview
               </a>
             )}
-            <a href="#/list" aria-current={route.view === "list" ? "page" : undefined}>
-              All reels
-            </a>
+            {!isOwner && (
+              <a href="#/list" aria-current={route.view === "list" ? "page" : undefined}>
+                All reels
+              </a>
+            )}
             {!hub.ended && (
               <button type="button" className="rr-out" onClick={() => void signOut()}>
                 Sign out

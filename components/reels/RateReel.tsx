@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { PlaybackBar, playbackProblem } from "@/components/editor/PlaybackBar";
 import { formatTime } from "@/lib/timecode";
 import { EMPTY, draftId, leftToRate, loginHref, missing, nextReel, reelHash, type Draft, type Reel, type ReelsHub, type Version } from "@/lib/useReels";
@@ -17,7 +17,7 @@ const NEEDS = {
  * How much of the window the on-screen keyboard covers, as --kb on <html>. iOS (and Android by default)
  * draws the keyboard over the page without resizing it, so a bar stuck to the bottom would hide behind it.
  */
-function useKeyboardInset() {
+export function useKeyboardInset() {
   useEffect(() => {
     const vv = window.visualViewport;
     if (!vv) return;
@@ -42,13 +42,15 @@ function useKeyboardInset() {
 }
 
 /** The reel itself: always inline, never playing by itself, and nothing drawn over the picture. */
-function Player({
+export function Player({
   v,
   title,
   video,
   at,
   onTime,
   onRetry,
+  start,
+  children,
 }: {
   v: Version;
   title: string;
@@ -56,7 +58,12 @@ function Player({
   at: number;
   onTime: (s: number) => void;
   onRetry: () => Promise<void>;
+  /** Where to begin, when another version was on screen before this one. Read once. */
+  start?: { s: number; play: boolean };
+  /** What sits under the play bar. */
+  children?: ReactNode;
 }) {
+  const [from] = useState(start);
   const [playing, setPlaying] = useState(false);
   const [buffering, setBuffering] = useState(false);
   const [broken, setBroken] = useState(false);
@@ -81,7 +88,7 @@ function Player({
         <video
           ref={video}
           // a hair past zero makes iOS draw the first frame instead of black
-          src={`${v.video_url}#t=0.001`}
+          src={`${v.video_url}#t=${from?.s || 0.001}`}
           aria-label={`Reel: ${title}`}
           controls={!broken}
           playsInline
@@ -97,7 +104,10 @@ function Player({
           onTimeUpdate={(e) => onTime(e.currentTarget.currentTime)}
           onSeeked={(e) => onTime(e.currentTarget.currentTime)}
           onLoadedMetadata={(e) => {
-            const { videoWidth: w, videoHeight: h } = e.currentTarget;
+            const el = e.currentTarget;
+            const { videoWidth: w, videoHeight: h } = el;
+            if (from?.s) el.currentTime = Math.min(from.s, el.duration || from.s);
+            if (from?.play) el.play().catch(() => null);
             setBroken(false);
             if (w && h) setShape(Math.min(1.8, Math.max(0.5, w / h)));
             else setCannotDecode(true);
@@ -129,7 +139,41 @@ function Player({
           </span>
         </button>
       )}
+      {children}
     </div>
+  );
+}
+
+/** Ten real radios in a row; everything up to the chosen score is lit. */
+export function Scores({ score, bad, onPick }: { score: number | null; bad?: boolean; onPick: (n: number) => void }) {
+  return (
+    <>
+      <p aria-hidden className="rr-readout">
+        <span className="rr-hint">1 is bad, 10 is great</span>
+        <span>
+          <span className="rr-big" data-empty={score === null || undefined}>
+            {score ?? "–"}
+          </span>
+          <span className="rr-k">/10</span>
+        </span>
+      </p>
+      <div className="rr-scores" data-bad={bad}>
+        {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
+          <label key={n} className="rr-cell" data-on={(score ?? 0) >= n || undefined}>
+            <input
+              type="radio"
+              name="score"
+              value={n}
+              checked={score === n}
+              onChange={() => onPick(n)}
+              data-field={n === 1 ? "score" : undefined}
+              aria-label={n === 1 ? "1, bad" : n === 10 ? "10, great" : String(n)}
+            />
+            <span aria-hidden>{n}</span>
+          </label>
+        ))}
+      </div>
+    </>
   );
 }
 
@@ -300,31 +344,7 @@ export function RateReel({ reel, hub }: { reel: Reel; hub: ReelsHub }) {
               {d.from && <p className="rr-hint">You wrote this about version {d.from}. Check it still fits, then send it.</p>}
               <fieldset className="rr-field" aria-describedby={problem === "score" ? "rr-error" : undefined}>
                 <legend className="rr-label">Your score</legend>
-                <p aria-hidden className="rr-readout">
-                  <span className="rr-hint">1 is bad, 10 is great</span>
-                  <span>
-                    <span className="rr-big" data-empty={d.score === null || undefined}>
-                      {d.score ?? "–"}
-                    </span>
-                    <span className="rr-k">/10</span>
-                  </span>
-                </p>
-                <div className="rr-scores" data-bad={problem === "score"}>
-                  {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
-                    <label key={n} className="rr-cell" data-on={(d.score ?? 0) >= n || undefined}>
-                      <input
-                        type="radio"
-                        name="score"
-                        value={n}
-                        checked={d.score === n}
-                        onChange={() => edit({ score: n })}
-                        data-field={n === 1 ? "score" : undefined}
-                        aria-label={n === 1 ? "1, bad" : n === 10 ? "10, great" : String(n)}
-                      />
-                      <span aria-hidden>{n}</span>
-                    </label>
-                  ))}
-                </div>
+                <Scores score={d.score} bad={problem === "score"} onPick={(n) => edit({ score: n })} />
               </fieldset>
 
               <div className="rr-field">
