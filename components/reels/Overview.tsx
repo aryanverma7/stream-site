@@ -4,11 +4,22 @@ import { useCallback, useEffect, useState } from "react";
 import { BusyButton } from "@/components/BusyButton";
 import { formatTime } from "@/lib/timecode";
 import { reelHash, reelsApi, type Rating } from "@/lib/useReels";
-import { Glyph, Loader, Rule, langOf, two, type State } from "./Parts";
+import { Glyph, Rule, Waiting, langOf, two, type State } from "./Parts";
+import { RATINGS, TITLE } from "./Placeholders";
 import { Sheet } from "./Ratings";
 
 type OverviewVersion = { version: number; duration_s: number; what_changed: string; rated: number; total: number; average: number | null; ratings: Rating[] };
 type OverviewReel = { key: string; title: string; type: string; open: boolean; not_rated: string[]; versions: OverviewVersion[] };
+
+/** What the bars are drawn from while the real ones load. */
+const STAND_IN: OverviewReel[] = ["a", "b"].map((key) => ({
+  key,
+  title: TITLE,
+  type: "clutch",
+  open: true,
+  not_rated: ["Somebody"],
+  versions: [{ version: 1, duration_s: 30, what_changed: "", rated: 3, total: 5, average: 7, ratings: RATINGS }],
+}));
 
 function VersionFeedback({ v }: { v: OverviewVersion }) {
   if (v.ratings.length === 0) return <p className="rr-hint">Nobody has rated this version yet.</p>;
@@ -33,7 +44,15 @@ export function Overview() {
     void Promise.resolve().then(load);
   }, [load]);
 
-  if (!reels && !error) return <Loader label="Loading the overview" />;
+  if (reels || error) return <Modules reels={reels} error={error} load={load} />;
+  return (
+    <Waiting label="Loading the overview">
+      <Modules reels={STAND_IN} error={null} load={load} />
+    </Waiting>
+  );
+}
+
+function Modules({ reels, error, load }: { reels: OverviewReel[] | null; error: string | null; load: () => Promise<void> }) {
   return (
     <main className="rr-page">
       <div className="rr-head">

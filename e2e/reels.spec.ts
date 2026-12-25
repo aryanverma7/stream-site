@@ -1221,6 +1221,7 @@ test.describe("timeline by touch", () => {
 
   test("a tap jumps, a finger that rests holds the reel, and it plays on after", async ({ page, hub }) => {
     await open(page, hub, "#/r/vod_1");
+    await expect(position(page)).toBeVisible(); // the placeholder has a timeline too
     const box = (await page.locator(".rr-timeline").boundingBox())!;
     await page.touchscreen.tap(box.x + box.width / 2, box.y + 20);
     await lands(page, 15);
@@ -1329,6 +1330,17 @@ test("the game stands on every card, reel and row, and nothing where it is not k
   }
 });
 
+test("signed in but the reels do not load: no stand-in progress over No answer, the real one after Try again", async ({ page, hub }) => {
+  await page.route("**/api/reels", (r) => r.abort());
+  await open(page, hub, "#/list");
+  await expect(page.getByRole("heading", { name: "No answer" })).toBeVisible();
+  await expect(page.locator(".rr-top")).toBeVisible();
+  await expect(page.locator(".rr-progress")).toHaveCount(0);
+  await page.unroute("**/api/reels");
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.locator(".rr-progress")).toContainText("1 / 5 rated");
+});
+
 test("no connection: the text stays, goes out by itself, and is never doubled", async ({ page, context, hub }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page, hub, "#/r/vod_1");
@@ -1360,6 +1372,185 @@ test("play, a note at the time reached, and the keyboard", async ({ page, hub })
   await page.keyboard.press("ArrowRight");
   await expect(page.locator(".rr-readout")).toContainText("3/10");
 });
+
+for (const [width, height] of [[390, 844], [768, 1024], [1440, 900]] as const) {
+  test.describe(`loading ${width}x${height}`, () => {
+    test.use({ viewport: { width, height } });
+
+    /** Holds every answer to `url` until the returned function is called. */
+    const hold = async (page: Page, url: string | RegExp) => {
+      let go = () => {};
+      const gate = new Promise<void>((r) => (go = r));
+      await page.route(url, async (route) => {
+        await gate;
+        await route.continue().catch(() => null); // the page may have gone on without it
+      });
+      return go;
+    };
+    const shot = async (page: Page, name: string) => {
+      await page.evaluate(() => document.fonts.ready);
+      await page.waitForTimeout(700); // past the 150 ms and well into the loop
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${name} scrolls sideways`).toBeLessThanOrEqual(0);
+      await expect(page.getByRole("status")).toHaveCount(name.startsWith("video") ? 0 : 1);
+      if (test.info().project.name === "chromium") await page.screenshot({ path: path.join(__dirname, "..", "screenshots", "reels-loading", `${name}-${width}.png`) });
+    };
+    const box = async (page: Page, selector: string) => {
+      const b = (await page.locator(selector).first().boundingBox())!;
+      return [b.x, b.y, selector.endsWith("h1") ? 0 : b.width, b.height].map(Math.round); // a heading is as wide as its words
+    };
+    /** The same boxes while waiting and after: nothing jumps. */
+    const same = async (page: Page, name: string, selectors: string[], go: () => void) => {
+      await expect(page.locator(".rr-wait")).toBeVisible();
+      await shot(page, name);
+      const before = await Promise.all(selectors.map((s) => box(page, s)));
+      go();
+      await expect(page.locator(".rr-wait")).toHaveCount(0);
+      const after = await Promise.all(selectors.map((s) => box(page, s)));
+      selectors.forEach((s, i) => after[i].forEach((n, j) => expect(Math.abs(n - before[i][j]), `${name}: ${s} ${before[i]} / ${after[i]}`).toBeLessThanOrEqual(1)));
+    };
+
+    test("page, list, reel, ratings", async ({ page, hub }) => {
+      const me = await hold(page, "**/api/reels/me");
+      const list = await hold(page, "**/api/reels");
+      const one = await hold(page, "**/api/reels/vod_1");
+      const rated = await hold(page, "**/api/reels/vod_5");
+      await open(page, hub, "#/list");
+      await expect(page.locator(".rr-loader")).toHaveCSS("animation-delay", "0.15s");
+      await shot(page, "page");
+      await page.evaluate(() => {
+        // stops the way out half-way, for its picture
+        const watch = new MutationObserver(() => {
+          const loader = document.querySelector("[data-leaving]");
+          if (!loader) return;
+          watch.disconnect();
+          for (const a of loader.getAnimations({ subtree: true })) {
+            if ((a as CSSAnimation).animationName === "rr-in") continue;
+            a.pause();
+            a.currentTime = 230;
+          }
+        });
+        watch.observe(document.querySelector(".rr")!, { subtree: true, childList: true, attributes: true });
+      });
+      me();
+      await expect(page.locator(".rr-loader[data-leaving]")).toHaveCount(1);
+      await shot(page, "page-leaving");
+      await page.evaluate(() => document.querySelector("[data-leaving]")!.getAnimations({ subtree: true }).forEach((a) => a.play()));
+      await expect(page.locator(".rr-loader")).toHaveCount(0);
+      await same(page, "list", [".rr-top", ".rr-page h1", ".rr-filter", ".rr-card .rr-strip"], list);
+      await page.locator(".rr-card").first().click();
+      await same(page, "reel", [".rr-top", ".rr-strip", ".rr-title", ".rr-frame", ".rr-playbar", ".rr-timeline", ".rr-scores"], one);
+      await page.evaluate(() => (location.hash = "#/r/vod_5"));
+      await same(page, "ratings", [".rr-title", ".rr-frame", ".rr-sent"], rated);
+    });
+
+    test("overview", async ({ page, hub }) => {
+      hub.me = { state: "admin", username: "aryan" };
+      const go = await hold(page, "**/api/reels/overview");
+      await open(page, hub, "#/overview");
+      await same(page, "overview", [".rr-page h1", ".rr-rule", ".rr-module .rr-strip"], go);
+    });
+
+    test("owner: home, reels, friends, review, votes, compare", async ({ page, own }) => {
+      for (const [name, hash, parts] of [
+        ["home", "#/home", [".rr-tabs", ".rr-page h1", ".rr-queue h2"]],
+        ["home-reels", "#/home/reels", [".rr-tabs", ".rr-panel-in h1", ".rr-row"]],
+        ["home-friends", "#/home/friends", [".rr-tabs", ".rr-page h1", ".rr-people thead", ".rr-people tbody tr"]],
+      ] as const) {
+        const go = await hold(page, "**/api/reels/home");
+        await page.goto("about:blank");
+        await open(page, own, hash);
+        await same(page, name, [...parts], go);
+        await page.unroute("**/api/reels/home");
+      }
+      for (const [name, hash, parts] of [
+        ["review", "#/r/vod_2", [".rr-strip", ".rr-title", ".rr-frame", ".rr-controls", ".rr-tabs", ".rr-scores"]],
+        ["votes", "#/r/vod_6/friends", [".rr-title", ".rr-frame", ".rr-tabs", ".rr-rule"]],
+        ["compare", "#/r/vod_1/v2-v3", [".rr-tabs", ".rr-page h1", ".rr-frame"]],
+      ] as const) {
+        const url = `**/api/reels/${hash.split("/")[2]}`;
+        const go = await hold(page, url);
+        await page.evaluate((h) => (location.hash = h), hash);
+        await same(page, name, [...parts], go);
+        await page.unroute(url);
+      }
+    });
+
+    test("video: first frame, buffering, never while paused", async ({ page, hub, own }) => {
+      const marks = page.locator(".rr-buffer");
+      const frame = page.locator(".rr-frame").first();
+      const run = async (name: string, of: Hub, hash: string, play: string) => {
+        const go = await hold(page, "**/video");
+        await page.goto("about:blank");
+        await page.goto(`${of.origin}/reels${hash}`, { waitUntil: "domcontentloaded" }); // a video on its way holds back "load"
+        await expect(marks.first()).toBeVisible();
+        await page.waitForTimeout(700);
+        if (test.info().project.name === "chromium") await page.screenshot({ path: path.join(__dirname, "..", "screenshots", "reels-loading", `video-${name}-${width}.png`) });
+        // nothing of the browser's own beside the marks: the box looks the same without its <video>
+        const only = async (css: string) => {
+          const style = await page.addStyleTag({ content: `.rr-buffer { visibility: hidden; } ${css}` });
+          const png = await frame.screenshot({ path: test.info().outputPath(`${name}-${css ? "without" : "with"}-video.png`) });
+          await style.evaluate((el) => (el as Element).remove());
+          return png;
+        };
+        expect((await only("")).equals(await only(".rr-frame video { visibility: hidden; }")), `${name}: the browser draws something of its own`).toBe(true);
+        go();
+        await expect(marks).toHaveCount(0);
+        await page.getByRole("button", { name: play, exact: true }).click();
+        const video = page.locator("video").last();
+        await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime), { timeout: 15_000 }).toBeGreaterThan(0.2);
+        await expect(marks).toHaveCount(0);
+        await video.evaluate((v) => {
+          Object.defineProperty(v, "currentTime", { value: 1, writable: true }); // run dry, as far as the page can tell
+          v.dispatchEvent(new Event("waiting"));
+        });
+        await expect(marks).toHaveCount(1);
+        await expect(video).toHaveCSS("opacity", "1"); // the picture stays
+        await page.waitForTimeout(400);
+        if (test.info().project.name === "chromium") await page.screenshot({ path: path.join(__dirname, "..", "screenshots", "reels-loading", `video-${name}-buffering-${width}.png`) });
+        await video.evaluate((v: HTMLVideoElement) => v.pause());
+        await expect(marks).toHaveCount(0);
+        if (name !== "compare") {
+          if (test.info().project.name === "chromium") {
+            // on a picture that stands still: busy looks like a <video> without controls, so their spinner cannot show either
+            await page.waitForTimeout(400);
+            const idle = await frame.screenshot();
+            await frame.evaluate((el) => el.setAttribute("aria-busy", "true"));
+            const busy = await frame.screenshot();
+            await frame.evaluate((el) => el.setAttribute("aria-busy", "false"));
+            await video.evaluate((v: HTMLVideoElement) => (v.controls = false));
+            const bare = await frame.screenshot();
+            await video.evaluate((v: HTMLVideoElement) => (v.controls = true));
+            expect([busy.equals(bare), idle.equals(bare)], `${name}: native controls while busy, and after`).toEqual([true, false]);
+          }
+          await video.focus(); // the native controls are back for the keys
+          await expect(video).toBeFocused();
+          await expect(video).toHaveJSProperty("controls", true);
+        }
+        await page.unroute("**/video");
+      };
+      await run("rate", hub, "#/r/vod_1", "Play");
+      await run("owner", own, "#/r/vod_1", "Play");
+      await run("compare", own, "#/r/vod_1/v2-v3", "Play both");
+    });
+
+    test("reduced motion: the same, standing still", async ({ page, hub }) => {
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      const me = await hold(page, "**/api/reels/me");
+      const list = await hold(page, "**/api/reels");
+      const moving = () => page.evaluate(() => document.getAnimations().filter((a) => a.effect!.getComputedTiming().iterations === Infinity).length);
+      await open(page, hub, "#/list");
+      await shot(page, "page-still");
+      expect(await moving()).toBe(0);
+      me();
+      await expect(page.locator(".rr-wait")).toBeVisible();
+      await expect(page.locator(".rr-loader")).toBeHidden();
+      await shot(page, "list-still");
+      expect(await moving()).toBe(0);
+      list();
+      await expect(page.getByRole("heading", { name: "All reels" })).toBeVisible();
+    });
+  });
+}
 
 test("other pages keep their look and never ask for this page's fonts", async ({ page, hub }) => {
   const asked: string[] = [];

@@ -1,4 +1,4 @@
-import { useEffect, useRef, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, type SyntheticEvent } from "react";
 import { formatTime } from "@/lib/timecode";
 import { gameName, type ReelRow, type Stage, type Version } from "@/lib/useReels";
 
@@ -145,21 +145,104 @@ export function Tabs({ label, tabs, current }: { label: string; tabs: Tab[]; cur
 }
 export const panelProps = (current: string) => ({ id: PANEL, role: "tabpanel", "aria-labelledby": `rr-tab-${current}` });
 
-/** Waiting: four calibration marks light up in turn. Still under reduced motion. */
-export function Loader({ label }: { label: string }) {
+/** Four calibration marks that hunt for focus and light up in turn. Still under reduced motion. */
+function Marks() {
   return (
-    <main className="rr-loader">
-      <div role="status" className="rr-loader-in">
-        <span aria-hidden className="rr-marks">
-          <i />
-          <i />
-          <i />
-          <i />
-          <Glyph name="plus" />
-        </span>
-        {label}
+    <span aria-hidden className="rr-marks">
+      <i />
+      <i />
+      <i />
+      <i />
+      <Glyph name="plus" />
+    </span>
+  );
+}
+
+/**
+ * Waiting for the page itself, over all of it. Once `on` ends it opens like a shutter onto what came, unless nobody saw it
+ * yet (the CSS shows it only after 150 ms).
+ */
+export function Loader({ label, on }: { label: string; on: boolean }) {
+  const el = useRef<HTMLDivElement>(null);
+  const [before, setBefore] = useState(on);
+  const [leaving, setLeaving] = useState(false);
+  if (before !== on) {
+    setBefore(on);
+    setLeaving(!on);
+  }
+  useLayoutEffect(() => {
+    if (leaving && el.current && getComputedStyle(el.current).opacity === "0") setLeaving(false);
+  }, [leaving]);
+  if (!on && !leaving) return null;
+  return (
+    <div ref={el} className="rr-loader" data-leaving={leaving || undefined} aria-hidden={leaving || undefined} onAnimationEnd={(e) => e.animationName === "rr-open-up" && setLeaving(false)}>
+      <div role={leaving ? undefined : "status"} className="rr-loader-in">
+        <Marks />
+        <span>{label}</span>
+        <span aria-hidden className="rr-gauge" />
       </div>
-    </main>
+    </div>
+  );
+}
+
+/** Waiting for a part. `children` is the real markup with stand-in words, which the CSS draws as bars: so it has the size of what is coming. */
+export function Waiting({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <>
+      <p role="status" className="sr-only">
+        {label}
+      </p>
+      <div className="rr-wait rr-bones" aria-hidden inert>
+        {children}
+      </div>
+    </>
+  );
+}
+
+/**
+ * The box round a <video>, with the marks over it while its first frame is on the way or, as it plays, more of it. Otherwise
+ * never while paused; `suspend` is a browser that saves data and loads nothing before Play. Media events do not bubble, hence
+ * the capture.
+ */
+export function Frame({ children }: { children: ReactNode }) {
+  const [first, setFirst] = useState(true);
+  const [more, setMore] = useState(false);
+  const dryAt = useRef(0);
+  const gotFirst = () => setFirst(false);
+  const gotMore = () => setMore(false);
+  const video = (e: SyntheticEvent) => e.target as HTMLVideoElement;
+  return (
+    <div
+      className="rr-frame"
+      aria-busy={first || more}
+      data-first={first || undefined}
+      onLoadStartCapture={() => setFirst(true)}
+      onLoadedDataCapture={gotFirst}
+      onSuspendCapture={gotFirst}
+      onWaitingCapture={(e) => {
+        dryAt.current = video(e).currentTime;
+        setMore(!video(e).paused);
+      }}
+      // Safari can play on after a seek without `playing`, `canplay` or a readyState that says so: the time moving is the proof
+      onTimeUpdateCapture={(e) => video(e).currentTime !== dryAt.current && gotMore()}
+      onPlayingCapture={() => {
+        gotFirst();
+        gotMore();
+      }}
+      onCanPlayCapture={gotMore}
+      onPauseCapture={gotMore}
+      onErrorCapture={() => {
+        gotFirst();
+        gotMore();
+      }}
+    >
+      {children}
+      {(first || more) && (
+        <span className="rr-buffer">
+          <Marks />
+        </span>
+      )}
+    </div>
   );
 }
 

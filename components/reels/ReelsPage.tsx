@@ -9,7 +9,8 @@ import { CompareReel } from "./CompareReel";
 import { Overview } from "./Overview";
 import { OwnerHome } from "./OwnerHome";
 import { OwnerReel } from "./OwnerReel";
-import { Game, Glyph, Loader, Message, STATE_WORD, langOf, stateOf, two, type State } from "./Parts";
+import { Game, Glyph, Loader, Message, STATE_WORD, Waiting, langOf, stateOf, two, type State } from "./Parts";
+import { HOME, REELS, ReelWaiting } from "./Placeholders";
 import { RateReel } from "./RateReel";
 import "./reels.css";
 
@@ -174,14 +175,14 @@ function List({ reels, drafts, filter, setFilter }: { reels: ReelRow[]; drafts: 
   );
 }
 
-/** How many of the open reels are rated, as text and as a segmented bar. */
-function Progress({ reels }: { reels: ReelRow[] }) {
+/** How many of the open reels are rated, as text and as a segmented bar. `waiting`: only its place, so the page under it does not move. */
+function Progress({ reels, waiting }: { reels: ReelRow[]; waiting: boolean }) {
   const open = reels.filter((r) => r.open);
   if (!open.length) return null;
   const done = open.length - leftToRate(open);
   const cells = Math.min(open.length, 40);
   return (
-    <p className="rr-progress">
+    <p className={waiting ? "rr-progress rr-bones" : "rr-progress"} aria-hidden={waiting || undefined}>
       <span>
         {done} / {open.length} rated
       </span>
@@ -261,7 +262,11 @@ export function ReelsPage() {
   const tabbed = useRef(false);
   const drawn = !!me && (!inside || (openKey ? !!hub.details[openKey] : !!reels || !!ownerHome));
   useLayoutEffect(() => {
-    if (!drawn || was.current === place) return;
+    if (was.current === place) return;
+    if (!drawn) {
+      if (was.current) window.scrollTo(0, 0); // the placeholder starts at its top too
+      return;
+    }
     const first = !was.current;
     was.current = place;
     const byTab = tabbed.current;
@@ -276,8 +281,14 @@ export function ReelsPage() {
   const left = Object.values(owner.unsent).filter((u) => (!u.queued || u.tried) && (u.kind === "score" || u.text.trim()));
   const leftHere = left.filter((u) => u.key === openKey);
 
+  /** Null while it is not known which screen this is: until then the loader stands over everything. */
   let body: ReactNode;
-  const loader = <Loader label="Loading the reels" />;
+  const reelWaiting = (key: string) => {
+    const rows = ownerHome?.reels ?? reels ?? [];
+    const i = rows.findIndex((r) => r.key === key);
+    const view = !isOwner ? "rate" : versus ? "compare" : route.view === "reel" && route.friends ? "friends" : "review";
+    return <ReelWaiting row={rows[i]} n={i + 1} view={view} />;
+  };
   const cannotReach = (
     <Message title={online ? "No answer" : "You are offline"} tag="Not connected" tone="closed">
       <p className="rr-lead">{online ? "The site did not answer. It may be restarting." : "Connect to the internet and this page carries on by itself."}</p>
@@ -287,12 +298,21 @@ export function ReelsPage() {
     </Message>
   );
   const detail = openKey ? hub.details[openKey] : undefined;
-  if (!me) body = hub.unreachable ? cannotReach : loader;
+  if (!me) body = hub.unreachable ? cannotReach : null;
   else if (me.state === "signed_out") body = <SignedOut ended={false} />;
   else if (me.state === "not_listed") body = <NotListed username={me.username} refresh={hub.refresh} />;
   else if (hub.ended && !(detail && detail !== "gone")) body = <SignedOut ended />;
-  else if (isOwner && !openKey) body = ownerHome ? <OwnerHome home={ownerHome} tab={route.view === "home" ? route.tab : "todo"} /> : hub.unreachable ? cannotReach : loader;
-  else if (route.view === "overview" && me.state === "admin") body = <Overview />;
+  else if (isOwner && !openKey) {
+    const tab = route.view === "home" ? route.tab : "todo";
+    if (ownerHome) body = <OwnerHome home={ownerHome} tab={tab} />;
+    else if (hub.unreachable) body = cannotReach;
+    else
+      body = (
+        <Waiting label="Loading the reels">
+          <OwnerHome home={HOME} tab={tab} />
+        </Waiting>
+      );
+  } else if (route.view === "overview" && me.state === "admin") body = <Overview />;
   else if (openKey) {
     if (detail === "gone")
       body = (
@@ -315,9 +335,16 @@ export function ReelsPage() {
           <OwnerReel key={openKey} reel={detail} hub={hub} owner={owner} version={version} friends={!!friends} />
         );
     } else if (detail) body = <RateReel key={openKey} reel={detail} hub={hub} />;
-    else body = hub.unreachable ? cannotReach : loader;
-  } else if (!reels) body = hub.unreachable ? cannotReach : loader;
-  else if (reels.length === 0)
+    else body = hub.unreachable ? cannotReach : reelWaiting(openKey);
+  } else if (!reels) {
+    if (hub.unreachable) body = cannotReach;
+    else if (!landing)
+      body = (
+        <Waiting label="Loading the reels">
+          <List reels={REELS} drafts={{}} filter="all" setFilter={setFilter} />
+        </Waiting>
+      );
+  } else if (reels.length === 0)
     body = (
       <Message title="No reels yet" tag="Nothing to rate">
         <p className="rr-lead">There is nothing to rate right now. Come back when DualBladeX tells you a new one is up.</p>
@@ -328,7 +355,7 @@ export function ReelsPage() {
     );
   else if (landing)
     body = next ? (
-      loader
+      reelWaiting(next.key)
     ) : (
       <Message title="All done" tag="Every reel rated" tone="done">
         <p className="rr-lead">You rated every reel. Thank you! New ones show up here when they are ready.</p>
@@ -348,7 +375,8 @@ export function ReelsPage() {
         tabbed.current = !!(e.target as Element).closest("[role=tab]");
       }}
     >
-      {inside && (
+      <Loader label="Loading the reels" on={!body} />
+      {inside && body && (
         <header className="rr-top">
           <a href="#/" className="rr-mark" aria-label={isOwner ? "Reel ratings, home" : "Reel ratings, next reel"}>
             <Glyph name="to_do" />
@@ -358,7 +386,7 @@ export function ReelsPage() {
             <span className="rr-k">Signed in as</span>
             <strong className="rr-name">{me.username}</strong>
           </p>
-          {!isOwner && reels && <Progress reels={reels} />}
+          {!isOwner && (reels || (!hub.unreachable && !hub.ended)) && <Progress reels={reels ?? REELS} waiting={!reels} />}
           <nav aria-label="Reel ratings">
             {isOwner && (
               <a href="#/home" aria-current={openKey ? undefined : "page"}>
@@ -395,7 +423,7 @@ export function ReelsPage() {
       )}
       {body}
       {/* the same two things, where a small screen has no room for them in the header */}
-      {inside && !hub.ended && (
+      {inside && body && !hub.ended && (
         <footer className="rr-foot">
           <p>
             <span className="rr-k">Signed in as</span>

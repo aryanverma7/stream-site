@@ -5,7 +5,7 @@ import { PlaybackBar, playbackProblem } from "@/components/editor/PlaybackBar";
 import { formatTime } from "@/lib/timecode";
 import { EMPTY, draftId, leftToRate, loginHref, missing, nextReel, reelHash, type Draft, type Reel, type ReelsHub, type Version } from "@/lib/useReels";
 import { useSeek } from "@/lib/useSeek";
-import { Game, Glyph, Rule, STATE_WORD, Timeline, langOf, two, type State } from "./Parts";
+import { Frame, Game, Glyph, Rule, STATE_WORD, Timeline, langOf, two, type State } from "./Parts";
 import { Sheet, TimeChip } from "./Ratings";
 
 const NEEDS = {
@@ -42,7 +42,7 @@ export function useKeyboardInset() {
   }, []);
 }
 
-/** The reel itself: always inline, never playing by itself, and nothing drawn over the picture. */
+/** The reel itself: always inline, never playing by itself, and nothing drawn over the picture but the loader. */
 export function Player({
   v,
   title,
@@ -101,7 +101,7 @@ export function Player({
   return (
     <div className="rr-player" style={shape ? ({ "--ar": shape } as CSSProperties) : undefined}>
       <PlaybackBar problem={playbackProblem(null, cannotDecode)} overlay={false} />
-      <div className="rr-frame">
+      <Frame>
         <video
           ref={video}
           // a hair past zero makes iOS draw the first frame instead of black
@@ -142,7 +142,7 @@ export function Player({
             <p>Check your connection. Your rating is safe.</p>
           </div>
         )}
-      </div>
+      </Frame>
       {action ? (
         <div className="rr-controls">
           {bar}

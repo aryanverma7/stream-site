@@ -6,7 +6,7 @@ import { reelHash, type Reel, type Version } from "@/lib/useReels";
 import { formatTime } from "@/lib/timecode";
 import { useSeek } from "@/lib/useSeek";
 import { ReelTabs } from "./OwnerReel";
-import { Glyph, Rule, STAGE_WORD, Timeline, langOf, panelProps, stageOf, two } from "./Parts";
+import { Frame, Glyph, Rule, STAGE_WORD, Timeline, langOf, panelProps, stageOf, two } from "./Parts";
 import { TimeChip } from "./Ratings";
 
 /** Two versions of one reel side by side on one clock, with the older one's comments to check against. */
@@ -61,7 +61,7 @@ export function CompareReel({ reel, left, right }: { reel: Reel; left: Version; 
               ))}
           </select>
         </figcaption>
-        <div className="rr-frame">
+        <Frame>
           <video
             key={v.version}
             ref={(el) => {
@@ -90,7 +90,7 @@ export function CompareReel({ reel, left, right }: { reel: Reel; left: Version; 
               <p>Version {v.version} did not load. Check your connection and reload.</p>
             </div>
           )}
-        </div>
+        </Frame>
         <p className="rr-pane-end">
           <span>{STAGE_WORD[stageOf(v)]}</span>
           <span>{v.mine ? `Me ${v.mine.score}` : "No score"}</span>
