@@ -111,10 +111,12 @@ export function useReelPosting(hub: ReelsHub, active: boolean, place: string) {
   const [data, setData] = useState<Posting | "old" | null>(null);
   const [stats, setStats] = useState<Post[] | null>(null);
   const [failed, setFailed] = useState(false);
+  const [statsFailed, setStatsFailed] = useState(false);
   const [drafts, setDrafts] = useState<Drafts>(NONE);
   const [titleState, setTitleState] = useState<Record<string, { saving?: true; saved?: true; error?: string }>>({});
   const draftsRef = useRef<Drafts>(NONE); // the truth for async work; the state is what is drawn
   const asks = useRef(0);
+  const statsAsks = useRef(0);
   const saving = useRef(new Set<string>());
 
   /** The status of a refusal; one about who is here asks that again. */
@@ -144,12 +146,15 @@ export function useReelPosting(hub: ReelsHub, active: boolean, place: string) {
   }, [refused]);
 
   const loadStats = useCallback(async () => {
+    const n = ++statsAsks.current;
     try {
-      setStats((await reelsApi<{ posts: Post[] }>("/posting/statistics")).posts);
-      setFailed(false);
+      const { posts } = await reelsApi<{ posts: Post[] }>("/posting/statistics");
+      if (n !== statsAsks.current) return;
+      setStats(posts);
+      setStatsFailed(false);
     } catch (e) {
       refused(e);
-      setFailed(true);
+      if (n === statsAsks.current) setStatsFailed(true);
     }
   }, [refused]);
 
@@ -164,6 +169,17 @@ export function useReelPosting(hub: ReelsHub, active: boolean, place: string) {
       window.removeEventListener("online", again);
     };
   }, [username, ended, load, place]);
+
+  useEffect(() => {
+    if (!statsFailed || !username || ended) return;
+    const again = () => void (document.visibilityState === "visible" && loadStats());
+    document.addEventListener("visibilitychange", again);
+    window.addEventListener("online", again);
+    return () => {
+      document.removeEventListener("visibilitychange", again);
+      window.removeEventListener("online", again);
+    };
+  }, [statsFailed, username, ended, loadStats]);
 
   const running = !ended && data !== null && data !== "old" && data.posts.some((p) => PLATFORM_IDS.some((x) => p.platforms[x]?.state === "running"));
   useEffect(() => {
@@ -218,6 +234,7 @@ export function useReelPosting(hub: ReelsHub, active: boolean, place: string) {
     data,
     stats,
     failed,
+    statsFailed,
     load,
     loadStats,
     drafts,

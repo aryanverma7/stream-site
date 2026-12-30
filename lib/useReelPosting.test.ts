@@ -98,6 +98,23 @@ describe("useReelPosting", () => {
     expect(localStorage.getItem("reels.owner.aryan.posting")).toBeNull();
   });
 
+  it("says when only the statistics did not answer, and asks again when the tab is looked at", async () => {
+    let down = true;
+    const hook = start(async (url) => {
+      if (!url.endsWith("/statistics")) return json(posting(row("a_1")));
+      return down ? json({ error: "x" }, 502) : json({ posts: [{ id: 1, key: "a_1" }] });
+    });
+    await waitFor(() => expect(hook.current.data).not.toBeNull());
+    await act(async () => void (await hook.current.loadStats()));
+    expect(hook.current).toMatchObject({ statsFailed: true, failed: false, stats: null });
+    await act(async () => void (await hook.current.load())); // a good answer about posting says nothing about the numbers
+    expect(hook.current.statsFailed).toBe(true);
+    down = false;
+    act(() => void document.dispatchEvent(new Event("visibilitychange")));
+    await waitFor(() => expect(hook.current.statsFailed).toBe(false));
+    expect(hook.current.stats).toHaveLength(1);
+  });
+
   it("sends a thumbnail as the picture itself", async () => {
     const hook = start(async (_url, init) => json(init?.method === "PUT" ? { changed: true, cover: { s: 1, x: 0.5, by: "owner", url: "/x" } } : posting(row("a_1"))));
     await waitFor(() => expect(hook.current.data).not.toBeNull());

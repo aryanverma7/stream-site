@@ -315,7 +315,7 @@ export function ReelsPage() {
     else
       body = (
         <Waiting label="Loading the schedule">
-          <PostingPage data={POSTING} posting={{ ...posts, data: POSTING, stats: [], loadStats: async () => {} }} tab={route.tab} known={new Set()} />
+          <PostingPage data={POSTING} posting={{ ...posts, data: POSTING, stats: [], statsFailed: false, loadStats: async () => {} }} tab={route.tab} known={new Set()} />
         </Waiting>
       );
   } else if (isOwner && !openKey) {

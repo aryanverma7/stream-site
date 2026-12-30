@@ -132,10 +132,11 @@ function Switch({ on, label, hint, onChange }: { on: boolean; label: string; hin
   );
 }
 
-/** The thumbnail being cut: the picture of one moment, and where the 9:16 window sits on it. */
-export function useCoverDraft(video: RefObject<HTMLVideoElement | null>, seek: (s: number) => void) {
-  const [draft, setDraft] = useState<{ frame: HTMLCanvasElement; s: number; x: number } | null>(null);
+/** The thumbnail being cut: the picture of one moment, and where the 9:16 window sits on it. It belongs to the version on screen and goes when another one is shown, however that came about. */
+export function useCoverDraft(video: RefObject<HTMLVideoElement | null>, seek: (s: number) => void, version: number) {
+  const [draft, setDraft] = useState<{ frame: HTMLCanvasElement; s: number; x: number; version: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  if (draft && draft.version !== version) setDraft(null); // also a picture that was still being taken when the version changed
   return {
     draft,
     error,
@@ -146,7 +147,7 @@ export function useCoverDraft(video: RefObject<HTMLVideoElement | null>, seek: (
       try {
         el.pause();
         seek(s);
-        setDraft({ ...(await grabFrame(el, s)), x });
+        setDraft({ ...(await grabFrame(el, s)), x, version });
       } catch (e) {
         setError((e as Error).message);
       }
@@ -185,7 +186,7 @@ function CoverEditor({ r, v, at, cut, posting, onSaved }: { r: PostingReel; v: V
   const typed = parseTime(time);
   const wrong = time.trim() !== "" && (typed === null || typed > v.duration_s);
   const save = async () => {
-    if (!draft || !canvas.current) return;
+    if (!draft || draft.version !== r.version || !canvas.current) return;
     setError(null);
     try {
       onSaved(await posting.saveCover(r, draft.s, Math.round(draft.x * 1000) / 1000, await jpegOf(canvas.current)));
@@ -346,7 +347,7 @@ export function PostingPanel({ hub, posting, reelKey, v, at, cut, duration, onPl
       </>
     );
   }
-  if (posting.failed)
+  if (posting.failed || (posted && posting.statsFailed))
     return (
       <>
         <p>The site did not answer.</p>

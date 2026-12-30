@@ -51,6 +51,20 @@ describe("ReelStats", () => {
   });
 });
 
+describe("ReelStats without an answer", () => {
+  it("offers to try again instead of loading for ever", () => {
+    const loadStats = vi.fn(async () => {});
+    const bare = { ...post, platforms: { youtube: { ...post.platforms.youtube!, snapshots: undefined } } };
+    const { rerender } = render(<ReelStats post={bare} posting={fake({ stats: null })} />);
+    expect(screen.getByText("Loading the numbers")).toBeInTheDocument();
+    rerender(<ReelStats post={bare} posting={fake({ stats: null, statsFailed: true, loadStats })} />);
+    expect(screen.queryByText("Loading the numbers")).toBeNull();
+    expect(screen.getByRole("alert")).toHaveTextContent("did not answer");
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(loadStats).toHaveBeenCalled();
+  });
+});
+
 describe("a post nobody is sure about", () => {
   it("asks before it goes out a second time", async () => {
     const posting = fake();

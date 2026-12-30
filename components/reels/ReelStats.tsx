@@ -464,6 +464,16 @@ export function ReelStats({ post, posting, duration, at, onPlay }: { post: Post;
       <p className="rr-hint">
         Posted for the {clock(post.slot_at)} slot, {dayName(post.slot_at).toLowerCase() === "today" ? "today" : dayName(post.slot_at)}.
       </p>
+      {posting.statsFailed && (
+        <div className="rr-stack">
+          <p role="alert" className="rr-alert">
+            The site did not answer with the {posting.stats ? "newest " : ""}numbers.
+          </p>
+          <BusyButton className="rr-ghost" onClick={posting.loadStats}>
+            Try again
+          </BusyButton>
+        </div>
+      )}
       {shown !== null && (
         <div role="group" aria-label="Age of the numbers" className="rr-filter">
           {AGES.map(([h, word]) => (
@@ -484,7 +494,13 @@ export function ReelStats({ post, posting, duration, at, onPlay }: { post: Post;
             <PlatformState post={post} id={id} posting={posting} />
             {x.state === "done" && (
               <>
-                {values ? <Numbers id={id} values={values} /> : <p>{posting.stats ? (shown === null ? "The first numbers come 48 hours after posting." : "No numbers at this age.") : "Loading the numbers"}</p>}
+                {values ? (
+                  <Numbers id={id} values={values} />
+                ) : posting.stats ? (
+                  <p>{shown === null ? "The first numbers come 48 hours after posting." : "No numbers at this age."}</p>
+                ) : (
+                  !posting.statsFailed && <p>Loading the numbers</p>
+                )}
                 {points.length > 1 && <Retention points={points} duration={duration} at={at} onPlay={onPlay} />}
                 {values && <Reports values={values} />}
                 <Shots post={post} id={id} posting={posting} />

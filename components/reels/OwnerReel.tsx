@@ -288,7 +288,7 @@ export function OwnerReel({ reel, hub, owner, posting, postingWord, version, tab
   const asked = useRef(false);
   const { at, now, seek, hold, onTime, reset } = useSeek(() => video.current);
   const hashOf = { review: reelHash, friends: friendsHash, posting: postingHash }[tab];
-  const cut = useCoverDraft(video, seek);
+  const cut = useCoverDraft(video, seek, v.version);
   const toPost = posting.data && posting.data !== "old" ? posting.data.reels.find((r) => r.key === reel.key) : undefined;
   const [start, setStart] = useState<{ s: number; play: boolean }>();
   const [error, setError] = useState<{ at: "verdict" | "release"; text: string } | null>(null);

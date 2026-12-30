@@ -1924,6 +1924,34 @@ test("posting: a backend without it shows nothing of it, and one that does not a
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Posting is paused");
 });
 
+test("posting: a thumbnail cut from one version is never saved for the next", async ({ page, post }) => {
+  const newest = (version: number) => Object.assign(post.toPost[0], { version });
+  newest(2);
+  await open(page, post, "#/r/vod_1/v2/posting");
+  await page.getByLabel("Or type a time").fill("0:12");
+  await page.getByRole("button", { name: "Show it" }).click();
+  await expect(page.getByRole("button", { name: "Save thumbnail" })).toBeVisible();
+  newest(3); // the next version arrives, and the page reads it when it is looked at again
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await page.getByRole("link", { name: "Pick its thumbnail" }).click();
+  await expect(page).toHaveURL(/vod_1\/v3\/posting$/);
+  await expect(page.getByRole("button", { name: "Use this moment as thumbnail" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Save thumbnail" })).toHaveCount(0);
+  expect(post.jpeg).toBeNull();
+});
+
+test("posting: numbers that do not come say so, and come with Try again", async ({ page, post }) => {
+  await page.route("**/api/reels/posting/statistics", (r) => r.fulfill({ status: 502, body: "" }));
+  await open(page, post, "#/r/vod_5/posting");
+  await expect(page.getByText("The site did not answer with the numbers.")).toBeVisible();
+  await expect(page.getByText("Loading the numbers")).toHaveCount(0);
+  await sound(page, "reel-stats-no-answer");
+  await page.unroute("**/api/reels/posting/statistics");
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByRole("region", { name: "YouTube statistics" })).toContainText("18,342");
+  await expect(page.getByText("The site did not answer with the numbers.")).toHaveCount(0);
+});
+
 test("posting: a friend who has the address lands on the next reel", async ({ page, hub }) => {
   await open(page, hub, "#/posting");
   await expect(page).toHaveURL(/#\/r\/vod_1$/);
