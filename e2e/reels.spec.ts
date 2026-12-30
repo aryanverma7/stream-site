@@ -225,7 +225,134 @@ class OwnerHub extends Hub {
   };
 }
 
-const test = base.extend<{ hub: Hub; own: OwnerHub }>({
+/* ------------------------------------------------------------ posting */
+const NOW = Date.now() / 1000;
+const slotAt = (n: number) => Math.floor(NOW / 86400) * 86400 + (1 + Math.floor(n / 2)) * 86400 + (4.5 + (((n % 2) + 2) % 2) * 8) * 3600; // 10:00 and 18:00 in India, from tomorrow
+const cover = (key: string, s = 12.4, by = "antigravity") => ({ s, x: 0.5, by, url: `/api/reels/${key}/covers/0011223344556677.jpg` });
+const FILE = { sha256: "ab", size: 9e7, received: 9e7, done: true };
+const toPost = (n: number, title: string, more: object = {}) => ({
+  key: `vod_${n}`, name: owned().find((r) => r.key === `vod_${n}`)?.title ?? `Reel ${n}`, title, game: GAMES[n] ?? "", version: 1, duration_s: 30, created_at: n, ai_made: false, held: false,
+  cover: cover(`vod_${n}`) as ReturnType<typeof cover> | null, file: FILE as typeof FILE | null, good_to_go: true, missing: [] as string[], ready: true, ...more,
+});
+const lacks = (r: ReturnType<typeof toPost>) => {
+  const rest = r.missing.filter((m) => !["title", "cover", "held"].includes(m));
+  const missing = [...rest, ...(r.title ? [] : ["title"]), ...(r.cover ? [] : ["cover"]), ...(r.held ? ["held"] : [])];
+  return Object.assign(r, { missing, ready: !missing.length });
+};
+/** 100 points: a sharp drop at the start, a rewatched moment in the middle, a slow end. */
+const RETENTION = Array.from({ length: 100 }, (_, i) => {
+  const t = (i + 1) / 100;
+  return { elapsedVideoTimeRatio: t, audienceWatchRatio: i < 4 ? 1.18 - i * 0.02 : 0.86 - t * 0.5 + 0.12 * Math.exp(-(((t - 0.55) / 0.05) ** 2)), relativeRetentionPerformance: 0.71 };
+});
+const views = (rows: [string, number][], name: string) => rows.map(([k, n]) => ({ [name]: k, views: n, engagedViews: n / 2, estimatedMinutesWatched: n / 5 }));
+const YT = (n: number) => ({
+  views: n, engagedViews: n * 0.473, estimatedMinutesWatched: n / 4, averageViewDuration: 21.3, averageViewPercentage: 71.2, likes: 214, dislikes: null, comments: 18, shares: 32, subscribersGained: 41, subscribersLost: 2, videosAddedToPlaylists: null,
+  retention: RETENTION, traffic_sources: views([["SHORTS", n * 0.8], ["YT_SEARCH", n * 0.12], ["YT_CHANNEL", n * 0.08]], "insightTrafficSourceType"),
+  countries: views([["IN", n * 0.6], ["US", n * 0.1], ["BR", n * 0.08], ["ID", n * 0.07], ["DE", n * 0.05], ["FR", n * 0.05], ["JP", n * 0.05]], "country"), devices: null, subscribed_status: views([["UNSUBSCRIBED", n * 0.9], ["SUBSCRIBED", n * 0.1]], "subscribedStatus"),
+  age_gender: [{ ageGroup: "age18-24", gender: "male", viewerPercentage: 61 }, { ageGroup: "age25-34", gender: "female", viewerPercentage: 39 }],
+});
+const IG = { views: 5210, reach: 4400, likes: 310, comments: 9, shares: 55, saved: 20, total_interactions: 394, ig_reels_avg_watch_time: 12400, ig_reels_video_view_total_time: 64604000, reels_skip_rate: 41.5, reposts: null, follows: null, retention: undefined };
+type Shown = { state: string; error: string | null; [k: string]: unknown };
+const went = (key: string, title: string, more: object = {}): Shown => ({ state: "done", version: 1, url: "https://www.youtube.com/shorts/abc", remote_id: "abc", posted_at: NOW - 9e5, error: null, warning: null, title, text: "", hashtags: ["fps"], ai_made: false, cover: cover(key, 3, "owner"), ...more });
+const aPost = (id: number, n: number, title: string, youtube: object = {}, instagram: object = {}) => ({
+  id, key: `vod_${n}`, name: title, game: GAMES[n] ?? "", slot_at: slotAt(0) - (10 - id) * 86400,
+  platforms: { youtube: went(`vod_${n}`, title, youtube), instagram: went(`vod_${n}`, title, { url: "https://www.instagram.com/reel/abc/", ...instagram }) } as Record<string, Shown>,
+  screenshots: [] as { id: string; platform: string; added_at: number; url: string; read_from_screenshot: object | null; read_at: null }[],
+});
+
+/** The owner's hub with the posting routes. */
+class PostingHub extends OwnerHub {
+  enabled = false;
+  accounts = { youtube: { connected: true, name: "DualBladeX" as string | null }, instagram: { connected: true, name: "dualbladex" as string | null } };
+  texts = { description: "Live on Twitch: DualBladeX", hashtags: { valorant: ["valorant", "valorantclips"] } as Record<string, string[]>, default_hashtags: ["gaming", "shorts"] };
+  toPost = [
+    toPost(1, "He never saw it coming", { version: 3 }),
+    toPost(2, ""),
+    toPost(3, "", { cover: null }),
+    toPost(4, "The flank nobody saw, told in thirty seconds and with a title as long as YouTube takes, or nearly", { version: 2, missing: ["approval", "comments", "file"], good_to_go: false, file: { ...FILE, received: 4e7, done: false } }),
+    toPost(7, "", { name: HINDI }),
+  ].map(lacks);
+  posts = [aPost(4, 5, "Ace with a knife", { warning: "The cover was refused" }), aPost(3, 6, "Old idea, new life", {}, { state: "unsure", url: null, error: "Instagram did not answer" }), aPost(2, 99, "A reel that was taken down")];
+  /** What the last thumbnail really was. */
+  jpeg: { type?: string; width: number; height: number; query: string; bytes: Buffer } | null = null;
+  private owner = this.answer;
+
+  state() {
+    const ready = this.toPost.filter((r) => r.ready);
+    const good = this.toPost.filter((r) => r.good_to_go && !r.held);
+    const schedule = [...ready.map((r, i) => ({ at: slotAt(i), key: r.key as string | null, title: r.title as string | null, game: r.game as string | null, youtube_title: `${r.title} #valorant` as string | null })), { at: slotAt(ready.length), key: null, title: null, game: null, youtube_title: null }];
+    return { enabled: this.enabled, connected: this.accounts.youtube.connected && this.accounts.instagram.connected, left: good.length, titled: good.filter((r) => r.title).length, accounts: this.accounts, schedule, texts: this.texts, reels: this.toPost, posts: this.posts };
+  }
+  answer = (req: IncomingMessage, res: ServerResponse, p: string): boolean => {
+    const rest = p.replace(/^\/api\/reels/, "").split("?")[0];
+    const [, first, second, third, fourth] = rest.split("/");
+    const at = (k: string) => this.toPost.find((r) => r.key === k);
+    const mine = p.startsWith("/api/reels") && (first === "posting" || first === "posts" || second === "posting" || second === "covers" || fourth === "cover");
+    if (!mine || this.me.state !== "admin") return this.owner(req, res, p);
+    if (second === "covers" || (third === "screenshots" && req.method === "GET")) {
+      if (this.jpeg && rest.includes("ffff")) return !!res.writeHead(200, { "Content-Type": "image/jpeg" }).end(this.jpeg.bytes);
+      const hue = [...rest].reduce((s, c) => s + c.charCodeAt(0), 0) * 47;
+      return !!res.writeHead(200, { "Content-Type": "image/svg+xml" }).end(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 90 160"><path fill="hsl(${hue % 360} 45% 30%)" d="M0 0h90v160H0z"/><path fill="hsl(${(hue + 40) % 360} 70% 55%)" d="M0 110 90 50v40L0 150z"/><circle cx="45" cy="62" r="17" fill="#eaeaea"/></svg>`);
+    }
+    if (req.method === "GET") {
+      if (rest === "/posting") return this.json(res, 200, this.state());
+      if (rest === "/posting/statistics") {
+        const numbers = this.posts.map((x, i) => ({ ...x, platforms: { youtube: { ...x.platforms.youtube, snapshots: i ? [] : [{ age_h: 48, taken_at: 1, values: YT(1200) }, { age_h: 168, taken_at: 1, values: YT(18342) }] }, instagram: { ...x.platforms.instagram, snapshots: i ? [] : [{ age_h: 48, taken_at: 1, values: IG }] } } }));
+        return this.json(res, 200, { posts: numbers });
+      }
+      const posted = this.posts.find((x) => x.key === first);
+      return this.json(res, 200, at(first) ?? toPost(Number(first.slice(4)), posted?.platforms.youtube.title as string));
+    }
+    const chunks: Buffer[] = [];
+    req.on("data", (c) => chunks.push(c));
+    req.on("end", () => {
+      if (this.fail) return this.json(res, this.fail as number, { error: "Try later." });
+      const raw = Buffer.concat(chunks);
+      if (fourth === "cover") {
+        const query = req.url!.split("?")[1];
+        const s = raw.indexOf(Buffer.from([0xff, 0xc0])); // the frame header: height, then width
+        this.jpeg = { type: req.headers["content-type"], height: raw.readUInt16BE(s + 5), width: raw.readUInt16BE(s + 7), query, bytes: raw };
+        const q = new URLSearchParams(query);
+        const got = { s: Number(q.get("s")), x: Number(q.get("x")), by: "owner", url: `/api/reels/${first}/covers/ffff${this.puts++}.jpg` };
+        const r = at(first);
+        if (r) lacks(Object.assign(r, { cover: got }));
+        return this.json(res, 200, { changed: true, cover: got });
+      }
+      const post = first === "posts" ? this.posts.find((x) => x.id === Number(second)) : undefined;
+      if (post && fourth === "screenshots") {
+        const id = `${post.screenshots.length}`.padStart(16, "0");
+        post.screenshots.push({ id, platform: third, added_at: 1, url: `/api/reels/posts/${post.id}/screenshots/${id}`, read_from_screenshot: post.screenshots.length ? { skip_rate: 41.5, top_source: "Reels tab" } : null, read_at: null });
+        return this.json(res, 200, { screenshots: post.screenshots });
+      }
+      if (post && third === "screenshots") return (post.screenshots = post.screenshots.filter((x) => x.id !== fourth)), this.json(res, 200, { screenshots: post.screenshots });
+      this.sent.push(`${req.method} ${rest} ${raw}`);
+      const body = raw.length ? JSON.parse(String(raw)) : {};
+      if (post) {
+        Object.assign(post.platforms[third], fourth === "posted" ? { state: "done", error: null, url: body.url ?? null } : { state: "running", error: null });
+        return this.json(res, 200, post);
+      }
+      if (rest === "/posting/enabled") return this.json(res, 200, { enabled: (this.enabled = body.enabled) });
+      if (rest === "/posting/texts") {
+        if (body.description?.includes("<")) return this.json(res, 400, { error: "YouTube takes no < or > in the description." });
+        return this.json(res, 200, Object.assign(this.texts, body));
+      }
+      const r = at(first);
+      return r ? this.json(res, 200, lacks(Object.assign(r, body))) : this.json(res, 200, { ...toPost(Number(first.slice(4)), "x"), ...body });
+    });
+    return true;
+  };
+}
+
+const test = base.extend<{ hub: Hub; own: OwnerHub; post: PostingHub }>({
+  post: async ({}, provide) => {
+    const hub = new PostingHub();
+    const drive = await startDrive({});
+    const backend = await startBackend(OUT, drive, [], hub.answer);
+    hub.origin = backend.origin;
+    await provide(hub);
+    await backend.close();
+    await drive.close();
+  },
   own: async ({}, provide) => {
     const hub = new OwnerHub();
     const drive = await startDrive({});
@@ -267,7 +394,7 @@ async function sound(page: Page, name: string) {
     const root = document.querySelector(".rr dialog[open]") ?? document.querySelector(".rr")!; // an open dialog covers the rest on purpose
     const say = (e: Element) => `${e.tagName}.${e.getAttribute("class") ?? ""} "${(e.textContent ?? "").trim().slice(0, 30)}"`;
     const shown = (e: Element) => e.checkVisibility() && !e.closest(".sr-only") && e.getBoundingClientRect().width > 0;
-    const targets = [...root.querySelectorAll("a, button, summary, textarea, .rr-cell, .rr-input")].filter(shown);
+    const targets = [...root.querySelectorAll("a, button, summary, textarea, .rr-cell, .rr-input, .rr-slide input")].filter(shown);
     for (const e of targets) {
       const r = e.getBoundingClientRect();
       if (r.height < 43.5 || r.width < 43.5) out.push(`small target ${Math.round(r.width)}x${Math.round(r.height)} ${say(e)}`);
@@ -1551,6 +1678,270 @@ for (const [width, height] of [[390, 844], [768, 1024], [1440, 900]] as const) {
     });
   });
 }
+
+for (const [width, height] of [[320, 568], [390, 844], [844, 390], [820, 1180], [1440, 900]] as const) {
+  test.describe(`posting ${width}x${height}`, () => {
+    test.use({ viewport: { width, height } });
+    const heading = (page: Page) => page.getByRole("heading", { level: 1 });
+    const tab = (page: Page, name: string | RegExp) => page.getByRole("tab", { name });
+
+    test("schedule: accounts, start with a confirm, pause", async ({ page, post }) => {
+      post.accounts.instagram = { connected: false, name: null };
+      await open(page, post);
+      await page.getByRole("navigation").getByRole("link", { name: /Posting/ }).click();
+      await expect(heading(page)).toHaveText("Posting is paused");
+      await expect(page.getByRole("button", { name: "Start posting" })).toHaveCount(0);
+      await expect(page.getByRole("link", { name: "Connect Instagram" })).toHaveAttribute("href", "/auth/instagram/login");
+      await sound(page, "posting-not-connected");
+      post.accounts.instagram = { connected: true, name: "dualbladex" };
+      Object.assign(post.toPost[1], { title: "One versus four, and he only has a pistol" });
+      Object.assign(post.toPost[2], { title: "आखिरी गोली से जीता हुआ राउंड", cover: cover("vod_3") });
+      post.toPost.forEach(lacks);
+      await page.reload();
+      await expect(page.locator(".rr-slot")).toHaveCount(4);
+      await expect(page.locator(".rr-slot").first()).toContainText("10:00");
+      await expect(page.locator(".rr-slot").last()).toContainText("Empty");
+      await sound(page, "posting-paused");
+      await axe(page);
+      await uncovered(page, "schedule");
+      await page.getByRole("button", { name: "Start posting" }).click();
+      const dialog = page.getByRole("dialog", { name: "Start posting?" });
+      await expect(dialog).toContainText("He never saw it coming");
+      expect(post.enabled).toBe(false);
+      await sound(page, "posting-start");
+      await axe(page);
+      await dialog.getByRole("button", { name: "Not yet" }).click();
+      expect(post.sent).not.toContain('PUT /posting/enabled {"enabled":true}');
+      await page.getByRole("button", { name: "Start posting" }).click();
+      await dialog.getByRole("button", { name: "Start posting" }).click();
+      await expect(heading(page)).toHaveText("Posting is on");
+      await sound(page, "posting-on");
+      await page.getByRole("button", { name: "Pause" }).click();
+      await expect(heading(page)).toHaveText("Posting is paused");
+      expect(post.enabled).toBe(false);
+    });
+
+    test("titles in a row, and what each reel lacks", async ({ page, post }) => {
+      await open(page, post, "#/posting/titles");
+      await expect(heading(page)).toHaveText("3 without a title");
+      const boxes = page.getByRole("textbox", { name: "Title" });
+      await expect(boxes).toHaveCount(3);
+      await expect(page.locator(".rr-titles > li").nth(1)).toContainText("No thumbnail");
+      await sound(page, "posting-titles");
+      await axe(page);
+      await boxes.first().click();
+      await page.keyboard.type("One versus four");
+      await page.keyboard.press("Enter");
+      await expect(boxes.nth(1)).toBeFocused();
+      await page.keyboard.type("Last bullet <3");
+      await page.keyboard.press("Enter");
+      await expect(boxes.nth(1), "a title YouTube refuses stays here").toBeFocused();
+      await expect(page.getByText("YouTube takes no < or >.")).toBeVisible();
+      await sound(page, "posting-titles-typing");
+      await expect(heading(page)).toHaveText("2 without a title");
+      expect(post.toPost[1].title).toBe("One versus four");
+      await page.reload();
+      await expect(boxes.first(), "typed but not saved").toHaveValue("Last bullet <3");
+      post.fail = 500;
+      await boxes.first().fill("Last bullet");
+      await page.getByRole("button", { name: "Save title" }).click();
+      await expect(page.getByText("Not saved. Try later.")).toBeVisible();
+      await sound(page, "posting-titles-failed");
+      post.fail = null;
+      await page.getByRole("button", { name: "Save title" }).click();
+      await expect(heading(page)).toHaveText("1 without a title");
+      await page.getByRole("button", { name: /^All/ }).click();
+      await expect(boxes).toHaveCount(5);
+      await expect(page.getByText("Posting file: 44% here")).toBeVisible();
+      await sound(page, "posting-titles-all");
+      await uncovered(page, "titles");
+    });
+
+    test("texts: description and hashtags per game", async ({ page, post }) => {
+      await open(page, post, "#/posting/texts");
+      await expect(page.getByLabel("Valorant")).toHaveValue("#valorant #valorantclips");
+      await expect(page.getByLabel("GTA 6")).toHaveValue("");
+      await sound(page, "posting-texts");
+      await axe(page);
+      await page.getByLabel("GTA 6").fill("#gta6, gta");
+      await page.getByLabel("Description").fill("Live <now>");
+      await tab(page, "Schedule").click();
+      await tab(page, "Texts").click();
+      await page.getByRole("button", { name: "Save", exact: true }).click();
+      await expect(page.getByText("Not saved. YouTube takes no")).toBeVisible();
+      await sound(page, "posting-texts-refused");
+      await page.getByLabel("Description").fill("Live now");
+      await page.getByRole("button", { name: "Save", exact: true }).click();
+      await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+      expect(post.texts).toMatchObject({ description: "Live now", hashtags: { valorant: ["valorant", "valorantclips"], gta_6: ["gta6", "gta"] } });
+    });
+
+    test("posted: an unsure one asks for the owner's word", async ({ page, post }) => {
+      await open(page, post, "#/posting/posted");
+      await expect(heading(page)).toHaveText("1 needs your word");
+      const first = page.locator(".rr-post").first();
+      await expect(first).toContainText("Old idea, new life");
+      await expect(page.locator(".rr-post").nth(1)).toContainText("18,342 on YouTube, 5,210 on Instagram");
+      await sound(page, "posting-posted");
+      await axe(page);
+      await uncovered(page, "posted");
+      const instagram = first.getByRole("group", { name: "Instagram" });
+      await instagram.getByRole("button", { name: "Try again" }).click();
+      await sound(page, "posting-unsure-again");
+      expect(post.sent.filter((s) => s.includes("/posts/"))).toEqual([]);
+      await instagram.getByRole("button", { name: "Cancel" }).click();
+      await instagram.getByRole("button", { name: "It is posted" }).click();
+      await instagram.getByRole("textbox").fill("https://www.instagram.com/reel/xyz/");
+      await sound(page, "posting-unsure-posted");
+      await instagram.getByRole("button", { name: "Yes, it is posted" }).click();
+      await expect(heading(page)).toHaveText("3 posted");
+      expect(post.sent.at(-1)).toBe('POST /posts/3/instagram/posted {"url":"https://www.instagram.com/reel/xyz/"}');
+      const gone = page.locator(".rr-post").filter({ hasText: "taken down" });
+      await gone.getByText("Statistics (the reel").click();
+      await expect(gone.getByText("The first numbers come 48 hours after posting.").first()).toBeVisible();
+      await sound(page, "posting-posted-all");
+    });
+
+    test("a reel: thumbnail from the picture, title, AI-made, hold back", async ({ page, post }) => {
+      await open(page, post, "#/r/vod_3/posting");
+      await expect(tab(page, "Posting")).toHaveAttribute("aria-selected", "true");
+      await expect(page.getByText("No thumbnail yet.")).toBeVisible();
+      await sound(page, "reel-posting-empty");
+      await axe(page);
+      await uncovered(page, "reel posting");
+      await page.getByRole("slider", { name: "Position in the reel" }).fill("12.3");
+      await page.getByRole("button", { name: "Thumbnail at 0:12" }).click();
+      const slide = page.getByRole("slider", { name: "Move it sideways" });
+      await expect(slide).toBeVisible();
+      // the test picture has six upright bars: far left is red, far right cyan
+      const middle = () => page.locator(".rr-cutter canvas").evaluate((c: HTMLCanvasElement) => [...c.getContext("2d")!.getImageData(30, 1700, 1, 1).data].slice(0, 3));
+      await slide.fill("0");
+      const [r0, , b0] = await middle();
+      expect(r0, "the left edge is the red bar").toBeGreaterThan(180);
+      expect(b0).toBeLessThan(80);
+      await slide.fill("1");
+      expect((await middle())[1], "the window moved").toBeGreaterThan(150);
+      await sound(page, "reel-posting-cutting");
+      await axe(page);
+      await page.getByRole("button", { name: "Save thumbnail" }).click();
+      await expect(page.getByText("Picked by you, at 0:12.3")).toBeVisible();
+      expect(post.jpeg).toMatchObject({ type: "image/jpeg", width: 1080, height: 1920 });
+      expect(post.jpeg!.query).toBe("s=12.3&x=1");
+
+      await page.getByLabel("Or type a time").fill("0:99");
+      await expect(page.getByText("A time like 0:12.4, up to 0:30.")).toBeVisible();
+      await page.getByLabel("Or type a time").fill("0:20.5");
+      await page.getByRole("button", { name: "Show it" }).click();
+      await expect(page.getByText("The moment at 0:20.5")).toBeVisible();
+      await page.getByRole("button", { name: "Keep the old one" }).click();
+      await page.getByRole("textbox", { name: "Title" }).fill("आखिरी गोली");
+      await page.getByRole("button", { name: "Save title" }).click();
+      await expect(page.getByRole("region", { name: "When it is posted" })).toContainText("Would go out");
+      await page.getByRole("switch", { name: /Made with AI/ }).click();
+      await expect(page.getByRole("switch", { name: /Made with AI/ })).toBeChecked();
+      await sound(page, "reel-posting-ready");
+      await page.getByRole("switch", { name: /Hold back/ }).click();
+      await expect(page.getByRole("region", { name: "When it is posted" })).toContainText("Held back");
+      await sound(page, "reel-posting-held");
+      expect(post.toPost[2]).toMatchObject({ title: "आखिरी गोली", ai_made: true, held: true });
+      // the version that is posted is the newest one
+      await open(page, post, "#/r/vod_1/v2/posting");
+      await expect(page.getByText("Version 3 is the one that gets posted.")).toBeVisible();
+      await expect(page.getByRole("button", { name: /^Comment at/ })).toBeVisible();
+      await sound(page, "reel-posting-older");
+    });
+
+    test("statistics: the curve plays the reel, the platforms stay apart, screenshots", async ({ page, post }) => {
+      await open(page, post, "#/r/vod_5/posting");
+      await expect(tab(page, "Stats")).toHaveAttribute("aria-selected", "true");
+      const youtube = page.getByRole("region", { name: "YouTube statistics" });
+      const instagram = page.getByRole("region", { name: "Instagram statistics" });
+      await expect(youtube).toContainText("18,342");
+      await expect(instagram).toContainText("No numbers at this age.");
+      await page.getByRole("button", { name: "48 hours" }).click();
+      await expect(youtube.locator(".rr-numbers")).toContainText("47.3%");
+      await expect(instagram.locator(".rr-numbers")).toContainText("12.4 s");
+      await sound(page, "reel-stats");
+      await axe(page);
+      const plot = youtube.locator(".rr-curve-plot");
+      await plot.scrollIntoViewIfNeeded();
+      const box = (await plot.boundingBox())!;
+      await page.mouse.move(box.x + box.width * 0.25, box.y + 60);
+      await expect(youtube.locator(".rr-curve-tip")).toContainText("at 0:07");
+      if (test.info().project.name === "chromium" && (width === 390 || width === 1440)) await youtube.locator(".rr-curve").screenshot({ path: path.join(__dirname, "..", "screenshots", "reels", `reel-stats-tooltip-${width}.png`) });
+      await plot.click({ position: { x: box.width / 2, y: 60 } });
+      const video = page.locator("video");
+      await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThanOrEqual(14.5);
+      expect(await video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeLessThan(20);
+      await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.paused)).toBe(false);
+      await video.evaluate((v: HTMLVideoElement) => v.pause());
+      const keys = youtube.getByRole("slider");
+      await keys.focus();
+      await page.keyboard.press("End");
+      await expect(keys).toHaveAttribute("aria-valuetext", /^0:30: 36% still watching/);
+      await page.keyboard.press("Home");
+      await page.keyboard.press("Enter");
+      await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeLessThan(5);
+      await video.evaluate((v: HTMLVideoElement) => v.pause());
+      await youtube.getByText("Who watched, and from where").click();
+      await expect(youtube).toContainText("India");
+      await expect(youtube).toContainText("Others");
+      const add = page.getByLabel("Add screenshots of Instagram");
+      const picture = { name: "a.png", mimeType: "image/png", buffer: Buffer.from("x") };
+      await add.setInputFiles([picture, { ...picture, name: "b.png" }]);
+      await expect(instagram.getByText("Read from this screenshot")).toBeVisible();
+      await expect(instagram.getByText("Not read yet")).toBeVisible();
+      await sound(page, "reel-stats-open");
+      await axe(page);
+      await uncovered(page, "stats");
+      await instagram.getByRole("button", { name: "Remove" }).first().click();
+      await instagram.getByRole("button", { name: "Yes, remove" }).click();
+      await expect(instagram.getByRole("link", { name: /Open screenshot/ })).toHaveCount(1);
+      await youtube.getByText("The curve as a table").click();
+      await expect(youtube.getByRole("table").getByRole("row")).toHaveCount(101);
+
+      await open(page, post, "#/r/vod_6/posting");
+      await expect(page.getByRole("group", { name: "Instagram" })).toContainText("Not sure");
+      await expect(page.getByRole("region", { name: "Thumbnail" }), "it can be put right before Try again").toBeVisible();
+      await sound(page, "reel-stats-unsure");
+    });
+  });
+}
+
+test("posting: a backend without it shows nothing of it, and one that does not answer says so", async ({ page, own, post }) => {
+  await open(page, own, "#/posting");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("2 to review");
+  await expect(page.getByRole("link", { name: "Posting" })).toHaveCount(0);
+  await open(page, own, "#/r/vod_1/posting");
+  await expect(page.getByRole("tab", { name: "My review" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tab")).toHaveCount(3);
+
+  await page.route("**/api/reels/posting", (r) => r.fulfill({ status: 502, body: "" }));
+  await open(page, post, "#/posting");
+  await expect(page.getByRole("heading", { name: "No answer" })).toBeVisible();
+  await page.unroute("**/api/reels/posting");
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Posting is paused");
+});
+
+test("posting: a friend who has the address lands on the next reel", async ({ page, hub }) => {
+  await open(page, hub, "#/posting");
+  await expect(page).toHaveURL(/#\/r\/vod_1$/);
+  await expect(page.getByRole("link", { name: "Posting" })).toHaveCount(0);
+});
+
+test.describe("posting by touch", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+  test("a tap on the curve plays from there", async ({ page, post }) => {
+    await open(page, post, "#/r/vod_5/posting");
+    const plot = page.locator(".rr-curve-plot");
+    await plot.scrollIntoViewIfNeeded();
+    const { width } = (await plot.boundingBox())!;
+    await plot.tap({ position: { x: width * 0.5, y: 80 } });
+    await expect.poll(() => page.locator("video").evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThanOrEqual(14.5);
+    await expect(page.locator("video")).toBeInViewport({ ratio: 0.5 });
+  });
+});
 
 test("other pages keep their look and never ask for this page's fonts", async ({ page, hub }) => {
   const asked: string[] = [];

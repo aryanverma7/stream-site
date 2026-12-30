@@ -79,11 +79,19 @@ const GAMES: Record<string, string> = { valorant: "Valorant", gta_6: "GTA 6", de
 export const gameName = (game = "") => GAMES[game] ?? game.replaceAll("_", " ").trim();
 
 export type HomeTab = "todo" | "reels" | "friends";
-export type Route = { view: "next" | "list" | "overview" } | { view: "home"; tab: HomeTab } | { view: "reel"; key: string; version?: number; vs?: number; friends?: true };
+export type PostingTab = "schedule" | "titles" | "texts" | "posted";
+export type ReelTab = "review" | "friends" | "posting";
+export type Route =
+  | { view: "next" | "list" | "overview" }
+  | { view: "home"; tab: HomeTab }
+  | { view: "posting"; tab: PostingTab }
+  | { view: "reel"; key: string; version?: number; vs?: number; friends?: true; posting?: true };
 
 export function parseHash(hash: string): Route {
-  const reel = hash.match(/^#\/r\/([\w-]+)(?:\/v(\d+)(?:-v(\d+))?)?(\/friends)?$/);
-  if (reel) return { view: "reel", key: reel[1], ...(reel[2] && { version: Number(reel[2]) }), ...(reel[3] && { vs: Number(reel[3]) }), ...(reel[4] && { friends: true }) };
+  const reel = hash.match(/^#\/r\/([\w-]+)(?:\/v(\d+)(?:-v(\d+))?)?(?:\/(friends|posting))?$/);
+  if (reel) return { view: "reel", key: reel[1], ...(reel[2] && { version: Number(reel[2]) }), ...(reel[3] && { vs: Number(reel[3]) }), ...(reel[4] && { [reel[4]]: true }) };
+  const posting = hash.match(/^#\/posting(?:\/(titles|texts|posted))?$/);
+  if (posting) return { view: "posting", tab: (posting[1] as PostingTab | undefined) ?? "schedule" };
   if (hash === "#/home/reels") return { view: "home", tab: "reels" };
   if (hash === "#/home/friends") return { view: "home", tab: "friends" };
   if (hash === "#/home") return { view: "home", tab: "todo" };
@@ -95,6 +103,8 @@ export function parseHash(hash: string): Route {
 export const reelHash = (key: string, version?: number, vs?: number) => `#/r/${key}${version ? `/v${version}` : ""}${vs ? `-v${vs}` : ""}`;
 /** The owner's Friends tab of a reel. */
 export const friendsHash = (key: string, version?: number) => `${reelHash(key, version)}/friends`;
+/** The owner's Posting tab of a reel; once it is posted, its statistics. */
+export const postingHash = (key: string, version?: number) => `${reelHash(key, version)}/posting`;
 /** GitHub sign-in that comes back to the same place. */
 export const loginHref = () => `/auth/login?next=${encodeURIComponent("/reels" + (typeof window === "undefined" ? "" : window.location.hash))}`;
 
@@ -119,15 +129,16 @@ export const useOnline = () => useSyncExternalStore(onNet, () => navigator.onLin
 
 export type ApiError = Error & { status?: number; kind?: string };
 
-/** An error without a status means no answer: offline, a timeout, or something that is not the backend. */
+/** An error without a status means no answer: offline, a timeout, or something that is not the backend. A picture (Blob) goes as it is. */
 export async function reelsApi<T>(path: string, body?: unknown, method = body === undefined ? "GET" : "PUT"): Promise<T> {
   const stop = new AbortController();
-  const timer = setTimeout(() => stop.abort(), 20_000);
+  const picture = body instanceof Blob ? body : null;
+  const timer = setTimeout(() => stop.abort(), picture ? 120_000 : 20_000);
   try {
     const r = await fetch(`/api/reels${path}`, {
       signal: stop.signal,
       method,
-      ...(body !== undefined && { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
+      ...(body !== undefined && { headers: { "Content-Type": picture?.type ?? "application/json" }, body: picture ?? JSON.stringify(body) }),
     });
     const data = await r.json().catch(() => null);
     if (r.ok && data) return data as T;
