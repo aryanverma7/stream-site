@@ -249,6 +249,7 @@ export function ReelsPage() {
   const next = !isOwner && reels && nextReel(reels);
   const landing = route.view === "next" || route.view === "home" || route.view === "posting";
   const posts = useReelPosting(hub, isOwner, route.view === "posting" || (route.view === "reel" && route.posting) ? `posting ${openKey ?? ""}` : "");
+  const unstored = owner.unstored || posts.unstored;
   const posting = posts.data === "old" ? null : posts.data; // a backend that does not post: nothing on the page speaks of it
   const onPosting = route.view === "posting" && posts.data !== "old";
   const postsWait = posting?.posts.filter(needsOwner).length ?? 0;
@@ -439,9 +440,9 @@ export function ReelsPage() {
           </nav>
         </header>
       )}
-      {inside && (!online || owner.unstored) && (
+      {inside && (!online || unstored) && (
         <p role="status" className="rr-offline">
-          {owner.unstored ? "This device has no room to keep what you wrote. Do not close this page until it is sent." : "You are offline. Keep writing, it is saved on this device."}
+          {unstored ? "This device has no room to keep what you wrote. Do not close this page until it is sent." : "You are offline. Keep writing, it is saved on this device."}
         </p>
       )}
       {ownerHome && !openKey && !hub.ended && left.length > 0 && (

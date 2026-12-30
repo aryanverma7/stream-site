@@ -457,7 +457,7 @@ export function OwnerReel({ reel, hub, owner, posting, postingWord, version, tab
               <p role="alert" className="rr-title">
                 You were signed out
               </p>
-              <p>{owner.unstored ? "Sign in from another tab, then come back here." : "What you wrote is saved on this device."}</p>
+              <p>{owner.unstored || posting.unstored ? "Sign in from another tab, then come back here." : "What you wrote is saved on this device."}</p>
               <a className="rr-main" href={loginHref()}>
                 Sign in again
                 <Glyph name="arrow" />

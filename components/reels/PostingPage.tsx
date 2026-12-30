@@ -317,7 +317,8 @@ function TextsTab({ data, posting }: P) {
               onClick={async () => {
                 if (tooMany) return setError(`At most ${TAGS_MAX} hashtags for one game.`);
                 setError(null);
-                await posting.saveTexts(draft).then(
+                posting.typeTexts(now); // what is shown is what is saved: the backend replaces every list
+                await posting.saveTexts(now).then(
                   () => setSaved(true),
                   (e) => setError(sayError(e)),
                 );

@@ -79,7 +79,7 @@ describe("a post nobody is sure about", () => {
 });
 
 describe("PostingPage", () => {
-  const page = (data: Posting, tab: "schedule" | "titles", posting = fake()) => {
+  const page = (data: Posting, tab: "schedule" | "titles" | "texts", posting = fake()) => {
     render(<PostingPage data={data} posting={posting} tab={tab} known={new Set()} />);
     return posting;
   };
@@ -98,6 +98,14 @@ describe("PostingPage", () => {
     fireEvent.keyDown(boxes[0], { key: "Enter" });
     expect(posting.saveTitle).toHaveBeenCalledWith("0");
     expect(boxes[2]).toHaveFocus();
+  });
+  it("saves the hashtags that are shown, also those of a game the unsaved text does not know", () => {
+    const data = { ...POSTING, texts: { description: "d", hashtags: { valorant: ["a"], gta_6: ["b"] }, default_hashtags: [] } } as unknown as Posting;
+    const texts = { description: "new", hashtags: { valorant: "#a" }, default_hashtags: "" };
+    const saveTexts = vi.fn(async () => {});
+    page(data, "texts", fake({ drafts: { titles: {}, texts }, typeTexts: vi.fn(), saveTexts }));
+    fireEvent.click(screen.getByRole("button", { name: /Save/ }));
+    expect(saveTexts).toHaveBeenCalledWith(expect.objectContaining({ description: "new", hashtags: expect.objectContaining({ valorant: "#a", gta_6: "#b" }) }));
   });
   it("has one line of hashtags per game, whatever its capitals", () => {
     const form = textsForm({ description: "d", hashtags: { Valorant: ["a", "b"] }, default_hashtags: ["x"] }, ["valorant", "gta_6", "GTA_6", ""]);

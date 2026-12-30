@@ -115,6 +115,8 @@ export function useReelPosting(hub: ReelsHub, active: boolean, place: string) {
   const [drafts, setDrafts] = useState<Drafts>(NONE);
   const [titleState, setTitleState] = useState<Record<string, { saving?: true; saved?: true; error?: string }>>({});
   const onlyHere = useRef(false); // the last write found no room: memory is the only copy
+  const [unstored, setUnstored] = useState(false); // the same, for the screen
+  const owns = useRef<string | null>(null); // whose drafts are in memory
   const draftsRef = useRef<Drafts>(NONE); // the truth for async work; the state is what is drawn
   const asks = useRef(0);
   const statsAsks = useRef(0);
@@ -191,10 +193,13 @@ export function useReelPosting(hub: ReelsHub, active: boolean, place: string) {
 
   useEffect(() => {
     if (!username) return;
+    // With no room in storage, memory is the only copy: signing in again must not lose it.
+    if (owns.current !== username) onlyHere.current = false;
+    owns.current = username;
+    if (!onlyHere.current) draftsRef.current = readDrafts(username);
     void Promise.resolve().then(() => {
-      onlyHere.current = false;
-      draftsRef.current = readDrafts(username);
       setDrafts(draftsRef.current);
+      setUnstored(onlyHere.current);
     });
     const follow = (e: StorageEvent) => {
       if ((e.key !== null && e.key !== draftKey(username)) || onlyHere.current) return;
@@ -204,6 +209,12 @@ export function useReelPosting(hub: ReelsHub, active: boolean, place: string) {
     window.addEventListener("storage", follow);
     return () => window.removeEventListener("storage", follow);
   }, [username]);
+  useEffect(() => {
+    if (!unstored) return;
+    const ask = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", ask);
+    return () => window.removeEventListener("beforeunload", ask);
+  }, [unstored]);
   /** Changes what is stored now, not what this tab last saw, so another tab's words are never dropped. */
   const keep = (how: (d: Drafts) => Drafts) => {
     const d = how(onlyHere.current ? draftsRef.current : readDrafts(username!));
@@ -216,6 +227,7 @@ export function useReelPosting(hub: ReelsHub, active: boolean, place: string) {
     } catch {
       onlyHere.current = true; // no storage: in memory for this page
     }
+    setUnstored(onlyHere.current);
   };
 
   /** One change: its answer goes on screen at once, then everything is read again, since the schedule follows from it. */
@@ -250,6 +262,8 @@ export function useReelPosting(hub: ReelsHub, active: boolean, place: string) {
     load,
     loadStats,
     drafts,
+    /** What is typed is only on this page, since the device has no room: leaving loses it. */
+    unstored,
     titleState,
     typeTitle: (key: string, title: string) => {
       setTitleState((s) => ({ ...s, [key]: {} }));

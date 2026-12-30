@@ -114,6 +114,27 @@ describe("useReelPosting", () => {
     expect(stored()).toEqual({ a_1: "One more" });
   });
 
+  it("says when the device has no room, and keeps the words over a new sign-in", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => json(posting(row("a_1")))));
+    const { result, rerender } = renderHook(({ on }) => useReelPosting(hub, on, ""), { initialProps: { on: true } });
+    await waitFor(() => expect(result.current.data).not.toBeNull());
+    const full = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("full", "QuotaExceededError");
+    });
+    act(() => result.current.typeTitle("a_1", "Only here"));
+    expect(result.current.unstored).toBe(true);
+    const leave = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(leave);
+    expect(leave.defaultPrevented).toBe(true);
+    rerender({ on: false });
+    rerender({ on: true });
+    await act(async () => {});
+    expect(result.current).toMatchObject({ unstored: true, drafts: { titles: { a_1: "Only here" } } });
+    full.mockRestore();
+    act(() => result.current.typeTitle("a_1", "Stored again"));
+    expect(result.current.unstored).toBe(false);
+  });
+
   it("says when only the statistics did not answer, and asks again when the tab is looked at", async () => {
     let down = true;
     const hook = start(async (url) => {
