@@ -98,6 +98,22 @@ describe("useReelPosting", () => {
     expect(localStorage.getItem("reels.owner.aryan.posting")).toBeNull();
   });
 
+  it("keeps what another tab typed, and shows it", async () => {
+    const answer = async (_url: string, init?: RequestInit) => json(init?.method === "PATCH" ? row("b_1", "Two") : posting(row("a_1")));
+    const a = start(answer);
+    const b = start(answer);
+    await waitFor(() => expect(a.current.data && b.current.data).toBeTruthy());
+    act(() => a.current.typeTitle("a_1", "One"));
+    act(() => b.current.typeTitle("b_1", "Two"));
+    const stored = () => JSON.parse(localStorage.getItem("reels.owner.aryan.posting")!).titles;
+    expect(stored()).toEqual({ a_1: "One", b_1: "Two" });
+    act(() => void window.dispatchEvent(new StorageEvent("storage", { key: "reels.owner.aryan.posting" })));
+    expect(a.current.drafts.titles).toEqual({ a_1: "One", b_1: "Two" });
+    act(() => a.current.typeTitle("a_1", "One more"));
+    await act(async () => void (await b.current.saveTitle("b_1"))); // saving in one tab leaves the other's words
+    expect(stored()).toEqual({ a_1: "One more" });
+  });
+
   it("says when only the statistics did not answer, and asks again when the tab is looked at", async () => {
     let down = true;
     const hook = start(async (url) => {

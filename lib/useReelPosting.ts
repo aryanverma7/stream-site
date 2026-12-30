@@ -114,6 +114,7 @@ export function useReelPosting(hub: ReelsHub, active: boolean, place: string) {
   const [statsFailed, setStatsFailed] = useState(false);
   const [drafts, setDrafts] = useState<Drafts>(NONE);
   const [titleState, setTitleState] = useState<Record<string, { saving?: true; saved?: true; error?: string }>>({});
+  const onlyHere = useRef(false); // the last write found no room: memory is the only copy
   const draftsRef = useRef<Drafts>(NONE); // the truth for async work; the state is what is drawn
   const asks = useRef(0);
   const statsAsks = useRef(0);
@@ -191,18 +192,29 @@ export function useReelPosting(hub: ReelsHub, active: boolean, place: string) {
   useEffect(() => {
     if (!username) return;
     void Promise.resolve().then(() => {
+      onlyHere.current = false;
       draftsRef.current = readDrafts(username);
       setDrafts(draftsRef.current);
     });
+    const follow = (e: StorageEvent) => {
+      if ((e.key !== null && e.key !== draftKey(username)) || onlyHere.current) return;
+      draftsRef.current = readDrafts(username);
+      setDrafts(draftsRef.current);
+    };
+    window.addEventListener("storage", follow);
+    return () => window.removeEventListener("storage", follow);
   }, [username]);
-  const keep = (d: Drafts) => {
+  /** Changes what is stored now, not what this tab last saw, so another tab's words are never dropped. */
+  const keep = (how: (d: Drafts) => Drafts) => {
+    const d = how(onlyHere.current ? draftsRef.current : readDrafts(username!));
     draftsRef.current = d;
     setDrafts(d);
     try {
       if (d.texts || Object.keys(d.titles).length) localStorage.setItem(draftKey(username!), JSON.stringify(d));
       else localStorage.removeItem(draftKey(username!));
+      onlyHere.current = false;
     } catch {
-      /* no storage: in memory for this page */
+      onlyHere.current = true; // no storage: in memory for this page
     }
   };
 
@@ -241,7 +253,7 @@ export function useReelPosting(hub: ReelsHub, active: boolean, place: string) {
     titleState,
     typeTitle: (key: string, title: string) => {
       setTitleState((s) => ({ ...s, [key]: {} }));
-      keep({ ...draftsRef.current, titles: { ...draftsRef.current.titles, [key]: title } });
+      keep((d) => ({ ...d, titles: { ...d.titles, [key]: title } }));
     },
     /** Saves the title typed for a reel; it stays on this device until the backend has it. Null when nothing was saved. */
     saveTitle: async (key: string): Promise<PostingReel | null> => {
@@ -252,7 +264,7 @@ export function useReelPosting(hub: ReelsHub, active: boolean, place: string) {
       try {
         const got = await patchReel(key, { title: typed.trim() });
         const same = draftsRef.current.titles[key] === typed; // else more was typed meanwhile, and that is still to be saved
-        if (same) keep({ ...draftsRef.current, titles: without(draftsRef.current.titles, key) });
+        if (same) keep((d) => (d.titles[key] === typed ? { ...d, titles: without(d.titles, key) } : d));
         setTitleState((s) => ({ ...s, [key]: same ? { saved: true } : {} }));
         return got;
       } catch (e) {
@@ -262,11 +274,11 @@ export function useReelPosting(hub: ReelsHub, active: boolean, place: string) {
         saving.current.delete(key);
       }
     },
-    typeTexts: (texts: TextsDraft | null) => keep({ ...draftsRef.current, texts }),
+    typeTexts: (texts: TextsDraft | null) => keep((d) => ({ ...d, texts })),
     saveTexts: async (texts: TextsDraft) => {
       const hashtags = Object.fromEntries(Object.entries(texts.hashtags).map(([game, tags]) => [game, parseTags(tags)]));
       await change(reelsApi<Texts>("/posting/texts", { description: texts.description.trim(), hashtags, default_hashtags: parseTags(texts.default_hashtags) }), (d, got) => ({ ...d, texts: got }));
-      if (draftsRef.current.texts === texts) keep({ ...draftsRef.current, texts: null });
+      keep((d) => (JSON.stringify(d.texts) === JSON.stringify(texts) ? { ...d, texts: null } : d));
     },
     patchReel,
     enable: (enabled: boolean) => change(reelsApi<{ enabled: boolean }>("/posting/enabled", { enabled }), (d, got) => ({ ...d, enabled: got.enabled })),
