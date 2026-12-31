@@ -12,12 +12,16 @@ export type Cover = { s: number; x: number; by: "antigravity" | "owner"; url: st
 export type Missing = "release" | "approval" | "title" | "cover" | "file" | "comments" | "held";
 export type PostingReel = {
   key: string;
-  /** The pipeline's title; `title` is the owner's for the post, "" while there is none. */
+  /** What the pipeline calls the reel; `title` is what it is posted with, "" while there is none. */
   name: string;
   title: string;
+  /** The two `title` comes from: the owner's own, else the suggestion. An older backend sends neither, and there every title is the owner's. */
+  own_title?: string;
+  suggested_title?: string;
   game: string;
   version: number;
   duration_s: number;
+  created_at?: number;
   ai_made: boolean;
   held: boolean;
   cover: Cover | null;
@@ -46,12 +50,15 @@ export type PlatformPost = {
 };
 export type Shot = { id: string; platform: Platform; url: string; read_from_screenshot: Record<string, unknown> | null };
 export type Post = { id: number; key: string; name: string; game: string; slot_at: number; platforms: Partial<Record<Platform, PlatformPost>>; screenshots?: Shot[] };
+/** What the platform said about the login at `checked_at` (null: never asked). `ok` null: it gave no answer, which is not a lost login. An older backend sends neither. */
+export type Account = { connected: boolean; name: string | null; ok?: boolean | null; checked_at?: number | null };
+export type Check = { ok: boolean | null; name: string | null; checked_at: number; error: string | null };
 export type Posting = {
   enabled: boolean;
   connected: boolean;
   left: number;
   titled: number;
-  accounts: Record<Platform, { connected: boolean; name: string | null }>;
+  accounts: Record<Platform, Account>;
   schedule: Slot[];
   texts: Texts;
   reels: PostingReel[];
@@ -68,6 +75,8 @@ export function titleProblem(title: string): string | null {
   if (t.length > TITLE_MAX) return `Too long by ${t.length - TITLE_MAX}.`;
   return /[<>]/.test(t) ? "YouTube takes no < or >." : null;
 }
+export type Origin = "suggested" | "own" | "none";
+export const originOf = (r: PostingReel): Origin => (!r.title ? "none" : r.own_title === "" ? "suggested" : "own");
 /** "#a, b #a" as a list: no #, no repeats. */
 export const parseTags = (text: string) => {
   const seen = new Set<string>();
@@ -113,7 +122,7 @@ export function useReelPosting(hub: ReelsHub, active: boolean, place: string) {
   const [failed, setFailed] = useState(false);
   const [statsFailed, setStatsFailed] = useState(false);
   const [drafts, setDrafts] = useState<Drafts>(NONE);
-  const [titleState, setTitleState] = useState<Record<string, { saving?: true; saved?: true; error?: string }>>({});
+  const [titleState, setTitleState] = useState<Record<string, { saving?: true; saved?: true; error?: string; back?: true }>>({});
   const onlyHere = useRef(false); // the last write found no room: memory is the only copy
   const [unstored, setUnstored] = useState(false); // the same, for the screen
   const owns = useRef<string | null>(null); // whose drafts are in memory
@@ -245,6 +254,24 @@ export function useReelPosting(hub: ReelsHub, active: boolean, place: string) {
   };
   const patchReel = (key: string, body: Partial<Pick<PostingReel, "title" | "ai_made" | "held">>) =>
     change(reelsApi<PostingReel>(`/${key}/posting`, body, "PATCH"), (d, got) => ({ ...d, reels: d.reels.map((r) => (r.key === key ? got : r)) }));
+  /** `typed`: what stands in the box unsaved. It goes once the backend has the title, unless more was typed meanwhile: that is still to be saved. */
+  const putTitle = async (key: string, title: string, typed: string | undefined, back?: true): Promise<PostingReel | null> => {
+    if (saving.current.has(key)) return null;
+    saving.current.add(key);
+    setTitleState((s) => ({ ...s, [key]: { saving: true, back } }));
+    try {
+      const got = await patchReel(key, { title });
+      const same = draftsRef.current.titles[key] === typed;
+      if (same && typed !== undefined) keep((d) => (d.titles[key] === typed ? { ...d, titles: without(d.titles, key) } : d));
+      setTitleState((s) => ({ ...s, [key]: same ? { saved: true } : {} }));
+      return got;
+    } catch (e) {
+      setTitleState((s) => ({ ...s, [key]: { error: sayError(e) } }));
+      return null;
+    } finally {
+      saving.current.delete(key);
+    }
+  };
   const putPost = (id: number, how: (p: Post) => Post) => {
     setData((d) => (d && d !== "old" ? { ...d, posts: d.posts.map((p) => (p.id === id ? how(p) : p)) } : d));
     setStats((all) => all?.map((p) => (p.id === id ? how(p) : p)) ?? all);
@@ -272,22 +299,10 @@ export function useReelPosting(hub: ReelsHub, active: boolean, place: string) {
     /** Saves the title typed for a reel; it stays on this device until the backend has it. Null when nothing was saved. */
     saveTitle: async (key: string): Promise<PostingReel | null> => {
       const typed = draftsRef.current.titles[key];
-      if (typed === undefined || titleProblem(typed) || saving.current.has(key)) return null;
-      saving.current.add(key);
-      setTitleState((s) => ({ ...s, [key]: { saving: true } }));
-      try {
-        const got = await patchReel(key, { title: typed.trim() });
-        const same = draftsRef.current.titles[key] === typed; // else more was typed meanwhile, and that is still to be saved
-        if (same) keep((d) => (d.titles[key] === typed ? { ...d, titles: without(d.titles, key) } : d));
-        setTitleState((s) => ({ ...s, [key]: same ? { saved: true } : {} }));
-        return got;
-      } catch (e) {
-        setTitleState((s) => ({ ...s, [key]: { error: sayError(e) } }));
-        return null;
-      } finally {
-        saving.current.delete(key);
-      }
+      return typed === undefined || titleProblem(typed) ? null : putTitle(key, typed.trim(), typed);
     },
+    /** Back to the suggestion. When that fails, the owner's words are still in the box. */
+    dropTitle: (key: string) => putTitle(key, "", draftsRef.current.titles[key], true),
     typeTexts: (texts: TextsDraft | null) => keep((d) => ({ ...d, texts })),
     saveTexts: async (texts: TextsDraft) => {
       const hashtags = Object.fromEntries(Object.entries(texts.hashtags).map(([game, tags]) => [game, parseTags(tags)]));
@@ -296,6 +311,12 @@ export function useReelPosting(hub: ReelsHub, active: boolean, place: string) {
     },
     patchReel,
     enable: (enabled: boolean) => change(reelsApi<{ enabled: boolean }>("/posting/enabled", { enabled }), (d, got) => ({ ...d, enabled: got.enabled })),
+    /** Asks the platform now whether the login works. Nothing is posted. */
+    checkAccount: (id: Platform) =>
+      change(reelsApi<Check>(`/posting/accounts/${id}/check`, {}, "POST"), (d, got) => ({
+        ...d,
+        accounts: { ...d.accounts, [id]: { ...d.accounts[id], ok: got.ok, checked_at: got.checked_at, name: got.name ?? d.accounts[id].name } },
+      })),
     saveCover: async (r: PostingReel, s: number, x: number, jpeg: Blob) =>
       (
         await change(reelsApi<{ cover: Cover }>(`/${r.key}/versions/${r.version}/cover?s=${s}&x=${x}`, jpeg, "PUT"), (d, { cover }) => ({

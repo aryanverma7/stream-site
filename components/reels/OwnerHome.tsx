@@ -1,12 +1,12 @@
 "use client";
 
 import { Fragment, useEffect, useState, type ReactNode } from "react";
+import { arrange, useView, type About } from "@/lib/reelFinder";
 import { friendsHash, reelHash, reelsApi, type Home, type HomeRow, type HomeTab, type Person, type Stage, type Waiting } from "@/lib/useReels";
+import { Finder, shownOf, type Choice } from "./Finder";
 import { Game, Glyph, STAGE_WORD, Tabs, day, langOf, panelProps, two } from "./Parts";
 
 const STAGES = Object.keys(STAGE_WORD) as Stage[];
-const SORTS = { newest: "Newest", average: "Best average" };
-type Sort = keyof typeof SORTS;
 const AT_ONCE = 3;
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
@@ -52,7 +52,7 @@ const waitingItem = (w: Waiting, game?: string): Item => ({
   end: `V${w.version} / ${day(w.uploaded_at)}`,
 });
 
-function Todo({ home }: { home: Home }) {
+function Todo({ home, posts }: { home: Home; posts?: boolean }) {
   const { waiting_review: waiting, approved_not_shown: approved, new_ratings: ratings } = home;
   const items = (list: Waiting[]) => list.map((w) => waitingItem(w, home.reels.find((r) => r.key === w.key)?.game));
   const main = waiting[0] ?? approved[0];
@@ -87,6 +87,11 @@ function Todo({ home }: { home: Home }) {
           </a>
         )}
       </div>
+      {posts && (
+        <a className="rr-link rr-alone" href="#/posting/titles">
+          Titles and schedule
+        </a>
+      )}
       {empty.length < queues.length && (
         <div className="rr-queues">
           {queues.filter((q) => q.items.length).map((q) => (
@@ -137,17 +142,15 @@ function Row({ r, n }: { r: HomeRow; n: number }) {
   );
 }
 
-function Reels({ reels }: { reels: HomeRow[] }) {
-  const [filter, setFilter] = useState<Stage | "all">("all");
-  const [sort, setSort] = useState<Sort>("newest");
-  const count = (s: Stage | "all") => (s === "all" ? reels.length : reels.filter((r) => r.stage === s).length);
-  const word = (s: Stage | "all") => (s === "all" ? "All" : STAGE_WORD[s]);
-  const filters = ["all", ...STAGES] as const;
-  const shown = count(filter) ? filter : "all";
-  const rows = reels
+function Reels({ reels, titles }: { reels: HomeRow[]; titles?: Map<string, string> }) {
+  const [kept, setView] = useView("home");
+  const about = (r: HomeRow): About => ({ name: r.title, also: [titles?.get(r.key)], game: r.game, at: r.uploaded_at, average: r.friends?.average, mine: r.my_score });
+  const show: Choice[] = [{ id: "all", word: "All", n: reels.length }, ...STAGES.map((s) => ({ id: s, word: STAGE_WORD[s], n: reels.filter((r) => r.stage === s).length }))];
+  const view = { ...kept, show: shownOf(show, kept.show) };
+  const inLine = reels
     .map((r, i) => ({ r, n: i + 1 })) // the number stays the reel's own
-    .filter(({ r }) => shown === "all" || r.stage === shown)
-    .sort((a, b) => (sort === "average" ? (b.r.friends?.average ?? -1) - (a.r.friends?.average ?? -1) : 0) || b.r.uploaded_at - a.r.uploaded_at);
+    .sort((a, b) => b.r.uploaded_at - a.r.uploaded_at);
+  const rows = arrange(inLine, ({ r }) => about(r), view).filter(({ r }) => view.show === "all" || r.stage === view.show);
   return (
     <>
       <h1 tabIndex={-1}>{plural(reels.length, "reel")}</h1>
@@ -155,45 +158,7 @@ function Reels({ reels }: { reels: HomeRow[] }) {
         <p>No reels yet. They show up here when the pipeline uploads one.</p>
       ) : (
         <>
-          {/* the same two choices twice: pickers where it is narrow, a bar where there is room (the CSS shows one) */}
-          <div className="rr-picks">
-            <label>
-              <span className="rr-k">Show</span>
-              <select value={shown} onChange={(e) => setFilter(e.target.value as Stage | "all")}>
-                {filters.map((s) => (
-                  <option key={s} value={s} disabled={!count(s)}>
-                    {word(s)} ({count(s)})
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              <span className="rr-k">Sort by</span>
-              <select value={sort} onChange={(e) => setSort(e.target.value as Sort)}>
-                {Object.entries(SORTS).map(([s, name]) => (
-                  <option key={s} value={s}>
-                    {name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-          <div className="rr-tools">
-            <div role="group" aria-label="Show" className="rr-filter">
-              {filters.map((s) => (
-                <button key={s} type="button" data-state={s} aria-pressed={shown === s} disabled={!count(s)} onClick={() => setFilter(s)}>
-                  {word(s)} <b>{count(s)}</b>
-                </button>
-              ))}
-            </div>
-            <div role="group" aria-label="Sort by" className="rr-filter">
-              {Object.entries(SORTS).map(([s, name]) => (
-                <button key={s} type="button" aria-pressed={sort === s} onClick={() => setSort(s as Sort)}>
-                  {name}
-                </button>
-              ))}
-            </div>
-          </div>
+          <Finder view={view} set={setView} all={reels.map(about)} found={rows.length} first="Newest" show={show} />
           <ul className="rr-rows">
             {rows.map(({ r, n }) => (
               <Row key={r.key} r={r} n={n} />
@@ -274,8 +239,8 @@ function Friends({ people, reels }: { people: Person[]; reels: HomeRow[] }) {
   );
 }
 
-/** The owner's first screen, one thing at a time: what needs them now, every reel, who votes. */
-export function OwnerHome({ home, tab }: { home: Home; tab: HomeTab }) {
+/** The owner's first screen, one thing at a time: what needs them now, every reel, who votes. `posts`: the backend posts reels; `titles`: what each is posted as, to find it by. */
+export function OwnerHome({ home, tab, posts, titles }: { home: Home; tab: HomeTab; posts?: boolean; titles?: Map<string, string> }) {
   const { waiting_review: waiting, approved_not_shown: approved, new_ratings: ratings, seen_up_to: seen, reels, people } = home;
 
   // Seen only once they were really on screen; the hub keeps listing them until the page is reloaded.
@@ -310,11 +275,11 @@ export function OwnerHome({ home, tab }: { home: Home; tab: HomeTab }) {
         ]}
       />
       <div className="rr-page" {...panelProps(tab)}>
-        {tab === "todo" && <Todo home={home} />}
+        {tab === "todo" && <Todo home={home} posts={posts} />}
         {tab === "friends" && <Friends people={people} reels={reels} />}
         {/* kept while hidden, so a filter is still set on the way back; last, so the first heading is the one on screen */}
         <div className="rr-panel-in" hidden={tab !== "reels"}>
-          <Reels reels={reels} />
+          <Reels reels={reels} titles={titles} />
         </div>
       </div>
     </main>

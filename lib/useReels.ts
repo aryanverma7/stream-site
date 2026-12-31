@@ -59,6 +59,8 @@ export type ReelRow = {
   average: number | null;
   my_score: number | null;
   status: "to_do" | "new_version" | "done";
+  /** When this version was shown to the friends. An older backend leaves it out; null (the admin only) is not shown yet. */
+  released_at?: number | null;
 };
 export type Me = { state: "signed_out" | "not_listed" | "reviewer" | "admin"; username: string | null };
 
@@ -84,12 +86,14 @@ export type ReelTab = "review" | "friends" | "posting";
 export type Route =
   | { view: "next" | "list" | "overview" }
   | { view: "home"; tab: HomeTab }
-  | { view: "posting"; tab: PostingTab }
+  | { view: "posting"; tab: PostingTab; key?: string }
   | { view: "reel"; key: string; version?: number; vs?: number; friends?: true; posting?: true };
 
 export function parseHash(hash: string): Route {
   const reel = hash.match(/^#\/r\/([\w-]+)(?:\/v(\d+)(?:-v(\d+))?)?(?:\/(friends|posting))?$/);
   if (reel) return { view: "reel", key: reel[1], ...(reel[2] && { version: Number(reel[2]) }), ...(reel[3] && { vs: Number(reel[3]) }), ...(reel[4] && { [reel[4]]: true }) };
+  const title = hash.match(/^#\/posting\/titles\/([\w-]+)$/);
+  if (title) return { view: "posting", tab: "titles", key: title[1] };
   const posting = hash.match(/^#\/posting(?:\/(titles|texts|posted))?$/);
   if (posting) return { view: "posting", tab: (posting[1] as PostingTab | undefined) ?? "schedule" };
   if (hash === "#/home/reels") return { view: "home", tab: "reels" };
@@ -105,6 +109,8 @@ export const reelHash = (key: string, version?: number, vs?: number) => `#/r/${k
 export const friendsHash = (key: string, version?: number) => `${reelHash(key, version)}/friends`;
 /** The owner's Posting tab of a reel; once it is posted, its statistics. */
 export const postingHash = (key: string, version?: number) => `${reelHash(key, version)}/posting`;
+/** The box with one reel's title, among all the others. */
+export const titleHash = (key: string) => `#/posting/titles/${key}`;
 /** GitHub sign-in that comes back to the same place. */
 export const loginHref = () => `/auth/login?next=${encodeURIComponent("/reels" + (typeof window === "undefined" ? "" : window.location.hash))}`;
 
@@ -328,7 +334,7 @@ export function useReels(openKey: string | null) {
           return { ...all, [key]: { ...reel, versions: reel.versions.map((v) => (v.version === version ? saved : v)) } };
         });
         setReels(
-          (rows) => rows?.map((r) => (r.key === key && r.version === version ? { ...r, status: "done", my_score: saved.mine?.score ?? null, rated: saved.rated, total: saved.total } : r)) ?? rows,
+          (rows) => rows?.map((r) => (r.key === key && r.version === version ? { ...r, status: "done", my_score: saved.mine?.score ?? null, average: saved.average, rated: saved.rated, total: saved.total } : r)) ?? rows,
         );
         setUnreachable(false);
       } catch (e) {

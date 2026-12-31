@@ -22,6 +22,7 @@ export const REELS: ReelRow[] = Array.from({ length: 6 }, (_, i) => ({
   average: null,
   my_score: null,
   status: i < 5 ? "to_do" : "done",
+  released_at: 1,
 }));
 const FRIENDS = Array.from({ length: 5 }, (_, i) => `Friend ${i}`);
 const homeRow =(i: number): HomeRow => ({
@@ -52,10 +53,10 @@ export const POSTING: Posting = {
   connected: true,
   left: 8,
   titled: 6,
-  accounts: { youtube: { connected: true, name: "A channel" }, instagram: { connected: true, name: "An account" } },
+  accounts: { youtube: { connected: true, name: "A channel", ok: null, checked_at: null }, instagram: { connected: true, name: "An account", ok: null, checked_at: null } },
   schedule: Array.from({ length: 6 }, (_, i) => ({ at: 1e9 + (i >> 1) * 86400 + (i % 2) * 28800, key: `${i}`, title: TITLE, game: "valorant", youtube_title: null })),
   texts: { description: "", hashtags: { valorant: [], deadlock: [] }, default_hashtags: [] },
-  reels: Array.from({ length: 6 }, (_, i) => ({ key: `${i}`, name: TITLE, title: "", game: "valorant", version: 1, duration_s: 30, ai_made: false, held: false, cover: null, file: null, good_to_go: true, missing: ["title" as const], ready: false })),
+  reels: Array.from({ length: 6 }, (_, i) => ({ key: `${i}`, name: TITLE, title: "", own_title: "", suggested_title: "", game: "valorant", version: 1, duration_s: 30, ai_made: false, held: false, cover: null, file: null, good_to_go: true, missing: ["title" as const], ready: false })),
   posts: [],
 };
 

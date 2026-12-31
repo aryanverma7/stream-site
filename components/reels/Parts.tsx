@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, type SyntheticEvent } from "react";
+import { Kept } from "@/lib/reelFinder";
 import { formatTime } from "@/lib/timecode";
 import { gameName, type ReelRow, type Stage, type Version } from "@/lib/useReels";
 
@@ -13,6 +14,8 @@ const GLYPHS = {
   gauge: "M2 18a10 10 0 0 1 20 0zM12 18l5-7M12 4v3M5 7.500l2 2M2 21.500h20",
   others: "M2 2v20h20M6 7h13M6 12h8M6 17h11M16.500 10v4",
   arrow: "M2 12h19M14 5l7 7-7 7",
+  find: "M3 3h13v13H3zM16 16l6 6",
+  knobs: "M2 7h9M17 7h5M11 4h6v6h-6zM2 17h3M11 17h11M5 14h6v6H5z",
   plus: "M12 3v18M3 12h18",
   cross: "M5 5l14 14M19 5L5 19",
   play: "M6 3v18l14-9z",
@@ -193,7 +196,7 @@ export function Waiting({ label, children }: { label: string; children: ReactNod
         {label}
       </p>
       <div className="rr-wait rr-bones" aria-hidden inert>
-        {children}
+        <Kept.Provider value={null}>{children}</Kept.Provider>
       </div>
     </>
   );

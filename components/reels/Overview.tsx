@@ -2,20 +2,23 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { BusyButton } from "@/components/BusyButton";
+import { arrange, useView, type About } from "@/lib/reelFinder";
 import { formatTime } from "@/lib/timecode";
 import { reelHash, reelsApi, type Rating } from "@/lib/useReels";
+import { Finder } from "./Finder";
 import { Glyph, Rule, Waiting, langOf, two, type State } from "./Parts";
 import { RATINGS, TITLE } from "./Placeholders";
 import { Sheet } from "./Ratings";
 
-type OverviewVersion = { version: number; duration_s: number; what_changed: string; rated: number; total: number; average: number | null; ratings: Rating[] };
-type OverviewReel = { key: string; title: string; type: string; open: boolean; not_rated: string[]; versions: OverviewVersion[] };
+type OverviewVersion = { version: number; duration_s: number; uploaded_at?: number; what_changed: string; rated: number; total: number; average: number | null; ratings: Rating[] };
+type OverviewReel = { key: string; title: string; type: string; game?: string; open: boolean; not_rated: string[]; versions: OverviewVersion[] };
 
 /** What the bars are drawn from while the real ones load. */
 const STAND_IN: OverviewReel[] = ["a", "b"].map((key) => ({
   key,
   title: TITLE,
   type: "clutch",
+  game: "valorant",
   open: true,
   not_rated: ["Somebody"],
   versions: [{ version: 1, duration_s: 30, what_changed: "", rated: 3, total: 5, average: 7, ratings: RATINGS }],
@@ -52,7 +55,12 @@ export function Overview() {
   );
 }
 
+const about = (r: OverviewReel): About => ({ name: r.title, game: r.game, at: r.versions[0]?.uploaded_at, length: r.versions[0]?.duration_s, average: r.versions[0]?.average });
+
 function Modules({ reels, error, load }: { reels: OverviewReel[] | null; error: string | null; load: () => Promise<void> }) {
+  const [view, setView] = useView("overview");
+  const numbered = (reels ?? []).map((r, i) => ({ r, n: i + 1 }));
+  const rows = arrange(numbered, ({ r }) => about(r), view);
   return (
     <main className="rr-page">
       <div className="rr-head">
@@ -67,15 +75,16 @@ function Modules({ reels, error, load }: { reels: OverviewReel[] | null; error: 
         </p>
       )}
       {reels?.length === 0 && <p>No reels yet. They show up here when the pipeline uploads one.</p>}
-      {!!reels?.length && <Rule title="What everyone said" label={`Reels // ${two(reels.length)}`} />}
-      {reels?.map((r, i) => {
+      {!!reels?.length && <Finder view={view} set={setView} all={reels.map(about)} found={rows.length} first="By number" />}
+      {!!rows.length && <Rule title="What everyone said" label={`Reels // ${two(rows.length)}`} />}
+      {rows.map(({ r, n }) => {
         const [latest, ...older] = r.versions;
         const missing = r.not_rated.length;
         const state: State = !r.open ? "closed" : missing ? "to_do" : "done";
         return (
           <section key={r.key} className="rr-module" data-state={state} aria-label={r.title}>
             <p className="rr-strip">
-              <b>{two(i + 1)}</b>
+              <b>{two(n)}</b>
               <Glyph name={state} />
               {!r.open ? "Closed" : missing ? `Waiting for ${missing}` : "Everyone rated"}
               {latest && <span className="rr-strip-end">Version {latest.version}</span>}

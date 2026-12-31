@@ -5,7 +5,7 @@ import { BusyButton } from "@/components/BusyButton";
 import { drawCover, COVER_H, COVER_W, grabFrame, jpegOf } from "@/lib/reelCover";
 import { formatTime, parseTime } from "@/lib/timecode";
 import { sayError } from "@/lib/useReelOwner";
-import { TITLE_MAX, clock, dayName, needsOwner, postOf, titleProblem, type Cover, type Missing, type PostingReel, type ReelPosting } from "@/lib/useReelPosting";
+import { TITLE_MAX, clock, dayName, needsOwner, originOf, postOf, titleProblem, type Cover, type Missing, type PostingReel, type ReelPosting } from "@/lib/useReelPosting";
 import { postingHash, reelHash, reelsApi, type ReelsHub, type Version } from "@/lib/useReels";
 import { Glyph, Rule, langOf } from "./Parts";
 import { ReelStats } from "./ReelStats";
@@ -44,13 +44,15 @@ export function MissingList({ r, links }: { r: PostingReel; links?: boolean }) {
   );
 }
 
-/** The owner's title of one reel. Enter saves, and `onSaved` may go on to the next one. */
+/** The title one reel is posted with: the owner's own, else the suggestion. Enter saves, and `onEnter` may go on to the next one. */
 export function TitleField({ r, posting, onEnter }: { r: PostingReel; posting: ReelPosting; onEnter?: () => void }) {
   const typed = posting.drafts.titles[r.key];
-  const { saving, saved, error } = posting.titleState[r.key] ?? {};
-  const text = typed ?? r.title;
+  const { saving, saved, error, back } = posting.titleState[r.key] ?? {};
+  const text = back ? (r.suggested_title ?? "") : (typed ?? r.title);
   const problem = titleProblem(text);
-  const dirty = typed !== undefined && typed.trim() !== r.title;
+  const dirty = !back && typed !== undefined && typed.trim() !== r.title;
+  const old = r.own_title === undefined; // a backend without suggestions
+  const origin = old || dirty || back ? "none" : originOf(r);
   const id = `title-${r.key}`;
   const save = () => {
     if (problem) return;
@@ -92,8 +94,20 @@ export function TitleField({ r, posting, onEnter }: { r: PostingReel; posting: R
       />
       <div className="rr-titling-end">
         <p id={`${id}-say`} role="status" className="rr-hint" data-wrong={!!(problem || error) || undefined}>
-          {problem ?? (error ? `Not saved. ${error}` : saving ? "Saving" : dirty ? "Not saved yet" : saved || r.title ? "Saved" : "")}
+          {origin !== "none" && (
+            <>
+              <span className="rr-origin" data-origin={origin}>
+                {origin === "own" ? "Yours" : "Suggested, change it if you like"}
+              </span>{" "}
+            </>
+          )}
+          {problem ?? (error ? `Not saved. ${error}` : saving ? "Saving" : dirty ? (!text.trim() && r.suggested_title ? "Save it empty to use the suggestion" : "Not saved yet") : saved || (old && r.title) ? "Saved" : "")}
         </p>
+        {!!r.own_title && !!r.suggested_title && r.own_title !== r.suggested_title && !back && (
+          <button type="button" className="rr-ghost rr-back" aria-disabled={saving} onClick={() => void posting.dropTitle(r.key)}>
+            Use the suggestion
+          </button>
+        )}
         {dirty && !problem && (
           <button type="submit" className="rr-ghost rr-strong" aria-disabled={saving}>
             Save title

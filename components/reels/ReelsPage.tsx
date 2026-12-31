@@ -2,15 +2,17 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { BusyButton } from "@/components/BusyButton";
+import { Kept, arrange, useView, type About, type View } from "@/lib/reelFinder";
 import { formatTime } from "@/lib/timecode";
 import { draftId, hasSavedText, leftToRate, loginHref, nextReel, reelHash, useOnline, useReelRoute, useReels, type ReelRow, type ReelsHub } from "@/lib/useReels";
-import { needsOwner, useReelPosting } from "@/lib/useReelPosting";
+import { PLATFORM_IDS, needsOwner, useReelPosting } from "@/lib/useReelPosting";
 import { unsentId, useReelOwner, type ReelOwner, type Unsent } from "@/lib/useReelOwner";
 import { CompareReel } from "./CompareReel";
+import { Finder, shownOf, type Choice } from "./Finder";
 import { Overview } from "./Overview";
 import { OwnerHome } from "./OwnerHome";
 import { OwnerReel } from "./OwnerReel";
-import { Game, Glyph, Loader, Message, STATE_WORD, Waiting, langOf, stateOf, two, type State } from "./Parts";
+import { Game, Glyph, Loader, Message, STATE_WORD, Waiting, day, langOf, stateOf, two, type State } from "./Parts";
 import { PostingPage } from "./PostingPage";
 import { HOME, POSTING, REELS, ReelWaiting } from "./Placeholders";
 import { RateReel } from "./RateReel";
@@ -75,18 +77,17 @@ function NotListed({ username, refresh }: { username: string | null; refresh: ()
   );
 }
 
-type Filter = "all" | ReelRow["status"];
-const FILTERS: [Filter, string][] = [
-  ["all", "All"],
-  ["to_do", "To rate"],
-  ["new_version", "New version"],
-  ["done", "Rated"],
-];
+const FILTERS = ["to_do", "new_version", "done"] as const;
 const ORDER: State[] = ["to_do", "new_version", "done", "closed"];
 const ACTION: Record<State, string> = { to_do: "Rate it", new_version: "Rate the new version", done: "See the ratings", closed: "Open it" };
 
+/** Ratings are blind: what the others gave is neither shown nor sorted by before the caller has rated this version. */
+const averageOf = (r: ReelRow) => (r.status === "done" ? r.average : null);
+const about = (r: ReelRow): About => ({ name: r.title, game: r.game, at: r.released_at, length: r.duration_s, average: averageOf(r), mine: r.my_score });
+
 function Card({ r, n, unsent }: { r: ReelRow; n: number; unsent: boolean }) {
   const state = stateOf(r);
+  const average = averageOf(r);
   return (
     <li>
       <a href={reelHash(r.key)} className="rr-module rr-card" data-state={state}>
@@ -129,6 +130,18 @@ function Card({ r, n, unsent }: { r: ReelRow; n: number; unsent: boolean }) {
               {r.rated} of {r.total}
             </dd>
           </div>
+          {!!r.released_at && (
+            <div>
+              <dt>Added</dt>
+              <dd>{day(r.released_at)}</dd>
+            </div>
+          )}
+          {average !== null && (
+            <div>
+              <dt>Average</dt>
+              <dd>{average.toFixed(1)}</dd>
+            </div>
+          )}
         </dl>
         <div className="rr-card-go">
           {ACTION[state]}
@@ -139,15 +152,16 @@ function Card({ r, n, unsent }: { r: ReelRow; n: number; unsent: boolean }) {
   );
 }
 
-function List({ reels, drafts, filter, setFilter }: { reels: ReelRow[]; drafts: ReelsHub["drafts"]; filter: Filter; setFilter: (f: Filter) => void }) {
+function List({ reels, drafts }: { reels: ReelRow[]; drafts: ReelsHub["drafts"] }) {
+  const [kept, setView] = useView("list");
   const next = nextReel(reels);
-  const count = (f: Filter) => (f === "all" ? reels.length : reels.filter((r) => stateOf(r) === f).length);
   const useful = new Set(reels.map(stateOf)).size > 1; // all in one state: every filter would show the same
-  const shown = useful && count(filter) ? filter : "all";
-  const rows = reels
+  const show: Choice[] = useful ? [{ id: "all", word: "All", n: reels.length }, ...FILTERS.map((f) => ({ id: f, word: STATE_WORD[f], n: reels.filter((r) => stateOf(r) === f).length }))] : [];
+  const view: View = { ...kept, show: shownOf(show, kept.show) };
+  const inLine = reels
     .map((r, i) => ({ r, n: i + 1 })) // the number stays the reel's own, whatever is filtered
-    .filter(({ r }) => shown === "all" || stateOf(r) === shown)
     .sort((a, b) => ORDER.indexOf(stateOf(a.r)) - ORDER.indexOf(stateOf(b.r)));
+  const rows = arrange(inLine, ({ r }) => about(r), view).filter(({ r }) => view.show === "all" || stateOf(r) === view.show);
   return (
     <main className="rr-page">
       <div className="rr-head">
@@ -159,15 +173,7 @@ function List({ reels, drafts, filter, setFilter }: { reels: ReelRow[]; drafts: 
           </a>
         )}
       </div>
-      {useful && (
-        <div role="group" aria-label="Show" className="rr-filter">
-          {FILTERS.map(([f, word]) => (
-            <button key={f} type="button" aria-pressed={shown === f} disabled={!count(f)} onClick={() => setFilter(f)}>
-              {word} <b>{count(f)}</b>
-            </button>
-          ))}
-        </div>
-      )}
+      <Finder view={view} set={setView} all={reels.map(about)} found={rows.length} first="To rate first" show={show} />
       <ul className="rr-cards">
         {rows.map(({ r, n }) => (
           <Card key={r.key} r={r} n={n} unsent={!!drafts[draftId(r.key, r.version)]} />
@@ -239,7 +245,7 @@ export function ReelsPage() {
   const openKey = route.view === "reel" ? route.key : null;
   const hub = useReels(openKey);
   const online = useOnline();
-  const [filter, setFilter] = useState<Filter>("all");
+  const kept = useState<Record<string, View>>({});
   const { me, reels } = hub;
   const inside = me?.state === "reviewer" || me?.state === "admin";
   // An older backend has no home for the owner: then everything is as it was before there was one.
@@ -310,7 +316,7 @@ export function ReelsPage() {
   else if (me.state === "not_listed") body = <NotListed username={me.username} refresh={hub.refresh} />;
   else if (hub.ended && !(detail && detail !== "gone")) body = <SignedOut ended />;
   else if (isOwner && onPosting) {
-    if (posting && ownerHome) body = <PostingPage data={posting} posting={posts} tab={route.tab} known={new Set(ownerHome.reels.map((r) => r.key))} />;
+    if (posting && ownerHome) body = <PostingPage data={posting} posting={posts} tab={route.tab} titleKey={route.key} known={new Set(ownerHome.reels.map((r) => r.key))} />;
     else if (posts.failed || hub.unreachable)
       body = cannotReach;
     else
@@ -321,7 +327,9 @@ export function ReelsPage() {
       );
   } else if (isOwner && !openKey) {
     const tab = route.view === "home" ? route.tab : "todo";
-    if (ownerHome) body = <OwnerHome home={ownerHome} tab={tab} />;
+    const titles = new Map((posting?.posts ?? []).map((p) => [p.key, PLATFORM_IDS.map((x) => p.platforms[x]?.title ?? "").join(" ")]));
+    for (const r of posting?.reels ?? []) titles.set(r.key, r.title);
+    if (ownerHome) body = <OwnerHome home={ownerHome} tab={tab} posts={!!posting} titles={titles} />;
     else if (hub.unreachable) body = cannotReach;
     else
       body = (
@@ -359,7 +367,7 @@ export function ReelsPage() {
     else if (!landing)
       body = (
         <Waiting label="Loading the reels">
-          <List reels={REELS} drafts={{}} filter="all" setFilter={setFilter} />
+          <List reels={REELS} drafts={{}} />
         </Waiting>
       );
   } else if (reels.length === 0)
@@ -383,7 +391,7 @@ export function ReelsPage() {
         </a>
       </Message>
     );
-  else body = <List reels={reels} drafts={hub.drafts} filter={filter} setFilter={setFilter} />;
+  else body = <List reels={reels} drafts={hub.drafts} />;
 
   return (
     <div
@@ -450,7 +458,7 @@ export function ReelsPage() {
           <NotSent items={left} titles={new Map(ownerHome.reels.map((r) => [r.key, r.title]))} drop={owner.drop} />
         </section>
       )}
-      {body}
+      <Kept.Provider value={kept}>{body}</Kept.Provider>
       {/* the same two things, where a small screen has no room for them in the header */}
       {inside && body && !hub.ended && (
         <footer className="rr-foot">
