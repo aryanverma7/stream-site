@@ -285,7 +285,7 @@ function TextsTab({ data, posting }: P) {
   const tooMany = [now.default_hashtags, ...Object.values(now.hashtags)].some((t) => parseTags(t).length > TAGS_MAX);
   return (
     <>
-      <h1 tabIndex={-1}>Under every reel</h1>
+      <h1 tabIndex={-1}>Texts for every reel</h1>
       <div className="rr-texts">
         <label className="rr-tags">
           <span className="rr-titling-top">
@@ -293,7 +293,7 @@ function TextsTab({ data, posting }: P) {
             <span className="rr-k">{now.description.length}</span>
           </span>
           <textarea className="rr-input" rows={7} value={now.description} onChange={(e) => type({ description: e.target.value })} />
-          <span className="rr-hint">The same for every reel, on both platforms. The hashtags come after it.</span>
+          <span className="rr-hint">The same for every reel, on YouTube only. The hashtags go after the title on YouTube, and under the title on Instagram, below four dots.</span>
         </label>
         <section aria-label="Hashtags" className="rr-stack">
           <Rule title="Hashtags" label="By game" />

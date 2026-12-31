@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import type { Post, Posting, ReelPosting } from "@/lib/useReelPosting";
+import { useReelPosting, type Post, type Posting, type ReelPosting } from "@/lib/useReelPosting";
+import type { ReelsHub } from "@/lib/useReels";
 import { POSTING } from "./Placeholders";
 import { PostingPage, textsForm } from "./PostingPage";
 import { PlatformState, ReelStats, Retention } from "./ReelStats";
@@ -110,5 +111,34 @@ describe("PostingPage", () => {
   it("has one line of hashtags per game, whatever its capitals", () => {
     const form = textsForm({ description: "d", hashtags: { Valorant: ["a", "b"] }, default_hashtags: ["x"] }, ["valorant", "gta_6", "GTA_6", ""]);
     expect(form).toEqual({ description: "d", hashtags: { Valorant: "#a #b", GTA_6: "" }, default_hashtags: "#x" });
+  });
+  it("keeps the blank lines inside the description when it is shown, edited and saved", async () => {
+    const description = `Top${"\n".repeat(17)}Bottom`; // 16 blank lines
+    const data = { ...POSTING, texts: { description, hashtags: {}, default_hashtags: [] } };
+    const sent: string[] = [];
+    vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+      if (!url.endsWith("/posting/texts")) return new Response(JSON.stringify(sent[0] ? { ...data, texts: JSON.parse(sent[0]) } : data));
+      sent.push(String(init?.body));
+      return new Response(sent[0]);
+    });
+    const hub = { me: { state: "admin", username: "aryan" }, ended: false, refresh: vi.fn() } as unknown as ReelsHub;
+    function Live() {
+      const posting = useReelPosting(hub, true, "");
+      return posting.data && posting.data !== "old" ? <PostingPage data={posting.data} posting={posting} tab="texts" known={new Set()} /> : null;
+    }
+    try {
+      render(<Live />);
+      const box = await screen.findByRole("textbox", { name: /^Description/ });
+      expect(box).toHaveValue(description);
+      fireEvent.change(box, { target: { value: `${description}!` } });
+      expect(box).toHaveValue(`${description}!`);
+      fireEvent.click(screen.getByRole("button", { name: /Save/ }));
+      expect(await screen.findByText("Saved")).toBeInTheDocument();
+      expect(JSON.parse(sent[0]).description).toBe(`${description}!`);
+      expect(box).toHaveValue(`${description}!`);
+    } finally {
+      vi.unstubAllGlobals();
+      localStorage.clear();
+    }
   });
 });
