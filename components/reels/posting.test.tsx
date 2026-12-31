@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { Kept, PLAIN } from "@/lib/reelFinder";
 import { useReelPosting, type Post, type Posting, type ReelPosting } from "@/lib/useReelPosting";
 import type { ReelsHub } from "@/lib/useReels";
 import { OwnerHome } from "./OwnerHome";
@@ -182,6 +183,21 @@ describe("PostingPage", () => {
       rerender(<PostingPage data={all} posting={fake()} tab="titles" known={new Set()} />);
       expect(values()).toEqual(["Better", "New"]);
       expect(filters()).toEqual(["All 4", "Suggested 1", "Yours 3"]); // nothing is without a title: no filter for it
+    });
+    it("keeps a found card where it is when its title is saved, and shows the reel a link asks for whatever was searched", () => {
+      const at = (data: Posting, titleKey?: string) => <PostingPage data={data} posting={fake()} tab="titles" titleKey={titleKey} known={new Set()} />;
+      const kept = (data: Posting, titleKey?: string) => <Kept.Provider value={[views, vi.fn()]}>{at(data, titleKey)}</Kept.Provider>;
+      const views = { titles: { ...PLAIN, q: "funny" } };
+      const { rerender } = render(kept(mixed));
+      expect(values()).toEqual(["Funny soon"]);
+      rerender(kept({ ...mixed, reels: mixed.reels.map((r) => (r.key === "soon" ? reel("soon", "Better", "Funny soon") : r)) }));
+      expect(values()).toEqual(["Better"]);
+      cleanup();
+      Element.prototype.scrollIntoView = vi.fn();
+      render(kept(mixed, "late"));
+      expect(screen.getByDisplayValue("Mine")).toHaveFocus();
+      expect(values()).toHaveLength(4);
+      Reflect.deleteProperty(Element.prototype, "scrollIntoView");
     });
     it("works with a backend that knows no suggestions", () => {
       page({ ...mixed, reels: [reel("a", undefined, undefined), reel("b", undefined, undefined, "Mine")] }, "titles");

@@ -37,6 +37,8 @@ export type HomeRow = {
   game?: string;
   version: number;
   uploaded_at: number;
+  /** No backend sends it yet; with it the list can be sorted by length. */
+  duration_s?: number;
   stage: Stage;
   my_score: number | null;
   open_comments: number;
@@ -59,6 +61,8 @@ export type ReelRow = {
   average: number | null;
   my_score: number | null;
   status: "to_do" | "new_version" | "done";
+  /** When this version was shown to the friends. An older backend leaves it out; null (the admin only) is not shown yet. */
+  released_at?: number | null;
 };
 export type Me = { state: "signed_out" | "not_listed" | "reviewer" | "admin"; username: string | null };
 
@@ -332,7 +336,7 @@ export function useReels(openKey: string | null) {
           return { ...all, [key]: { ...reel, versions: reel.versions.map((v) => (v.version === version ? saved : v)) } };
         });
         setReels(
-          (rows) => rows?.map((r) => (r.key === key && r.version === version ? { ...r, status: "done", my_score: saved.mine?.score ?? null, rated: saved.rated, total: saved.total } : r)) ?? rows,
+          (rows) => rows?.map((r) => (r.key === key && r.version === version ? { ...r, status: "done", my_score: saved.mine?.score ?? null, average: saved.average, rated: saved.rated, total: saved.total } : r)) ?? rows,
         );
         setUnreachable(false);
       } catch (e) {

@@ -746,10 +746,11 @@ for (const [width, height] of SIZES) {
       await uncovered(page, "reels");
 
       const pick = async (what: string, choice: string) =>
-        width < 1000
+        width < 1000 || what === "Sort by"
           ? page.getByRole("combobox", { name: what }).selectOption({ label: choice })
           : page.getByRole("group", { name: what }).getByRole("button", { name: choice.replace(/[()]/g, "") }).click();
-      await expect(page.getByRole("combobox")).toHaveCount(width < 1000 ? 2 : 0);
+      if (width < 640) await page.getByRole("button", { name: /^Filter and sort/ }).click();
+      await expect(page.getByRole("combobox")).toHaveCount(width < 1000 ? 3 : 2);
       await pick("Sort by", "Best average");
       await expect(rows.first()).toContainText(/Clutch|flank|Old idea/);
       await expect(rows.last()).toContainText(/Ace|One versus|आखिरी/); // nobody voted
@@ -1987,6 +1988,148 @@ for (const [width, height] of [[360, 740], [768, 1024], [1440, 900]] as const)
     await expect(box(1)).toContainText("no longer allows posting");
     await expect(page.getByRole("link", { name: "Reconnect Instagram" })).toHaveAttribute("href", "/auth/instagram/login");
     await shot("lost");
+  });
+
+/** 60 reels in four games, one put up each day. The friend has rated every fifth; the others' average is higher the older a reel is. */
+const PLAYED = ["Valorant", "GTA 5", "R.E.P.O.", "Deadlock"];
+const DAY = 86400;
+const sixty = (rated: (i: number) => boolean) =>
+  Array.from({ length: 60 }, (_, i) =>
+    reel(i + 1, i === 13 ? "Café robbery goes wrong" : i === 8 ? HINDI : `Reel number ${i + 1}`, { game: PLAYED[i % 4], versions: [ownVer(1, { released_at: NOW - (60 - i) * DAY, verdict: "approved", ratings: [rating("bela", 10 - Math.floor(i / 7), "x"), ...(rated(i) ? [rating("asha", 5, "ok")] : [])] })] }),
+  );
+for (const [width, height] of [[360, 740], [768, 1024], [1440, 900]] as const)
+  test.describe(`search and sort ${width}x${height}`, () => {
+    test.use({ viewport: { width, height } });
+    const search = (page: Page) => page.getByRole("searchbox");
+    const unfold = async (page: Page) => {
+      const fold = page.getByRole("button", { name: /^Filter and sort/ });
+      if (width < 640) await fold.click();
+      else await expect(fold).toBeHidden();
+    };
+    const pick = (page: Page, what: string, label: string) => page.getByRole("combobox", { name: what }).selectOption({ label });
+    const shot = async (page: Page, name: string, whole = true) => {
+      await sound(page, name);
+      if (whole) await axe(page);
+      await page.evaluate(() => scrollTo(0, 0));
+      if (test.info().project.name === "chromium") await page.screenshot({ path: test.info().outputPath(`${name}.png`) });
+    };
+
+    test("a friend's list", async ({ page, hub }) => {
+      hub.reels = sixty((i) => i % 5 === 0);
+      const row = hub.row.bind(hub);
+      hub.row = (r) => ({ ...row(r), released_at: (r.versions[0] as OwnVer).released_at });
+      await open(page, hub, "#/list");
+      const cards = page.locator(".rr-card");
+      const titles = () => cards.locator("h2").allTextContents();
+      await expect(cards).toHaveCount(60);
+      await expect(cards.first(), "today's order: to rate first").toContainText("Reel number 2");
+      await expect(cards.first()).toContainText("Added");
+      if (width >= 768) {
+        const [a, b] = [(await page.locator(".rr-find").boundingBox())!, (await page.locator(".rr-knobs").boundingBox())!];
+        expect([a.y, a.height], "one row").toEqual([b.y, b.height]);
+      }
+      await shot(page, "finder-list");
+
+      await page.keyboard.press("/");
+      await expect(search(page)).toBeFocused();
+      await page.keyboard.type("GOES cafe gta");
+      await expect(cards).toHaveCount(1);
+      await expect(page.getByRole("status")).toHaveText("1 of 60");
+      await page.keyboard.press("Escape");
+      await expect(cards).toHaveCount(60);
+      await page.keyboard.type("repo");
+      await expect(cards).toHaveCount(15);
+      await page.getByRole("button", { name: "Clear the search" }).click();
+      await expect(search(page)).toBeFocused();
+      await expect(search(page)).toHaveValue("");
+
+      await unfold(page);
+      await expect(page.getByRole("combobox", { name: "Game" }).locator("option")).toHaveText(["All games", "Deadlock (15)", "GTA 5 (15)", "R.E.P.O. (15)", "Valorant (15)"]);
+      await pick(page, "Sort by", "Oldest");
+      expect((await titles())[0]).toBe("Reel number 1");
+      await pick(page, "Sort by", "Best average");
+      const byAverage = await titles();
+      expect(byAverage.slice(0, 2), "7.5 both, the newer first").toEqual(["Reel number 6", "Reel number 1"]);
+      expect(byAverage.slice(12, 15), "not rated: only by date, the newest first").toEqual(["Reel number 60", "Reel number 59", "Reel number 58"]);
+      await expect(cards.nth(0)).toContainText("Average");
+      await expect(cards.nth(12)).not.toContainText("Average");
+
+      await pick(page, "Game", "Valorant (15)");
+      await page.getByRole("group", { name: "Show" }).getByRole("button", { name: /^Rated/ }).click();
+      await expect(cards).toHaveCount(3);
+      await expect(page.getByRole("status")).toHaveText("3 of 60");
+      await shot(page, "finder-list-filtered");
+      await uncovered(page, "finder");
+      await cards.first().click();
+      await expect(page.locator("video")).toBeVisible();
+      await page.goBack();
+      await expect(cards, "kept on the way back").toHaveCount(3);
+      await expect(page.getByRole("combobox", { name: "Sort by", includeHidden: true })).toHaveValue("average");
+      await search(page).fill("nothing like it");
+      await expect(page.getByText("No reel matches")).toBeVisible();
+      await shot(page, "finder-list-none");
+      await page.getByRole("button", { name: "Show all 60" }).click();
+      await expect(cards).toHaveCount(60);
+      await expect(page.getByRole("search")).toBeFocused();
+    });
+
+    test("the owner's reels, titles, schedule and posts", async ({ page, post }) => {
+      post.reels = sixty(() => false);
+      post.toPost = Array.from({ length: 24 }, (_, i) => lacks(toPost(i + 1, i % 6 === 5 ? "" : `Posting title ${i + 1}`, { name: `Reel number ${i + 1}`, game: PLAYED[i % 4] })));
+      await open(page, post, "#/home/reels");
+      const rows = page.locator(".rr-row");
+      await expect(rows).toHaveCount(60);
+      await shot(page, "finder-home");
+      await search(page).fill("title 12 posting");
+      await expect(rows, "12 has no title").toHaveCount(0);
+      await search(page).fill("posting title 11");
+      await expect(rows).toHaveText([/Reel number 11/]);
+      await search(page).fill("number 3");
+      await expect(rows).toHaveCount(15);
+      await page.getByRole("tab", { name: /^To do/ }).click();
+      await page.getByRole("tab", { name: /^Reels/ }).click();
+      await expect(rows).toHaveCount(15);
+      await rows.first().click();
+      await expect(page.locator("video")).toBeVisible();
+      await page.goBack();
+      await expect(rows).toHaveCount(15);
+
+      await open(page, post, "#/posting/titles");
+      const boxes = page.getByRole("textbox", { name: "Title" });
+      await expect(boxes).toHaveCount(24);
+      await shot(page, "finder-titles");
+      await search(page).fill("posting title 1");
+      await expect(boxes).toHaveCount(10);
+      const third = boxes.nth(2);
+      const id = (await third.getAttribute("id"))!;
+      const at = await third.evaluate((e) => e.getBoundingClientRect().top + scrollY);
+      await third.fill("Something else");
+      await expect(boxes).toHaveCount(10);
+      await page.getByRole("button", { name: "Save title" }).click();
+      await expect.poll(() => post.sent.filter((s) => s.startsWith("PATCH")).length).toBe(1);
+      await expect(boxes).toHaveCount(10);
+      await expect(third).toHaveAttribute("id", id);
+      expect(Math.abs((await page.locator(`#${id}`).evaluate((e) => e.getBoundingClientRect().top + scrollY)) - at)).toBeLessThanOrEqual(1);
+
+      await page.getByRole("tab", { name: "Schedule" }).click();
+      const slots = page.locator(".rr-slot");
+      await expect(slots).toHaveCount(8);
+      await shot(page, "finder-schedule");
+      await pick(page, "Game", "R.E.P.O. (6)");
+      await expect(slots).toHaveCount(6);
+      await expect(page.getByRole("combobox")).toHaveCount(1);
+      await expect(slots.first()).toContainText("Posting title 3");
+      await page.getByRole("tab", { name: "Posted" }).click();
+      const posts = page.locator(".rr-post");
+      await expect(posts).toHaveCount(3);
+      await expect(posts.first(), "what needs a word first").toContainText("Old idea, new life");
+      await unfold(page);
+      await pick(page, "Sort by", "Oldest");
+      await expect(posts.first()).toContainText("A reel that was taken down");
+      await shot(page, "finder-posted");
+      await page.getByRole("tab", { name: "Titles" }).click();
+      await expect(search(page)).toHaveValue("posting title 1");
+    });
   });
 
 test("posting: a backend without it shows nothing of it, and one that does not answer says so", async ({ page, own, post }) => {

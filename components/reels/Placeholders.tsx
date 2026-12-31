@@ -22,6 +22,7 @@ export const REELS: ReelRow[] = Array.from({ length: 6 }, (_, i) => ({
   average: null,
   my_score: null,
   status: i < 5 ? "to_do" : "done",
+  released_at: 1,
 }));
 const FRIENDS = Array.from({ length: 5 }, (_, i) => `Friend ${i}`);
 const homeRow =(i: number): HomeRow => ({

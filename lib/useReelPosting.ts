@@ -21,6 +21,7 @@ export type PostingReel = {
   game: string;
   version: number;
   duration_s: number;
+  created_at?: number;
   ai_made: boolean;
   held: boolean;
   cover: Cover | null;

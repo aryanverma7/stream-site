@@ -2,10 +2,12 @@
 
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { BusyButton } from "@/components/BusyButton";
+import { PLAIN, arrange, useView, type About, type View } from "@/lib/reelFinder";
 import { useBusy } from "@/lib/useBusy";
 import { sayError } from "@/lib/useReelOwner";
 import { PLATFORMS, PLATFORM_IDS, TAGS_MAX, clock, dayName, needsOwner, originOf, parseTags, postOf, type Account, type Origin, type Platform, type Post, type Posting, type PostingReel, type ReelPosting, type Slot, type Texts, type TextsDraft } from "@/lib/useReelPosting";
 import { gameName, postingHash, titleHash, type PostingTab } from "@/lib/useReels";
+import { Finder } from "./Finder";
 import { Game, Glyph, Rule, Tabs, langOf, panelProps } from "./Parts";
 import { useKeyboardInset } from "./RateReel";
 import { CoverPic, MissingList, TitleField } from "./ReelPosting";
@@ -204,7 +206,12 @@ function Schedule({ data, posting }: P) {
   };
   const next = data.schedule[0];
   const ready = data.reels.filter((r) => r.ready).length;
-  const shown = data.schedule.slice(0, all ? undefined : SLOTS_AT_ONCE);
+  const [view, setView] = useView("schedule");
+  const about = (s: Slot): About => ({ name: s.title ?? "", also: [data.reels.find((r) => r.key === s.key)?.name], game: s.game });
+  const filled = data.schedule.filter((s) => s.key);
+  const found = arrange(filled, about, view);
+  const slots = found.length === filled.length ? data.schedule : found; // an empty slot has nothing to be found by
+  const shown = slots.slice(0, all ? undefined : SLOTS_AT_ONCE);
   const days = [...new Set(shown.map((s) => dayName(s.at)))];
   return (
     <>
@@ -254,6 +261,7 @@ function Schedule({ data, posting }: P) {
         <Rule title="Coming up" label="India time" />
         {!data.enabled && next?.key && <p className="rr-hint">This is what would go out. A slot that passes while posting is paused is skipped.</p>}
         {!next && <p>No slots.</p>}
+        <Finder view={view} set={setView} all={filled.map(about)} found={found.length} />
         <div className="rr-days">
         {days.map((d) => (
           <section key={d} aria-label={d} className="rr-day">
@@ -268,9 +276,9 @@ function Schedule({ data, posting }: P) {
           </section>
         ))}
         </div>
-        {shown.length < data.schedule.length && (
+        {shown.length < slots.length && (
           <button type="button" className="rr-ghost" onClick={() => setAll(true)}>
-            Show all {data.schedule.length}
+            Show all {slots.length}
           </button>
         )}
       </section>
@@ -285,20 +293,25 @@ const SHOW: Record<Show, string> = { all: "All", suggested: "Suggested", own: "Y
 /** Every reel not posted yet, the next one out first. Enter saves a title and goes to the next reel without one. `at`: the reel whose box the link asked for. */
 function Titles({ data, posting, at }: P & { at?: string }) {
   const slotOf = (key: string) => data.schedule.find((s) => s.key === key)?.at;
-  const has = (r: PostingReel, show: Show) => show === "all" || originOf(r) === show;
+  const has = (r: PostingReel, show: string) => show === "all" || originOf(r) === show;
+  const about = (r: PostingReel): About => ({ name: r.name, also: [r.title, posting.drafts.titles[r.key]], game: r.game, at: r.created_at, length: r.duration_s });
+  const matching = (view: View) => arrange(data.reels, about, view).filter((r) => has(r, view.show));
   const count = (show: Show) => data.reels.filter((r) => has(r, show)).length;
   // The order and the reels are those of the moment it was picked: a saved title changes both, and the list would jump under the typing.
-  const pick = (show: Show) => {
+  const pick = (view: View) => {
     const inLine = [...data.reels].sort((a, b) => (slotOf(a.key) ?? Infinity) - (slotOf(b.key) ?? Infinity) || Number(b.good_to_go) - Number(a.good_to_go));
-    return { show, order: inLine.map((r) => r.key), kept: new Set(inLine.filter((r) => has(r, show)).map((r) => r.key)) };
+    return { view, order: arrange(inLine, about, { ...view, q: "", game: "" }).map((r) => r.key), kept: new Set(matching(view).map((r) => r.key)) };
   };
-  const [picked, setPicked] = useState(() => pick("all"));
+  const [before, keepView] = useView("titles");
+  // the link asked for one reel: what was filtered before must not hide it
+  const [picked, setPicked] = useState(() => pick(at && !matching(before).some((r) => r.key === at) ? PLAIN : before));
+  const fits = new Set(matching(picked.view).map((r) => r.key));
   const place = (r: PostingReel) => (picked.order.includes(r.key) ? picked.order.indexOf(r.key) : picked.order.length);
-  const reels = data.reels.filter((r) => picked.kept.has(r.key) || has(r, picked.show)).sort((a, b) => place(a) - place(b));
+  const reels = data.reels.filter((r) => picked.kept.has(r.key) || fits.has(r.key)).sort((a, b) => place(a) - place(b));
   const left = count("none");
   // an older backend does not say whose a title is
   const known: Show[] = data.reels.some((r) => r.own_title !== undefined) ? ["all", "suggested", "own", "none"] : ["all", "none"];
-  const shows = known.filter((x) => x !== "none" || left > 0 || picked.show === x);
+  const shows = known.filter((x) => x !== "none" || left > 0 || picked.view.show === x);
   const list = useRef<HTMLUListElement>(null);
   const goTo = (box: HTMLElement | null | undefined) => {
     box?.focus({ preventScroll: true });
@@ -319,13 +332,17 @@ function Titles({ data, posting, at }: P & { at?: string }) {
         <p>Nothing is waiting to be posted.</p>
       ) : (
         <>
-          <div role="group" aria-label="Show" className="rr-filter rr-shows">
-            {shows.map((x) => (
-              <button key={x} type="button" aria-pressed={picked.show === x} disabled={x !== picked.show && !count(x)} onClick={() => setPicked(pick(x))}>
-                {SHOW[x]} <b>{count(x)}</b>
-              </button>
-            ))}
-          </div>
+          <Finder
+            view={picked.view}
+            set={(v) => {
+              setPicked(pick(v));
+              keepView(v);
+            }}
+            all={data.reels.map(about)}
+            found={reels.length}
+            first="Posting time"
+            show={shows.map((x) => ({ id: x, word: SHOW[x], n: count(x) }))}
+          />
           {left > 1 && <p className="rr-hint">Press Enter to save a title and go to the next reel without one.</p>}
           <ul className="rr-titles" ref={list}>
             {reels.map((r) => {
@@ -462,9 +479,10 @@ function TextsTab({ data, posting }: P) {
   );
 }
 
+const postTitle = (post: Post) => PLATFORM_IDS.map((id) => post.platforms[id]).find((x) => x)?.title || post.name;
 function PostCard({ post, posting, here }: { post: Post; posting: ReelPosting; here: boolean }) {
   const done = PLATFORM_IDS.map((id) => post.platforms[id]).find((x) => x);
-  const title = done?.title || post.name;
+  const title = postTitle(post);
   const views = PLATFORM_IDS.flatMap((id) => {
     const n = post.platforms[id]?.snapshots?.findLast((s) => typeof s.values.views === "number")?.values.views;
     return typeof n === "number" ? [`${n.toLocaleString("en-GB")} on ${PLATFORMS[id]}`] : [];
@@ -517,17 +535,23 @@ function Posted({ data, posting, known }: P & { known: Set<string> }) {
   // what needs a word first, then the newest; the statistics also know the ones older than the newest 50
   const keys = [...new Set([...data.posts, ...(posting.stats ?? [])].map((p) => p.key))];
   const posts = keys.flatMap((k) => postOf(posting, k) ?? []).sort((a, b) => Number(needsOwner(b)) - Number(needsOwner(a)) || b.slot_at - a.slot_at);
+  const [view, setView] = useView("posted");
+  const about = (p: Post): About => ({ name: postTitle(p), also: [p.name, ...PLATFORM_IDS.map((id) => p.platforms[id]?.title)], game: p.game, at: p.slot_at });
+  const rows = arrange(posts, about, view);
   return (
     <>
       <h1 tabIndex={-1}>{wait ? `${wait} ${wait === 1 ? "needs" : "need"} your word` : `${posts.length} posted`}</h1>
       {posts.length === 0 ? (
         <p>Nothing is posted yet. Each post shows up here, with its numbers after 48 hours.</p>
       ) : (
-        <ul className="rr-posts">
-          {posts.map((p) => (
-            <PostCard key={p.id} post={p} posting={posting} here={known.has(p.key)} />
-          ))}
-        </ul>
+        <>
+          <Finder view={view} set={setView} all={posts.map(about)} found={rows.length} first={wait ? "Needs you first" : "Newest"} />
+          <ul className="rr-posts">
+            {rows.map((p) => (
+              <PostCard key={p.id} post={p} posting={posting} here={known.has(p.key)} />
+            ))}
+          </ul>
+        </>
       )}
     </>
   );
@@ -565,7 +589,7 @@ export function PostingPage({ data, posting, tab, known, titleKey }: P & { tab: 
       />
       <div className="rr-page" {...panelProps(tab)}>
         {tab === "schedule" && <Schedule data={data} posting={posting} />}
-        {tab === "titles" && <Titles data={data} posting={posting} at={titleKey} />}
+        {tab === "titles" && <Titles key={titleKey} data={data} posting={posting} at={titleKey} />}
         {tab === "texts" && <TextsTab data={data} posting={posting} />}
         {tab === "posted" && <Posted data={data} posting={posting} known={known} />}
       </div>
