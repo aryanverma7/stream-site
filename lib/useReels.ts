@@ -37,8 +37,6 @@ export type HomeRow = {
   game?: string;
   version: number;
   uploaded_at: number;
-  /** No backend sends it yet; with it the list can be sorted by length. */
-  duration_s?: number;
   stage: Stage;
   my_score: number | null;
   open_comments: number;

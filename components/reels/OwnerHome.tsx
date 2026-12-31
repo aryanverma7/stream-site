@@ -144,7 +144,7 @@ function Row({ r, n }: { r: HomeRow; n: number }) {
 
 function Reels({ reels, titles }: { reels: HomeRow[]; titles?: Map<string, string> }) {
   const [kept, setView] = useView("home");
-  const about = (r: HomeRow): About => ({ name: r.title, also: [titles?.get(r.key)], game: r.game, at: r.uploaded_at, length: r.duration_s, average: r.friends?.average, mine: r.my_score });
+  const about = (r: HomeRow): About => ({ name: r.title, also: [titles?.get(r.key)], game: r.game, at: r.uploaded_at, average: r.friends?.average, mine: r.my_score });
   const show: Choice[] = [{ id: "all", word: "All", n: reels.length }, ...STAGES.map((s) => ({ id: s, word: STAGE_WORD[s], n: reels.filter((r) => r.stage === s).length }))];
   const view = { ...kept, show: shownOf(show, kept.show) };
   const inLine = reels

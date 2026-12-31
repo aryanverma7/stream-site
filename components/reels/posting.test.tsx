@@ -199,6 +199,26 @@ describe("PostingPage", () => {
       expect(values()).toHaveLength(4);
       Reflect.deleteProperty(Element.prototype, "scrollIntoView");
     });
+    it.each(["schedule", "titles"] as const)("says that nothing matches when the %s list shrinks to one reel the search does not find", (tab) => {
+      const at = (data: Posting) => <PostingPage data={data} posting={fake()} tab={tab} known={new Set()} />;
+      const { rerender } = render(at(mixed));
+      fireEvent.change(screen.getByRole("searchbox"), { target: { value: "soon" } });
+      rerender(at({ ...mixed, reels: mixed.reels.filter((r) => r.key === "late"), schedule: mixed.schedule.filter((s) => s.key === "late") }));
+      expect(screen.getByText("No reel matches")).toBeInTheDocument();
+      expect(screen.getByRole("searchbox")).toHaveValue("soon");
+      fireEvent.click(screen.getByRole("button", { name: "Show all 1" }));
+      expect(screen.queryByText("No reel matches")).toBeNull();
+      expect(tab === "titles" ? screen.getByDisplayValue("Mine") : screen.getAllByText("Title late")[0]).toBeInTheDocument();
+      expect(screen.queryByRole("searchbox")).toBeNull(); // one reel, nothing narrowed: nothing to find
+    });
+    it("still offers the way back when the one title left is not of the kind that was picked", () => {
+      const at = (data: Posting) => <PostingPage data={data} posting={fake()} tab="titles" known={new Set()} />;
+      const { rerender } = render(at(mixed));
+      fireEvent.click(screen.getByRole("button", { name: /^Suggested/ }));
+      rerender(at({ ...mixed, reels: mixed.reels.filter((r) => r.key === "late") }));
+      fireEvent.click(screen.getByRole("button", { name: "Show all 1" }));
+      expect(values()).toEqual(["Mine"]);
+    });
     it("works with a backend that knows no suggestions", () => {
       page({ ...mixed, reels: [reel("a", undefined, undefined), reel("b", undefined, undefined, "Mine")] }, "titles");
       expect(filters()).toEqual(["All 2", "No title 1"]);

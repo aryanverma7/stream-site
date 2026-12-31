@@ -58,7 +58,8 @@ export function Finder({ view, set, all, found, first, show = [] }: P) {
   const many = show.length > 4; // too many buttons for a narrow screen: there they are a picker
   const narrowed = [view.q.trim() && `“${view.q.trim()}”`, game?.name, shown && shown.id !== "all" && shown.word].filter(Boolean);
   const knobs = Number(games.length > 0) + Number(!!first) + Number(many);
-  if (all.length < 2) return null;
+  // One reel needs no finding, unless what was picked before hides it: then this is the only way back to it.
+  if (!all.length || (all.length === 1 && !narrowed.length)) return null;
   return (
     <>
       <div ref={root} role="search" aria-label="Find a reel" className="rr-finder" tabIndex={-1}>
