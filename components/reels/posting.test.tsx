@@ -1,0 +1,144 @@
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { useReelPosting, type Post, type Posting, type ReelPosting } from "@/lib/useReelPosting";
+import type { ReelsHub } from "@/lib/useReels";
+import { POSTING } from "./Placeholders";
+import { PostingPage, textsForm } from "./PostingPage";
+import { PlatformState, ReelStats, Retention } from "./ReelStats";
+
+const points = [0, 0.5, 1].map((ratio, i) => ({ ratio, watching: [1, 0.6, 0.4][i], relative: i ? 0.7 : null }));
+const post = {
+  id: 4,
+  key: "a_1",
+  name: "Ace",
+  game: "valorant",
+  slot_at: 1798518600,
+  platforms: {
+    youtube: { state: "done", version: 1, title: "Ace", url: "https://y/1", snapshots: [{ age_h: 48, taken_at: 1, values: { views: 1000, engagedViews: 473, likes: null } }] },
+    instagram: { state: "unsure", version: 1, title: "Ace", error: "Instagram did not answer" },
+  },
+} as unknown as Post;
+const fake = (more: object = {}) => ({ data: POSTING, stats: [], drafts: { titles: {}, texts: null }, titleState: {}, loadStats: vi.fn(), settle: vi.fn(async () => {}), enable: vi.fn(async () => {}), typeTitle: vi.fn(), saveTitle: vi.fn(async () => null), ...more }) as unknown as ReelPosting;
+
+describe("Retention", () => {
+  it("plays from the moment Enter is pressed on, and from the words under it", () => {
+    const play = vi.fn();
+    render(<Retention points={points} duration={30} onPlay={play} />);
+    const slider = screen.getByRole("slider");
+    fireEvent.change(slider, { target: { value: "1" } });
+    expect(slider).toHaveAttribute("aria-valuetext", "0:15: 60% still watching");
+    fireEvent.keyDown(slider, { key: "Enter" });
+    expect(play).toHaveBeenLastCalledWith(15);
+    fireEvent.click(screen.getByRole("button", { name: "Play from 0:30" })); // fewer than half are left
+    expect(play).toHaveBeenLastCalledWith(30);
+    expect(within(screen.getByRole("table", { hidden: true })).getAllByRole("row", { hidden: true })).toHaveLength(4);
+  });
+  it("offers nothing to play once the reel is gone", () => {
+    render(<Retention points={points} />);
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.queryByText(/Tap the curve/)).toBeNull();
+  });
+});
+
+describe("ReelStats", () => {
+  it("keeps the platforms apart, and never shows a value that was not given as 0", () => {
+    render(<ReelStats post={post} posting={fake()} />);
+    const youtube = screen.getByRole("region", { name: "YouTube statistics" });
+    expect(within(youtube).getByText("Engaged share").nextElementSibling).toHaveTextContent("47.3%");
+    expect(within(youtube).getByText("Likes").nextElementSibling).toHaveTextContent("not given");
+    expect(screen.getByRole("button", { name: "48 hours" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "7 days" })).toBeDisabled();
+    expect(within(screen.getByRole("region", { name: "Instagram statistics" })).queryByText("Views")).toBeNull();
+  });
+});
+
+describe("ReelStats without an answer", () => {
+  it("offers to try again instead of loading for ever", () => {
+    const loadStats = vi.fn(async () => {});
+    const bare = { ...post, platforms: { youtube: { ...post.platforms.youtube!, snapshots: undefined } } };
+    const { rerender } = render(<ReelStats post={bare} posting={fake({ stats: null })} />);
+    expect(screen.getByText("Loading the numbers")).toBeInTheDocument();
+    rerender(<ReelStats post={bare} posting={fake({ stats: null, statsFailed: true, loadStats })} />);
+    expect(screen.queryByText("Loading the numbers")).toBeNull();
+    expect(screen.getByRole("alert")).toHaveTextContent("did not answer");
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(loadStats).toHaveBeenCalled();
+  });
+});
+
+describe("a post nobody is sure about", () => {
+  it("asks before it goes out a second time", async () => {
+    const posting = fake();
+    render(<PlatformState post={post} id="instagram" posting={posting} />);
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(posting.settle).not.toHaveBeenCalled();
+    expect(screen.getByText(/people would see it twice/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "It is not there, post it" }));
+    expect(posting.settle).toHaveBeenCalledWith(4, "instagram", "retry", "");
+    expect(await screen.findByRole("button", { name: "Try again" })).toBeInTheDocument();
+  });
+});
+
+describe("PostingPage", () => {
+  const page = (data: Posting, tab: "schedule" | "titles" | "texts", posting = fake()) => {
+    render(<PostingPage data={data} posting={posting} tab={tab} known={new Set()} />);
+    return posting;
+  };
+  it("does not offer to start while an account is missing", () => {
+    page({ ...POSTING, enabled: false, connected: false, accounts: { ...POSTING.accounts, instagram: { connected: false, name: null } } }, "schedule");
+    expect(screen.queryByRole("button", { name: "Start posting" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Connect Instagram" })).toHaveAttribute("href", "/auth/instagram/login");
+  });
+  it("saves on Enter and goes to the next reel without a title, but not while a word is composed", () => {
+    const posting = page(POSTING, "titles", fake({ drafts: { titles: { "0": "Mine", "1": "Also mine" }, texts: null } }));
+    const boxes = screen.getAllByRole("textbox");
+    fireEvent.keyDown(boxes[0], { key: "Enter", isComposing: true });
+    expect(posting.saveTitle).not.toHaveBeenCalled();
+    boxes[2].scrollIntoView = vi.fn();
+    boxes[2].closest("li")!.scrollIntoView = vi.fn();
+    fireEvent.keyDown(boxes[0], { key: "Enter" });
+    expect(posting.saveTitle).toHaveBeenCalledWith("0");
+    expect(boxes[2]).toHaveFocus();
+  });
+  it("saves the hashtags that are shown, also those of a game the unsaved text does not know", () => {
+    const data = { ...POSTING, texts: { description: "d", hashtags: { valorant: ["a"], gta_6: ["b"] }, default_hashtags: [] } } as unknown as Posting;
+    const texts = { description: "new", hashtags: { valorant: "#a" }, default_hashtags: "" };
+    const saveTexts = vi.fn(async () => {});
+    page(data, "texts", fake({ drafts: { titles: {}, texts }, typeTexts: vi.fn(), saveTexts }));
+    fireEvent.click(screen.getByRole("button", { name: /Save/ }));
+    expect(saveTexts).toHaveBeenCalledWith(expect.objectContaining({ description: "new", hashtags: expect.objectContaining({ valorant: "#a", gta_6: "#b" }) }));
+  });
+  it("has one line of hashtags per game, whatever its capitals", () => {
+    const form = textsForm({ description: "d", hashtags: { Valorant: ["a", "b"] }, default_hashtags: ["x"] }, ["valorant", "gta_6", "GTA_6", ""]);
+    expect(form).toEqual({ description: "d", hashtags: { Valorant: "#a #b", GTA_6: "" }, default_hashtags: "#x" });
+  });
+  it("keeps the blank lines inside the description when it is shown, edited and saved", async () => {
+    const description = `Top${"\n".repeat(17)}Bottom`; // 16 blank lines
+    const data = { ...POSTING, texts: { description, hashtags: {}, default_hashtags: [] } };
+    const sent: string[] = [];
+    vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+      if (!url.endsWith("/posting/texts")) return new Response(JSON.stringify(sent[0] ? { ...data, texts: JSON.parse(sent[0]) } : data));
+      sent.push(String(init?.body));
+      return new Response(sent[0]);
+    });
+    const hub = { me: { state: "admin", username: "aryan" }, ended: false, refresh: vi.fn() } as unknown as ReelsHub;
+    function Live() {
+      const posting = useReelPosting(hub, true, "");
+      return posting.data && posting.data !== "old" ? <PostingPage data={posting.data} posting={posting} tab="texts" known={new Set()} /> : null;
+    }
+    try {
+      render(<Live />);
+      const box = await screen.findByRole("textbox", { name: /^Description/ });
+      expect(box).toHaveValue(description);
+      fireEvent.change(box, { target: { value: `${description}!` } });
+      expect(box).toHaveValue(`${description}!`);
+      fireEvent.click(screen.getByRole("button", { name: /Save/ }));
+      expect(await screen.findByText("Saved")).toBeInTheDocument();
+      expect(JSON.parse(sent[0]).description).toBe(`${description}!`);
+      expect(box).toHaveValue(`${description}!`);
+    } finally {
+      vi.unstubAllGlobals();
+      localStorage.clear();
+    }
+  });
+});

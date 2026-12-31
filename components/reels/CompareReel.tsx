@@ -10,7 +10,7 @@ import { Frame, Glyph, Rule, STAGE_WORD, Timeline, langOf, panelProps, stageOf, 
 import { TimeChip } from "./Ratings";
 
 /** Two versions of one reel side by side on one clock, with the older one's comments to check against. */
-export function CompareReel({ reel, left, right }: { reel: Reel; left: Version; right: Version }) {
+export function CompareReel({ reel, left, right, postingWord }: { reel: Reel; left: Version; right: Version; postingWord?: string }) {
   const videos = useRef<Record<"left" | "right", HTMLVideoElement | null>>({ left: null, right: null });
   const [playing, setPlaying] = useState(false);
   const [sound, setSound] = useState<"left" | "right">("right");
@@ -104,7 +104,7 @@ export function CompareReel({ reel, left, right }: { reel: Reel; left: Version; 
   const asked = older.owner_comments ?? [];
   return (
     <main>
-      <ReelTabs reel={reel} v={newer} pinned={newer.version} current="compare" />
+      <ReelTabs reel={reel} v={newer} pinned={newer.version} current="compare" posting={postingWord} />
       <div className="rr-page rr-compare" {...panelProps("compare")}>
         <div className="rr-head">
           <p className="rr-k" lang={langOf(reel.title)}>

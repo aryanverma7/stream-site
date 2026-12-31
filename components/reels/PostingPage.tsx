@@ -1,0 +1,460 @@
+"use client";
+
+import { useEffect, useRef, useState, type RefObject } from "react";
+import { BusyButton } from "@/components/BusyButton";
+import { sayError } from "@/lib/useReelOwner";
+import { PLATFORMS, PLATFORM_IDS, TAGS_MAX, clock, dayName, needsOwner, parseTags, postOf, type Post, type Posting, type ReelPosting, type Slot, type Texts, type TextsDraft } from "@/lib/useReelPosting";
+import { gameName, postingHash, type PostingTab } from "@/lib/useReels";
+import { Game, Glyph, Rule, Tabs, langOf, panelProps } from "./Parts";
+import { useKeyboardInset } from "./RateReel";
+import { CoverPic, MissingList, TitleField } from "./ReelPosting";
+import { PlatformState, ReelStats } from "./ReelStats";
+
+type P = { data: Posting; posting: ReelPosting };
+const SLOTS_AT_ONCE = 8;
+
+/** Starting is the one thing here that makes something public, so it says what goes out first. */
+function StartDialog({ dialog, data, onStart }: { dialog: RefObject<HTMLDialogElement | null>; data: Posting; onStart: () => Promise<void> }) {
+  const first = data.schedule.filter((s) => s.key).slice(0, 3);
+  return (
+    <dialog ref={dialog} className="rr-dialog" aria-labelledby="rr-start">
+      <p className="rr-strip">
+        <Glyph name="sound" />
+        Public
+      </p>
+      <div>
+        <h2 id="rr-start" className="rr-title">
+          Start posting?
+        </h2>
+        <p>
+          Reels go out by themselves on YouTube as <strong className="rr-name">{data.accounts.youtube.name}</strong> and on Instagram as <strong className="rr-name">{data.accounts.instagram.name}</strong>.
+        </p>
+        {first.length ? (
+          <>
+            <p className="rr-k">First out</p>
+            <ol className="rr-first">
+              {first.map((s) => (
+                <li key={s.at}>
+                  <b>
+                    {dayName(s.at)}, {clock(s.at)}
+                  </b>
+                  <span className="rr-text" lang={langOf(s.title ?? "")}>
+                    {s.title}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </>
+        ) : (
+          <p>No reel is ready yet, so nothing goes out until one is.</p>
+        )}
+        <div className="rr-actions">
+          <BusyButton
+            className="rr-main"
+            onClick={async () => {
+              await onStart();
+              dialog.current?.close();
+            }}
+          >
+            Start posting
+            <Glyph name="arrow" />
+          </BusyButton>
+          <button type="button" className="rr-ghost" onClick={() => dialog.current?.close()}>
+            Not yet
+          </button>
+        </div>
+      </div>
+    </dialog>
+  );
+}
+
+function SlotCard({ s, data }: { s: Slot; data: Posting }) {
+  const reel = data.reels.find((r) => r.key === s.key);
+  const inside = (
+    <>
+      <CoverPic cover={reel?.cover} />
+      <span className="rr-slot-in">
+        <b>{clock(s.at)}</b>
+        {s.key ? (
+          <>
+            <Game game={s.game ?? ""} />
+            <span className="rr-slot-title" lang={langOf(s.title ?? "")}>
+              {s.title}
+            </span>
+          </>
+        ) : (
+          <span className="rr-hint">Empty. No reel is ready for it.</span>
+        )}
+      </span>
+    </>
+  );
+  return <li>{s.key ? <a className="rr-slot" href={postingHash(s.key)}>{inside}</a> : <div className="rr-slot" data-empty>{inside}</div>}</li>;
+}
+
+function Schedule({ data, posting }: P) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [all, setAll] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const enable = async (on: boolean) => {
+    setError(null);
+    await posting.enable(on).catch((e) => setError(sayError(e)));
+  };
+  const next = data.schedule[0];
+  const ready = data.reels.filter((r) => r.ready).length;
+  const shown = data.schedule.slice(0, all ? undefined : SLOTS_AT_ONCE);
+  const days = [...new Set(shown.map((s) => dayName(s.at)))];
+  return (
+    <>
+      <div className="rr-head">
+        <h1 tabIndex={-1}>{data.enabled ? "Posting is on" : "Posting is paused"}</h1>
+        {data.enabled ? (
+          <BusyButton className="rr-ghost rr-pause" onClick={() => enable(false)}>
+            <Glyph name="pause" />
+            Pause
+          </BusyButton>
+        ) : (
+          data.connected && (
+            <button type="button" className="rr-main" onClick={() => dialog.current?.showModal()}>
+              Start posting
+              <Glyph name="play" />
+            </button>
+          )
+        )}
+      </div>
+      {error && (
+        <p role="alert" className="rr-alert">
+          {error}
+        </p>
+      )}
+      <dl className="rr-tally">
+        <div data-state="approved">
+          <dt>Ready</dt>
+          <dd>{ready}</dd>
+        </div>
+        <div>
+          <dt>Good to go</dt>
+          <dd>{data.left}</dd>
+        </div>
+        <div data-state={data.titled < data.left ? "changes" : undefined}>
+          <dt>No title</dt>
+          <dd>{data.left - data.titled}</dd>
+        </div>
+      </dl>
+      <ul className="rr-accounts" aria-label="Accounts">
+        {PLATFORM_IDS.map((id) => {
+          const a = data.accounts[id];
+          return (
+            <li key={id} data-state={a.connected ? "done" : "closed"}>
+              <p>
+                <span className="rr-k">{PLATFORMS[id]}</span>
+                <strong className="rr-name">{a.connected ? (a.name ?? "Connected") : "Not connected"}</strong>
+              </p>
+              <a className={a.connected ? "rr-ghost" : "rr-ghost rr-strong"} href={`/auth/${id}/login`}>
+                {a.connected ? "Reconnect" : "Connect"} <span className="sr-only">{PLATFORMS[id]}</span>
+              </a>
+            </li>
+          );
+        })}
+      </ul>
+      {!data.connected && <p className="rr-hint">Posting can start once both are connected.</p>}
+
+      <section aria-label="Coming up" className="rr-stack">
+        <Rule title="Coming up" label="India time" />
+        {!data.enabled && next?.key && <p className="rr-hint">This is what would go out. A slot that passes while posting is paused is skipped.</p>}
+        {!next && <p>No slots.</p>}
+        <div className="rr-days">
+        {days.map((d) => (
+          <section key={d} aria-label={d} className="rr-day">
+            <h3>{d}</h3>
+            <ul>
+              {shown
+                .filter((s) => dayName(s.at) === d)
+                .map((s) => (
+                  <SlotCard key={s.at} s={s} data={data} />
+                ))}
+            </ul>
+          </section>
+        ))}
+        </div>
+        {shown.length < data.schedule.length && (
+          <button type="button" className="rr-ghost" onClick={() => setAll(true)}>
+            Show all {data.schedule.length}
+          </button>
+        )}
+      </section>
+      <StartDialog dialog={dialog} data={data} onStart={() => enable(true)} />
+    </>
+  );
+}
+
+/** Every reel not posted yet, with what it lacks. Enter saves a title and goes to the next reel without one. */
+function Titles({ data, posting }: P) {
+  const [every, setEvery] = useState(false);
+  // a reel stays where it is once its title is in, or the list would jump under the typing
+  const [first] = useState(() => new Set(data.reels.filter((r) => !r.title).map((r) => r.key)));
+  const list = useRef<HTMLUListElement>(null);
+  const left = data.reels.filter((r) => !r.title).length;
+  const wanting = data.reels.filter((r) => !r.title || first.has(r.key));
+  const reels = every ? data.reels : [...wanting].sort((a, b) => Number(b.good_to_go) - Number(a.good_to_go));
+  const goOn = (key: string) => {
+    const boxes = [...(list.current?.querySelectorAll("textarea") ?? [])];
+    const from = boxes.findIndex((b) => b.id === `title-${key}`);
+    const next = [...boxes.slice(from + 1), ...boxes.slice(0, from)].find((b) => !b.value.trim());
+    next?.focus({ preventScroll: true });
+    next?.closest("li")?.scrollIntoView({ block: "center" });
+  };
+  return (
+    <>
+      <h1 tabIndex={-1}>{left ? `${left} without a title` : "Every reel has a title"}</h1>
+      {data.reels.length === 0 ? (
+        <p>Nothing is waiting to be posted.</p>
+      ) : (
+        <>
+          <div role="group" aria-label="Show" className="rr-filter rr-two">
+            <button type="button" aria-pressed={!every} onClick={() => setEvery(false)}>
+              No title <b>{left}</b>
+            </button>
+            <button type="button" aria-pressed={every} onClick={() => setEvery(true)}>
+              All <b>{data.reels.length}</b>
+            </button>
+          </div>
+          {!every && left > 1 && <p className="rr-hint">Press Enter to save a title and go to the next one.</p>}
+          <ul className="rr-titles" ref={list}>
+            {reels.map((r) => (
+              <li key={r.key} data-state={r.ready ? "approved" : "changes"}>
+                <a href={postingHash(r.key)} aria-label={`Open ${r.name}`}>
+                  <CoverPic cover={r.cover} />
+                </a>
+                <div className="rr-titles-in">
+                  <p className="rr-titles-name">
+                    <Game game={r.game} />
+                    <span lang={langOf(r.name)}>{r.name}</span>
+                  </p>
+                  <TitleField r={r} posting={posting} onEnter={() => goOn(r.key)} />
+                  {r.ready ? (
+                    <p className="rr-lacks" data-ready>
+                      <Glyph name="done" /> Ready to post
+                    </p>
+                  ) : (
+                    r.missing.some((m) => m !== "title") && <MissingList r={{ ...r, missing: r.missing.filter((m) => m !== "title") }} />
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </>
+  );
+}
+
+const tagText = (tags: string[] = []) => tags.map((t) => `#${t}`).join(" ");
+/** The saved texts as the form has them: a line for every game there is, whatever its capitals. */
+export function textsForm(texts: Texts, games: string[]): TextsDraft {
+  const known = Object.keys(texts.hashtags);
+  const more = new Map(games.filter((g) => g && !known.some((k) => k.toLowerCase() === g.toLowerCase())).map((g) => [g.toLowerCase(), g]));
+  return { description: texts.description, hashtags: Object.fromEntries([...known.map((g) => [g, tagText(texts.hashtags[g])]), ...[...more.values()].map((g) => [g, ""])]), default_hashtags: tagText(texts.default_hashtags) };
+}
+
+function TagField({ label, hint, value, onChange }: { label: string; hint?: string; value: string; onChange: (v: string) => void }) {
+  const n = parseTags(value).length;
+  return (
+    <label className="rr-tags">
+      <span className="rr-titling-top">
+        <strong>{label}</strong>
+        <span className="rr-k" data-over={n > TAGS_MAX || undefined}>
+          {n} / {TAGS_MAX}
+        </span>
+      </span>
+      <textarea className="rr-input" rows={2} autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="#shorts #gaming" value={value} aria-invalid={n > TAGS_MAX || undefined} onChange={(e) => onChange(e.target.value)} />
+      {hint && <span className="rr-hint">{hint}</span>}
+    </label>
+  );
+}
+
+function TextsTab({ data, posting }: P) {
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+  const draft = posting.drafts.texts;
+  const clean = textsForm(data.texts, [...data.reels, ...data.posts].map((r) => r.game));
+  const now = draft ? { ...draft, hashtags: { ...clean.hashtags, ...draft.hashtags } } : clean;
+  const type = (change: Partial<TextsDraft>) => {
+    setSaved(false);
+    posting.typeTexts({ ...now, ...change });
+  };
+  const tooMany = [now.default_hashtags, ...Object.values(now.hashtags)].some((t) => parseTags(t).length > TAGS_MAX);
+  return (
+    <>
+      <h1 tabIndex={-1}>Texts for every reel</h1>
+      <div className="rr-texts">
+        <label className="rr-tags">
+          <span className="rr-titling-top">
+            <strong>Description</strong>
+            <span className="rr-k">{now.description.length}</span>
+          </span>
+          <textarea className="rr-input" rows={7} value={now.description} onChange={(e) => type({ description: e.target.value })} />
+          <span className="rr-hint">The same for every reel, on YouTube only. The hashtags go after the title on YouTube, and under the title on Instagram, below four dots.</span>
+        </label>
+        <section aria-label="Hashtags" className="rr-stack">
+          <Rule title="Hashtags" label="By game" />
+          {Object.entries(now.hashtags).map(([game, tags]) => (
+            <TagField key={game} label={gameName(game)} value={tags} onChange={(v) => type({ hashtags: { ...now.hashtags, [game]: v } })} />
+          ))}
+          <TagField label="Any other game" hint="Also for a game whose own list is empty." value={now.default_hashtags} onChange={(default_hashtags) => type({ default_hashtags })} />
+        </section>
+      </div>
+      {error && (
+        <p role="alert" className="rr-alert">
+          Not saved. {error}
+        </p>
+      )}
+      {draft ? (
+        <div className="rr-send rr-send-on">
+          <div className="rr-actions">
+            <BusyButton
+              className="rr-main"
+              aria-disabled={tooMany || undefined}
+              onClick={async () => {
+                if (tooMany) return setError(`At most ${TAGS_MAX} hashtags for one game.`);
+                setError(null);
+                posting.typeTexts(now); // what is shown is what is saved: the backend replaces every list
+                await posting.saveTexts(now).then(
+                  () => setSaved(true),
+                  (e) => setError(sayError(e)),
+                );
+              }}
+            >
+              Save
+              <Glyph name="arrow" />
+            </BusyButton>
+            <button
+              type="button"
+              className="rr-ghost"
+              onClick={() => {
+                setError(null);
+                posting.typeTexts(null);
+              }}
+            >
+              Undo
+            </button>
+          </div>
+        </div>
+      ) : (
+        <p role="status" className="rr-hint">
+          {saved && "Saved"}
+        </p>
+      )}
+    </>
+  );
+}
+
+function PostCard({ post, posting, here }: { post: Post; posting: ReelPosting; here: boolean }) {
+  const done = PLATFORM_IDS.map((id) => post.platforms[id]).find((x) => x);
+  const title = done?.title || post.name;
+  const views = PLATFORM_IDS.flatMap((id) => {
+    const n = post.platforms[id]?.snapshots?.findLast((s) => typeof s.values.views === "number")?.values.views;
+    return typeof n === "number" ? [`${n.toLocaleString("en-GB")} on ${PLATFORMS[id]}`] : [];
+  });
+  const head = (
+    <>
+      <CoverPic cover={done?.cover} />
+      <span className="rr-post-in">
+        <span className="rr-k">
+          {dayName(post.slot_at)}, {clock(post.slot_at)}
+        </span>
+        <span className="rr-slot-title" lang={langOf(title)}>
+          {title}
+        </span>
+        <Game game={post.game} />
+        {views.length > 0 && <span className="rr-post-views">Views: {views.join(", ")}</span>}
+        {here && (
+          <span className="rr-post-go">
+            Statistics
+            <Glyph name="arrow" />
+          </span>
+        )}
+      </span>
+    </>
+  );
+  return (
+    <li className="rr-post" data-state={needsOwner(post) ? "changes" : "done"}>
+      {here ? <a className="rr-post-head" href={postingHash(post.key)}>{head}</a> : <div className="rr-post-head">{head}</div>}
+      <div className="rr-post-platforms">
+        {PLATFORM_IDS.map((id) => (
+          <PlatformState key={id} post={post} id={id} posting={posting} />
+        ))}
+      </div>
+      {!here && (
+        <details className="rr-details">
+          <summary>Statistics (the reel was taken down)</summary>
+          <div className="rr-side">
+            <ReelStats post={post} posting={posting} />
+          </div>
+        </details>
+      )}
+    </li>
+  );
+}
+
+function Posted({ data, posting, known }: P & { known: Set<string> }) {
+  const { loadStats } = posting;
+  useEffect(() => void loadStats(), [loadStats]);
+  const wait = data.posts.filter(needsOwner).length;
+  // what needs a word first, then the newest; the statistics also know the ones older than the newest 50
+  const keys = [...new Set([...data.posts, ...(posting.stats ?? [])].map((p) => p.key))];
+  const posts = keys.flatMap((k) => postOf(posting, k) ?? []).sort((a, b) => Number(needsOwner(b)) - Number(needsOwner(a)) || b.slot_at - a.slot_at);
+  return (
+    <>
+      <h1 tabIndex={-1}>{wait ? `${wait} ${wait === 1 ? "needs" : "need"} your word` : `${posts.length} posted`}</h1>
+      {posts.length === 0 ? (
+        <p>Nothing is posted yet. Each post shows up here, with its numbers after 48 hours.</p>
+      ) : (
+        <ul className="rr-posts">
+          {posts.map((p) => (
+            <PostCard key={p.id} post={p} posting={posting} here={known.has(p.key)} />
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
+
+/** Everything about what goes out, for all reels together. `known`: the reels that are still on the site. */
+export function PostingPage({ data, posting, tab, known }: P & { tab: PostingTab; known: Set<string> }) {
+  useKeyboardInset();
+  const wait = data.posts.filter(needsOwner).length;
+  return (
+    <main className="rr-home rr-posting">
+      <Tabs
+        label="Posting"
+        current={tab}
+        tabs={[
+          { id: "schedule", href: "#/posting", label: "Schedule" },
+          { id: "titles", href: "#/posting/titles", label: "Titles" },
+          { id: "texts", href: "#/posting/texts", label: "Texts" },
+          {
+            id: "posted",
+            href: "#/posting/posted",
+            label: (
+              <>
+                Posted{" "}
+                {wait > 0 && (
+                  <b className="rr-new" data-state="changes">
+                    {wait}
+                    <span className="sr-only"> to look at</span>
+                  </b>
+                )}
+              </>
+            ),
+          },
+        ]}
+      />
+      <div className="rr-page" {...panelProps(tab)}>
+        {tab === "schedule" && <Schedule data={data} posting={posting} />}
+        {tab === "titles" && <Titles data={data} posting={posting} />}
+        {tab === "texts" && <TextsTab data={data} posting={posting} />}
+        {tab === "posted" && <Posted data={data} posting={posting} known={known} />}
+      </div>
+    </main>
+  );
+}

@@ -4,13 +4,15 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "re
 import { BusyButton } from "@/components/BusyButton";
 import { formatTime } from "@/lib/timecode";
 import { draftId, hasSavedText, leftToRate, loginHref, nextReel, reelHash, useOnline, useReelRoute, useReels, type ReelRow, type ReelsHub } from "@/lib/useReels";
+import { needsOwner, useReelPosting } from "@/lib/useReelPosting";
 import { unsentId, useReelOwner, type ReelOwner, type Unsent } from "@/lib/useReelOwner";
 import { CompareReel } from "./CompareReel";
 import { Overview } from "./Overview";
 import { OwnerHome } from "./OwnerHome";
 import { OwnerReel } from "./OwnerReel";
 import { Game, Glyph, Loader, Message, STATE_WORD, Waiting, langOf, stateOf, two, type State } from "./Parts";
-import { HOME, REELS, ReelWaiting } from "./Placeholders";
+import { PostingPage } from "./PostingPage";
+import { HOME, POSTING, REELS, ReelWaiting } from "./Placeholders";
 import { RateReel } from "./RateReel";
 import "./reels.css";
 
@@ -245,7 +247,12 @@ export function ReelsPage() {
   const isOwner = me?.state === "admin" && hub.home !== "old";
   const owner = useReelOwner(hub, isOwner);
   const next = !isOwner && reels && nextReel(reels);
-  const landing = route.view === "next" || route.view === "home";
+  const landing = route.view === "next" || route.view === "home" || route.view === "posting";
+  const posts = useReelPosting(hub, isOwner, route.view === "posting" || (route.view === "reel" && route.posting) ? `posting ${openKey ?? ""}` : "");
+  const unstored = owner.unstored || posts.unstored;
+  const posting = posts.data === "old" ? null : posts.data; // a backend that does not post: nothing on the page speaks of it
+  const onPosting = route.view === "posting" && posts.data !== "old";
+  const postsWait = posting?.posts.filter(needsOwner).length ?? 0;
 
   // No address of its own: land on the first reel not rated yet (Back skips this hop). The owner lands on Home.
   useEffect(() => {
@@ -255,12 +262,12 @@ export function ReelsPage() {
   // A new screen starts at its top with its heading focused, so a screen reader hears where it is. In the same step as it is
   // drawn: a moment later it could take the focus from somebody who has already moved on.
   const versus = route.view === "reel" ? (route.vs ?? "") : "";
-  const place = `${me?.state ?? ""} ${isOwner && !openKey ? "home" : route.view} ${openKey ?? ""} ${versus && "compare"}`;
+  const place = `${me?.state ?? ""} ${isOwner && !openKey ? (onPosting ? "posting" : "home") : route.view} ${openKey ?? ""} ${versus && "compare"}`;
   const was = useRef("");
   const root = useRef<HTMLDivElement>(null);
   /** The last click was on a tab: the Compare tab is a screen of its own, and the focus stays on the tabs there too. */
   const tabbed = useRef(false);
-  const drawn = !!me && (!inside || (openKey ? !!hub.details[openKey] : !!reels || !!ownerHome));
+  const drawn = !!me && (!inside || (openKey ? !!hub.details[openKey] : !!reels || (onPosting && isOwner ? !!posting : !!ownerHome)));
   useLayoutEffect(() => {
     if (was.current === place) return;
     if (!drawn) {
@@ -286,13 +293,13 @@ export function ReelsPage() {
   const reelWaiting = (key: string) => {
     const rows = ownerHome?.reels ?? reels ?? [];
     const i = rows.findIndex((r) => r.key === key);
-    const view = !isOwner ? "rate" : versus ? "compare" : route.view === "reel" && route.friends ? "friends" : "review";
+    const view = !isOwner ? "rate" : versus ? "compare" : route.view === "reel" && route.friends ? "friends" : route.view === "reel" && route.posting ? "posting" : "review";
     return <ReelWaiting row={rows[i]} n={i + 1} view={view} />;
   };
   const cannotReach = (
     <Message title={online ? "No answer" : "You are offline"} tag="Not connected" tone="closed">
       <p className="rr-lead">{online ? "The site did not answer. It may be restarting." : "Connect to the internet and this page carries on by itself."}</p>
-      <BusyButton className="rr-main" onClick={hub.refresh}>
+      <BusyButton className="rr-main" onClick={() => Promise.all([hub.refresh(), onPosting && posts.load()])}>
         Try again
       </BusyButton>
     </Message>
@@ -302,7 +309,17 @@ export function ReelsPage() {
   else if (me.state === "signed_out") body = <SignedOut ended={false} />;
   else if (me.state === "not_listed") body = <NotListed username={me.username} refresh={hub.refresh} />;
   else if (hub.ended && !(detail && detail !== "gone")) body = <SignedOut ended />;
-  else if (isOwner && !openKey) {
+  else if (isOwner && onPosting) {
+    if (posting && ownerHome) body = <PostingPage data={posting} posting={posts} tab={route.tab} known={new Set(ownerHome.reels.map((r) => r.key))} />;
+    else if (posts.failed || hub.unreachable)
+      body = cannotReach;
+    else
+      body = (
+        <Waiting label="Loading the schedule">
+          <PostingPage data={POSTING} posting={{ ...posts, data: POSTING, stats: [], statsFailed: false, loadStats: async () => {} }} tab={route.tab} known={new Set()} />
+        </Waiting>
+      );
+  } else if (isOwner && !openKey) {
     const tab = route.view === "home" ? route.tab : "todo";
     if (ownerHome) body = <OwnerHome home={ownerHome} tab={tab} />;
     else if (hub.unreachable) body = cannotReach;
@@ -326,13 +343,14 @@ export function ReelsPage() {
         </Message>
       );
     else if (detail && me.state === "admin" && detail.versions[0].released_at !== undefined) {
-      const { version, vs, friends } = route as { version?: number; vs?: number; friends?: true };
+      const { version, vs, friends, posting: wantsPosting } = route as { version?: number; vs?: number; friends?: true; posting?: true };
+      const word = posting ? (posting.reels.some((r) => r.key === openKey) ? "Posting" : "Stats") : wantsPosting && posts.data === null ? "Posting" : undefined;
       const [left, right] = [version, vs].map((n) => detail.versions.find((v) => v.version === n));
       body =
         left && right && left !== right ? (
-          <CompareReel key={openKey} reel={detail} left={left} right={right} />
+          <CompareReel key={openKey} reel={detail} left={left} right={right} postingWord={word} />
         ) : (
-          <OwnerReel key={openKey} reel={detail} hub={hub} owner={owner} version={version} friends={!!friends} />
+          <OwnerReel key={openKey} reel={detail} hub={hub} owner={owner} posting={posts} postingWord={word} version={version} tab={friends ? "friends" : wantsPosting && word ? "posting" : "review"} />
         );
     } else if (detail) body = <RateReel key={openKey} reel={detail} hub={hub} />;
     else body = hub.unreachable ? cannotReach : reelWaiting(openKey);
@@ -389,8 +407,19 @@ export function ReelsPage() {
           {!isOwner && (reels || (!hub.unreachable && !hub.ended)) && <Progress reels={reels ?? REELS} waiting={!reels} />}
           <nav aria-label="Reel ratings">
             {isOwner && (
-              <a href="#/home" aria-current={openKey ? undefined : "page"}>
+              <a href="#/home" aria-current={openKey || onPosting ? undefined : "page"}>
                 Home
+              </a>
+            )}
+            {isOwner && posting && (
+              <a href="#/posting" aria-current={onPosting ? "page" : undefined}>
+                Posting
+                {postsWait > 0 && (
+                  <b className="rr-new" data-state="changes">
+                    {postsWait}
+                    <span className="sr-only"> to look at</span>
+                  </b>
+                )}
               </a>
             )}
             {!isOwner && me.state === "admin" && (
@@ -411,9 +440,9 @@ export function ReelsPage() {
           </nav>
         </header>
       )}
-      {inside && (!online || owner.unstored) && (
+      {inside && (!online || unstored) && (
         <p role="status" className="rr-offline">
-          {owner.unstored ? "This device has no room to keep what you wrote. Do not close this page until it is sent." : "You are offline. Keep writing, it is saved on this device."}
+          {unstored ? "This device has no room to keep what you wrote. Do not close this page until it is sent." : "You are offline. Keep writing, it is saved on this device."}
         </p>
       )}
       {ownerHome && !openKey && !hub.ended && left.length > 0 && (

@@ -3,18 +3,20 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { BusyButton } from "@/components/BusyButton";
 import { formatTime } from "@/lib/timecode";
-import { friendsHash, loginHref, reelHash, type OwnerComment, type Reel, type ReelsHub, type Verdict, type Version } from "@/lib/useReels";
+import { friendsHash, loginHref, postingHash, reelHash, type OwnerComment, type Reel, type ReelTab, type ReelsHub, type Verdict, type Version } from "@/lib/useReels";
+import type { ReelPosting } from "@/lib/useReelPosting";
 import { commentsFor, sayError, unsentId, type ReelOwner, type Unsent } from "@/lib/useReelOwner";
 import { useSeek } from "@/lib/useSeek";
 import { Game, Glyph, Rule, STAGE_WORD, Tabs, Timeline, langOf, panelProps, stageOf, two } from "./Parts";
+import { PostingPanel, useCoverDraft } from "./ReelPosting";
 import { Player, Scores, useKeyboardInset } from "./RateReel";
 import { Sheet } from "./Ratings";
 
 /** The version friends talk about while `v` is on screen: itself, else the newest they can see. */
 const seenByFriends = (reel: Reel, v: Version) => (v.released_at ? v : (reel.versions.find((x) => x.released_at && x.version < v.version) ?? reel.versions.find((x) => x.released_at)));
 
-/** The tabs of one reel. `pinned`: the version in the address, if any. Compare is a screen of its own under the same tabs. */
-export function ReelTabs({ reel, v, pinned, current }: { reel: Reel; v: Version; pinned?: number; current: "review" | "friends" | "compare" }) {
+/** The tabs of one reel. `pinned`: the version in the address, if any. `posting`: the word on that tab, none on a backend that does not post. Compare is a screen of its own under the same tabs. */
+export function ReelTabs({ reel, v, pinned, current, posting }: { reel: Reel; v: Version; pinned?: number; current: ReelTab | "compare"; posting?: string }) {
   const seen = seenByFriends(reel, v);
   const other = reel.versions.find((x) => x.version < v.version) ?? reel.versions.find((x) => x !== v);
   return (
@@ -24,6 +26,7 @@ export function ReelTabs({ reel, v, pinned, current }: { reel: Reel; v: Version;
       tabs={[
         { id: "review", href: reelHash(reel.key, pinned), label: "My review" },
         { id: "friends", href: friendsHash(reel.key, pinned), label: seen ? `Friends (${seen.rated}/${seen.total})` : "Friends" },
+        ...(posting ? [{ id: "posting", href: postingHash(reel.key, pinned), label: posting }] : []),
         ...(other ? [{ id: "compare", href: reelHash(reel.key, Math.min(other.version, v.version), Math.max(other.version, v.version)), label: "Compare" }] : []),
       ]}
     />
@@ -271,7 +274,7 @@ function FriendsPanel({ reel, v, onPlay }: { reel: Reel; v: Version; onPlay: (ve
 }
 
 /** The owner's review of one reel. The reel and its versions stay on screen; beside or under them one tab at a time. */
-export function OwnerReel({ reel, hub, owner, version, friends }: { reel: Reel; hub: ReelsHub; owner: ReelOwner; version?: number; friends: boolean }) {
+export function OwnerReel({ reel, hub, owner, posting, postingWord, version, tab }: { reel: Reel; hub: ReelsHub; owner: ReelOwner; posting: ReelPosting; postingWord?: string; version?: number; tab: ReelTab }) {
   useKeyboardInset();
   const newest = reel.versions[0];
   // With no version in the address, the one that was newest on arrival stays: never swapped under someone writing.
@@ -284,7 +287,9 @@ export function OwnerReel({ reel, hub, owner, version, friends }: { reel: Reel; 
   const form = useRef<HTMLFormElement>(null);
   const asked = useRef(false);
   const { at, now, seek, hold, onTime, reset } = useSeek(() => video.current);
-  const hashOf = friends ? friendsHash : reelHash;
+  const hashOf = { review: reelHash, friends: friendsHash, posting: postingHash }[tab];
+  const cut = useCoverDraft(video, seek, v.version);
+  const toPost = posting.data && posting.data !== "old" ? posting.data.reels.find((r) => r.key === reel.key) : undefined;
   const [start, setStart] = useState<{ s: number; play: boolean }>();
   const [error, setError] = useState<{ at: "verdict" | "release"; text: string } | null>(null);
 
@@ -294,6 +299,7 @@ export function OwnerReel({ reel, hub, owner, version, friends }: { reel: Reel; 
     const from = { s: s ?? now(), play: s !== undefined || (!!el && !el.paused) };
     if (to === v.version) return seek(from.s, true);
     setStart(from);
+    cut.drop();
     reset(from.s);
     setFirst(to);
     window.location.replace(hashOf(reel.key, to));
@@ -331,7 +337,7 @@ export function OwnerReel({ reel, hub, owner, version, friends }: { reel: Reel; 
     }
     if (form.current) return showForm();
     asked.current = true; // the form comes with the next render, from the Friends tab after the change of tab
-    if (friends) window.location.assign(reelHash(reel.key, version));
+    if (tab !== "review") window.location.assign(reelHash(reel.key, version));
   };
   useEffect(() => {
     if (!asked.current || !form.current) return;
@@ -407,7 +413,12 @@ export function OwnerReel({ reel, hub, owner, version, friends }: { reel: Reel; 
             onRetry={hub.refresh}
             start={start}
             action={
-              reel.open && (
+              tab === "posting" && toPost?.version === v.version ? (
+                <BusyButton className="rr-playbar rr-say" onClick={() => cut.take(now())}>
+                  <Glyph name="box" />
+                  Thumbnail at {formatTime(at)}
+                </BusyButton>
+              ) : reel.open && (
                 <button ref={addButton} type="button" className="rr-playbar rr-say" onClick={compose}>
                   <Glyph name="plus" />
                   {draft ? "Finish comment" : `Comment at ${formatTime(at)}`}
@@ -439,14 +450,14 @@ export function OwnerReel({ reel, hub, owner, version, friends }: { reel: Reel; 
       </div>
 
       <div className="rr-work">
-        <ReelTabs reel={reel} v={v} pinned={version} current={friends ? "friends" : "review"} />
-        <div className="rr-side" {...panelProps(friends ? "friends" : "review")}>
+        <ReelTabs reel={reel} v={v} pinned={version} current={tab} posting={postingWord} />
+        <div className="rr-side" {...panelProps(tab)}>
           {hub.ended && (
             <section className="rr-notice" data-state="closed">
               <p role="alert" className="rr-title">
                 You were signed out
               </p>
-              <p>{owner.unstored ? "Sign in from another tab, then come back here." : "What you wrote is saved on this device."}</p>
+              <p>{owner.unstored || posting.unstored ? "Sign in from another tab, then come back here." : "What you wrote is saved on this device."}</p>
               <a className="rr-main" href={loginHref()}>
                 Sign in again
                 <Glyph name="arrow" />
@@ -463,8 +474,10 @@ export function OwnerReel({ reel, hub, owner, version, friends }: { reel: Reel; 
             </section>
           )}
 
-          {friends ? (
+          {tab === "friends" ? (
             <FriendsPanel reel={reel} v={v} onPlay={play} />
+          ) : tab === "posting" ? (
+            <PostingPanel hub={hub} posting={posting} reelKey={reel.key} v={v} at={at} cut={cut} duration={(n) => reel.versions.find((x) => x.version === n)?.duration_s} onPlay={play} />
           ) : (
             <>
               {draft?.kind === "comment" && <CommentForm form={form} u={draft} at={at} label="New comment" onChange={owner.keep} onSave={() => closeForm(owner.send, draft)} onCancel={() => closeForm(owner.drop, draft)} />}

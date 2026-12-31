@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+import type { Posting } from "@/lib/useReelPosting";
 import type { Home, HomeRow, Rating, ReelRow, Stage } from "@/lib/useReels";
 import { Game, Glyph, Rule, STAGE_WORD, STATE_WORD, Tabs, Waiting, langOf, stateOf, two } from "./Parts";
 import { Sheet } from "./Ratings";
@@ -46,7 +47,19 @@ export const HOME: Home = {
   people: FRIENDS.map((name) => ({ name, listed: true, given: 3, average: 7, to_rate: 8 })),
 };
 
-const TABS = { review: "My review", friends: "Friends (2/5)", compare: "Compare" };
+export const POSTING: Posting = {
+  enabled: true,
+  connected: true,
+  left: 8,
+  titled: 6,
+  accounts: { youtube: { connected: true, name: "A channel" }, instagram: { connected: true, name: "An account" } },
+  schedule: Array.from({ length: 6 }, (_, i) => ({ at: 1e9 + (i >> 1) * 86400 + (i % 2) * 28800, key: `${i}`, title: TITLE, game: "valorant", youtube_title: null })),
+  texts: { description: "", hashtags: { valorant: [], deadlock: [] }, default_hashtags: [] },
+  reels: Array.from({ length: 6 }, (_, i) => ({ key: `${i}`, name: TITLE, title: "", game: "valorant", version: 1, duration_s: 30, ai_made: false, held: false, cover: null, file: null, good_to_go: true, missing: ["title" as const], ready: false })),
+  posts: [],
+};
+
+const TABS = { review: "My review", friends: "Friends (2/5)", posting: "Posting", compare: "Compare" };
 type View = "rate" | keyof typeof TABS;
 
 const ratings = (title: string) => (
@@ -148,7 +161,7 @@ function Rate({ row, n }: { row?: ReelRow; n: number }) {
 }
 
 function Review({ row, n, view }: { row?: HomeRow; n: number; view: keyof typeof TABS }) {
-  const tabs = <Tabs label="This reel" current={view} tabs={Object.entries(TABS).map(([id, label]) => ({ id, href: "#/", label }))} />;
+  const tabs = <Tabs label="This reel" current={view} tabs={Object.entries(TABS).filter(([id]) => id !== "posting" || view === id).map(([id, label]) => ({ id, href: "#/", label }))} />;
   if (view === "compare")
     return (
       <main>
