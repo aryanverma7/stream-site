@@ -84,12 +84,14 @@ export type ReelTab = "review" | "friends" | "posting";
 export type Route =
   | { view: "next" | "list" | "overview" }
   | { view: "home"; tab: HomeTab }
-  | { view: "posting"; tab: PostingTab }
+  | { view: "posting"; tab: PostingTab; key?: string }
   | { view: "reel"; key: string; version?: number; vs?: number; friends?: true; posting?: true };
 
 export function parseHash(hash: string): Route {
   const reel = hash.match(/^#\/r\/([\w-]+)(?:\/v(\d+)(?:-v(\d+))?)?(?:\/(friends|posting))?$/);
   if (reel) return { view: "reel", key: reel[1], ...(reel[2] && { version: Number(reel[2]) }), ...(reel[3] && { vs: Number(reel[3]) }), ...(reel[4] && { [reel[4]]: true }) };
+  const title = hash.match(/^#\/posting\/titles\/([\w-]+)$/);
+  if (title) return { view: "posting", tab: "titles", key: title[1] };
   const posting = hash.match(/^#\/posting(?:\/(titles|texts|posted))?$/);
   if (posting) return { view: "posting", tab: (posting[1] as PostingTab | undefined) ?? "schedule" };
   if (hash === "#/home/reels") return { view: "home", tab: "reels" };
@@ -105,6 +107,8 @@ export const reelHash = (key: string, version?: number, vs?: number) => `#/r/${k
 export const friendsHash = (key: string, version?: number) => `${reelHash(key, version)}/friends`;
 /** The owner's Posting tab of a reel; once it is posted, its statistics. */
 export const postingHash = (key: string, version?: number) => `${reelHash(key, version)}/posting`;
+/** The box with one reel's title, among all the others. */
+export const titleHash = (key: string) => `#/posting/titles/${key}`;
 /** GitHub sign-in that comes back to the same place. */
 export const loginHref = () => `/auth/login?next=${encodeURIComponent("/reels" + (typeof window === "undefined" ? "" : window.location.hash))}`;
 

@@ -3,8 +3,8 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { BusyButton } from "@/components/BusyButton";
 import { sayError } from "@/lib/useReelOwner";
-import { PLATFORMS, PLATFORM_IDS, TAGS_MAX, clock, dayName, needsOwner, parseTags, postOf, type Post, type Posting, type ReelPosting, type Slot, type Texts, type TextsDraft } from "@/lib/useReelPosting";
-import { gameName, postingHash, type PostingTab } from "@/lib/useReels";
+import { PLATFORMS, PLATFORM_IDS, TAGS_MAX, clock, dayName, needsOwner, originOf, parseTags, postOf, type Origin, type Post, type Posting, type PostingReel, type ReelPosting, type Slot, type Texts, type TextsDraft } from "@/lib/useReelPosting";
+import { gameName, postingHash, titleHash, type PostingTab } from "@/lib/useReels";
 import { Game, Glyph, Rule, Tabs, langOf, panelProps } from "./Parts";
 import { useKeyboardInset } from "./RateReel";
 import { CoverPic, MissingList, TitleField } from "./ReelPosting";
@@ -88,7 +88,27 @@ function SlotCard({ s, data }: { s: Slot; data: Posting }) {
       </span>
     </>
   );
-  return <li>{s.key ? <a className="rr-slot" href={postingHash(s.key)}>{inside}</a> : <div className="rr-slot" data-empty>{inside}</div>}</li>;
+  if (!s.key)
+    return (
+      <li>
+        <div className="rr-slot" data-empty>
+          {inside}
+        </div>
+      </li>
+    );
+  return (
+    <li>
+      <a className="rr-slot" href={postingHash(s.key)}>
+        {inside}
+      </a>
+      <a className="rr-slot-change" href={titleHash(s.key)}>
+        <span>
+          Change title<span className="sr-only"> of {s.title}</span>
+        </span>
+        <Glyph name="changes" />
+      </a>
+    </li>
+  );
 }
 
 function Schedule({ data, posting }: P) {
@@ -187,21 +207,38 @@ function Schedule({ data, posting }: P) {
   );
 }
 
-/** Every reel not posted yet, with what it lacks. Enter saves a title and goes to the next reel without one. */
-function Titles({ data, posting }: P) {
-  const [every, setEvery] = useState(false);
-  // a reel stays where it is once its title is in, or the list would jump under the typing
-  const [first] = useState(() => new Set(data.reels.filter((r) => !r.title).map((r) => r.key)));
+type Show = "all" | Origin;
+const SHOW: Record<Show, string> = { all: "All", suggested: "Suggested", own: "Yours", none: "No title" };
+
+/** Every reel not posted yet, the next one out first. Enter saves a title and goes to the next reel without one. `at`: the reel whose box the link asked for. */
+function Titles({ data, posting, at }: P & { at?: string }) {
+  const slotOf = (key: string) => data.schedule.find((s) => s.key === key)?.at;
+  const has = (r: PostingReel, show: Show) => show === "all" || originOf(r) === show;
+  const count = (show: Show) => data.reels.filter((r) => has(r, show)).length;
+  // The order and the reels are those of the moment it was picked: a saved title changes both, and the list would jump under the typing.
+  const pick = (show: Show) => {
+    const inLine = [...data.reels].sort((a, b) => (slotOf(a.key) ?? Infinity) - (slotOf(b.key) ?? Infinity) || Number(b.good_to_go) - Number(a.good_to_go));
+    return { show, order: inLine.map((r) => r.key), kept: new Set(inLine.filter((r) => has(r, show)).map((r) => r.key)) };
+  };
+  const [picked, setPicked] = useState(() => pick("all"));
+  const place = (r: PostingReel) => (picked.order.includes(r.key) ? picked.order.indexOf(r.key) : picked.order.length);
+  const reels = data.reels.filter((r) => picked.kept.has(r.key) || has(r, picked.show)).sort((a, b) => place(a) - place(b));
+  const left = count("none");
+  // an older backend does not say whose a title is
+  const known: Show[] = data.reels.some((r) => r.own_title !== undefined) ? ["all", "suggested", "own", "none"] : ["all", "none"];
+  const shows = known.filter((x) => x !== "none" || left > 0 || picked.show === x);
   const list = useRef<HTMLUListElement>(null);
-  const left = data.reels.filter((r) => !r.title).length;
-  const wanting = data.reels.filter((r) => !r.title || first.has(r.key));
-  const reels = every ? data.reels : [...wanting].sort((a, b) => Number(b.good_to_go) - Number(a.good_to_go));
+  const goTo = (box: HTMLElement | null | undefined) => {
+    box?.focus({ preventScroll: true });
+    box?.closest("li")?.scrollIntoView({ block: "center" });
+  };
+  useEffect(() => {
+    if (at) goTo(document.getElementById(`title-${at}`));
+  }, [at]);
   const goOn = (key: string) => {
     const boxes = [...(list.current?.querySelectorAll("textarea") ?? [])];
     const from = boxes.findIndex((b) => b.id === `title-${key}`);
-    const next = [...boxes.slice(from + 1), ...boxes.slice(0, from)].find((b) => !b.value.trim());
-    next?.focus({ preventScroll: true });
-    next?.closest("li")?.scrollIntoView({ block: "center" });
+    goTo([...boxes.slice(from + 1), ...boxes.slice(0, from)].find((b) => !b.value.trim()));
   };
   return (
     <>
@@ -210,37 +247,42 @@ function Titles({ data, posting }: P) {
         <p>Nothing is waiting to be posted.</p>
       ) : (
         <>
-          <div role="group" aria-label="Show" className="rr-filter rr-two">
-            <button type="button" aria-pressed={!every} onClick={() => setEvery(false)}>
-              No title <b>{left}</b>
-            </button>
-            <button type="button" aria-pressed={every} onClick={() => setEvery(true)}>
-              All <b>{data.reels.length}</b>
-            </button>
-          </div>
-          {!every && left > 1 && <p className="rr-hint">Press Enter to save a title and go to the next one.</p>}
-          <ul className="rr-titles" ref={list}>
-            {reels.map((r) => (
-              <li key={r.key} data-state={r.ready ? "approved" : "changes"}>
-                <a href={postingHash(r.key)} aria-label={`Open ${r.name}`}>
-                  <CoverPic cover={r.cover} />
-                </a>
-                <div className="rr-titles-in">
-                  <p className="rr-titles-name">
-                    <Game game={r.game} />
-                    <span lang={langOf(r.name)}>{r.name}</span>
-                  </p>
-                  <TitleField r={r} posting={posting} onEnter={() => goOn(r.key)} />
-                  {r.ready ? (
-                    <p className="rr-lacks" data-ready>
-                      <Glyph name="done" /> Ready to post
-                    </p>
-                  ) : (
-                    r.missing.some((m) => m !== "title") && <MissingList r={{ ...r, missing: r.missing.filter((m) => m !== "title") }} />
-                  )}
-                </div>
-              </li>
+          <div role="group" aria-label="Show" className="rr-filter rr-shows">
+            {shows.map((x) => (
+              <button key={x} type="button" aria-pressed={picked.show === x} disabled={x !== picked.show && !count(x)} onClick={() => setPicked(pick(x))}>
+                {SHOW[x]} <b>{count(x)}</b>
+              </button>
             ))}
+          </div>
+          {left > 1 && <p className="rr-hint">Press Enter to save a title and go to the next reel without one.</p>}
+          <ul className="rr-titles" ref={list}>
+            {reels.map((r) => {
+              const slot = slotOf(r.key);
+              return (
+                <li key={r.key} data-state={r.ready ? "approved" : "changes"}>
+                  <a href={postingHash(r.key)} aria-label={`Open ${r.name}`}>
+                    <CoverPic cover={r.cover} />
+                  </a>
+                  <div className="rr-titles-in">
+                    <p className="rr-titles-at" data-none={slot === undefined || undefined}>
+                      {slot === undefined ? "No slot yet" : `${dayName(slot)}, ${clock(slot)}`}
+                    </p>
+                    <p className="rr-titles-name">
+                      <Game game={r.game} />
+                      <span lang={langOf(r.name)}>{r.name}</span>
+                    </p>
+                    <TitleField r={r} posting={posting} onEnter={() => goOn(r.key)} />
+                    {r.ready ? (
+                      <p className="rr-lacks" data-ready>
+                        <Glyph name="done" /> Ready to post
+                      </p>
+                    ) : (
+                      r.missing.some((m) => m !== "title") && <MissingList r={{ ...r, missing: r.missing.filter((m) => m !== "title") }} />
+                    )}
+                  </div>
+                </li>
+              );
+            })}
           </ul>
         </>
       )}
@@ -419,8 +461,8 @@ function Posted({ data, posting, known }: P & { known: Set<string> }) {
   );
 }
 
-/** Everything about what goes out, for all reels together. `known`: the reels that are still on the site. */
-export function PostingPage({ data, posting, tab, known }: P & { tab: PostingTab; known: Set<string> }) {
+/** Everything about what goes out, for all reels together. `known`: the reels that are still on the site; `titleKey`: the one whose title is asked for. */
+export function PostingPage({ data, posting, tab, known, titleKey }: P & { tab: PostingTab; known: Set<string>; titleKey?: string }) {
   useKeyboardInset();
   const wait = data.posts.filter(needsOwner).length;
   return (
@@ -451,7 +493,7 @@ export function PostingPage({ data, posting, tab, known }: P & { tab: PostingTab
       />
       <div className="rr-page" {...panelProps(tab)}>
         {tab === "schedule" && <Schedule data={data} posting={posting} />}
-        {tab === "titles" && <Titles data={data} posting={posting} />}
+        {tab === "titles" && <Titles data={data} posting={posting} at={titleKey} />}
         {tab === "texts" && <TextsTab data={data} posting={posting} />}
         {tab === "posted" && <Posted data={data} posting={posting} known={known} />}
       </div>

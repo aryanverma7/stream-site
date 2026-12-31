@@ -55,7 +55,7 @@ export const POSTING: Posting = {
   accounts: { youtube: { connected: true, name: "A channel" }, instagram: { connected: true, name: "An account" } },
   schedule: Array.from({ length: 6 }, (_, i) => ({ at: 1e9 + (i >> 1) * 86400 + (i % 2) * 28800, key: `${i}`, title: TITLE, game: "valorant", youtube_title: null })),
   texts: { description: "", hashtags: { valorant: [], deadlock: [] }, default_hashtags: [] },
-  reels: Array.from({ length: 6 }, (_, i) => ({ key: `${i}`, name: TITLE, title: "", game: "valorant", version: 1, duration_s: 30, ai_made: false, held: false, cover: null, file: null, good_to_go: true, missing: ["title" as const], ready: false })),
+  reels: Array.from({ length: 6 }, (_, i) => ({ key: `${i}`, name: TITLE, title: "", own_title: "", suggested_title: "", game: "valorant", version: 1, duration_s: 30, ai_made: false, held: false, cover: null, file: null, good_to_go: true, missing: ["title" as const], ready: false })),
   posts: [],
 };
 

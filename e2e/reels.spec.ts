@@ -336,7 +336,8 @@ class PostingHub extends OwnerHub {
         if (body.description?.includes("<")) return this.json(res, 400, { error: "YouTube takes no < or > in the description." });
         return this.json(res, 200, Object.assign(this.texts, body));
       }
-      const r = at(first);
+      const r = at(first) as (ReturnType<typeof toPost> & { own_title?: string; suggested_title?: string }) | undefined;
+      if (r?.own_title !== undefined && body.title !== undefined) Object.assign(body, { own_title: body.title, title: body.title || r.suggested_title });
       return r ? this.json(res, 200, lacks(Object.assign(r, body))) : this.json(res, 200, { ...toPost(Number(first.slice(4)), "x"), ...body });
     });
     return true;
@@ -1725,6 +1726,8 @@ for (const [width, height] of [[320, 568], [390, 844], [844, 390], [820, 1180], 
       await open(page, post, "#/posting/titles");
       await expect(heading(page)).toHaveText("3 without a title");
       const boxes = page.getByRole("textbox", { name: "Title" });
+      await expect(boxes).toHaveCount(5);
+      await page.getByRole("button", { name: /^No title/ }).click();
       await expect(boxes).toHaveCount(3);
       await expect(page.locator(".rr-titles > li").nth(1)).toContainText("No thumbnail");
       await sound(page, "posting-titles");
@@ -1741,6 +1744,7 @@ for (const [width, height] of [[320, 568], [390, 844], [844, 390], [820, 1180], 
       await expect(heading(page)).toHaveText("2 without a title");
       expect(post.toPost[1].title).toBe("One versus four");
       await page.reload();
+      await page.getByRole("button", { name: /^No title/ }).click();
       await expect(boxes.first(), "typed but not saved").toHaveValue("Last bullet <3");
       post.fail = 500;
       await boxes.first().fill("Last bullet");
@@ -1907,6 +1911,43 @@ for (const [width, height] of [[320, 568], [390, 844], [844, 390], [820, 1180], 
     });
   });
 }
+
+for (const [width, height] of [[360, 740], [768, 1024], [1440, 900]] as const)
+  test(`posting: suggested titles, from Home and from a slot, ${width}x${height}`, async ({ page, post }, info) => {
+    await page.setViewportSize({ width, height });
+    const suggested = ["He heard nothing", "One pistol, four problems", "आखिरी गोली, पहली हँसी", "The flank nobody saw, and the enemy team still wants to talk to the manager about it today", ""];
+    const own = ["He never saw it coming", "", "", "", ""];
+    post.toPost.forEach((r, i) => lacks(Object.assign(r, { cover: cover(r.key), own_title: own[i], suggested_title: suggested[i], title: own[i] || suggested[i] })));
+    const shot = async (name: string) => {
+      await sound(page, `titles-${name}`);
+      await axe(page);
+      await page.evaluate(() => scrollTo(0, 0));
+      if (info.project.name === "chromium") await page.screenshot({ path: info.outputPath(`${name}.png`), fullPage: true });
+    };
+    await open(page, post, "#/home");
+    await expect(page.getByRole("link", { name: "Titles and schedule" })).toBeVisible();
+    await shot("home");
+    await page.getByRole("link", { name: "Titles and schedule" }).click();
+    const boxes = page.getByRole("textbox", { name: "Title" });
+    await expect(boxes).toHaveCount(5);
+    await expect(page.getByText("Suggested, change it if you like")).toHaveCount(3);
+    await shot("all");
+    await uncovered(page, "suggested titles");
+    await page.getByRole("tab", { name: "Schedule" }).click();
+    await shot("schedule");
+    await uncovered(page, "schedule with title links");
+    await page.getByRole("link", { name: "Change title of He never saw it coming" }).click();
+    await expect(boxes.first()).toBeFocused();
+    await expect(boxes.first()).toBeInViewport();
+    await page.getByRole("button", { name: "Use the suggestion" }).click();
+    await expect(boxes.first()).toHaveValue("He heard nothing");
+    await expect(page.getByText("Suggested, change it if you like")).toHaveCount(4);
+    expect(post.sent.at(-1)).toBe('PATCH /vod_1/posting {"title":""}');
+    await boxes.first().fill("My own words");
+    await page.keyboard.press("Enter");
+    await expect(page.getByText("Yours", { exact: true })).toBeVisible();
+    await shot("changed");
+  });
 
 test("posting: a backend without it shows nothing of it, and one that does not answer says so", async ({ page, own, post }) => {
   await open(page, own, "#/posting");

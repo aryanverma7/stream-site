@@ -310,7 +310,7 @@ export function ReelsPage() {
   else if (me.state === "not_listed") body = <NotListed username={me.username} refresh={hub.refresh} />;
   else if (hub.ended && !(detail && detail !== "gone")) body = <SignedOut ended />;
   else if (isOwner && onPosting) {
-    if (posting && ownerHome) body = <PostingPage data={posting} posting={posts} tab={route.tab} known={new Set(ownerHome.reels.map((r) => r.key))} />;
+    if (posting && ownerHome) body = <PostingPage data={posting} posting={posts} tab={route.tab} titleKey={route.key} known={new Set(ownerHome.reels.map((r) => r.key))} />;
     else if (posts.failed || hub.unreachable)
       body = cannotReach;
     else
@@ -321,7 +321,7 @@ export function ReelsPage() {
       );
   } else if (isOwner && !openKey) {
     const tab = route.view === "home" ? route.tab : "todo";
-    if (ownerHome) body = <OwnerHome home={ownerHome} tab={tab} />;
+    if (ownerHome) body = <OwnerHome home={ownerHome} tab={tab} posts={!!posting} />;
     else if (hub.unreachable) body = cannotReach;
     else
       body = (

@@ -2,7 +2,8 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { useReelPosting, type Post, type Posting, type ReelPosting } from "@/lib/useReelPosting";
 import type { ReelsHub } from "@/lib/useReels";
-import { POSTING } from "./Placeholders";
+import { OwnerHome } from "./OwnerHome";
+import { HOME, POSTING } from "./Placeholders";
 import { PostingPage, textsForm } from "./PostingPage";
 import { PlatformState, ReelStats, Retention } from "./ReelStats";
 
@@ -99,6 +100,65 @@ describe("PostingPage", () => {
     fireEvent.keyDown(boxes[0], { key: "Enter" });
     expect(posting.saveTitle).toHaveBeenCalledWith("0");
     expect(boxes[2]).toHaveFocus();
+  });
+  describe("titles", () => {
+    const reel = (key: string, own: string | undefined, suggested: string | undefined, title = own || suggested || "") => ({ ...POSTING.reels[0], key, name: `Reel ${key}`, title, own_title: own, suggested_title: suggested, missing: [], ready: true });
+    const slot = (key: string, at: number) => ({ at, key, title: `Title ${key}`, game: "valorant", youtube_title: null });
+    const mixed: Posting = { ...POSTING, reels: [reel("rest", "", ""), reel("late", "Mine", "Funny late"), reel("soon", "", "Funny soon"), reel("same", "Same", "Same")], schedule: [slot("soon", 1e9), slot("late", 2e9)] };
+    const values = () => screen.getAllByRole("textbox").map((b) => (b as HTMLTextAreaElement).value);
+    const card = (value: string) => within(screen.getByDisplayValue(value).closest("li")!);
+    const filters = () => within(screen.getByRole("group", { name: "Show" })).getAllByRole("button").map((b) => b.textContent);
+
+    it("opens on every reel, the soonest slot first, and says whose each title is", () => {
+      const posting = page(mixed, "titles", fake({ dropTitle: vi.fn() }));
+      expect(values()).toEqual(["Funny soon", "Mine", "", "Same"]);
+      expect(card("Funny soon").getByRole("status")).toHaveTextContent(/^Suggested, change it if you like$/);
+      expect(card("Mine").getByRole("status")).toHaveTextContent(/^Yours$/);
+      expect(card("Same").getByRole("status")).toHaveTextContent(/^Yours$/);
+      const back = screen.getAllByRole("button", { name: "Use the suggestion" });
+      expect(back).toHaveLength(1); // not for the same words, nor for a suggestion
+      fireEvent.click(back[0]);
+      expect(posting.dropTitle).toHaveBeenCalledWith("late");
+    });
+    it("shows the suggestion at once while it goes back to it", () => {
+      page(mixed, "titles", fake({ titleState: { late: { saving: true, back: true } } }));
+      expect(card("Funny late").getByRole("status")).toHaveTextContent(/^Saving$/);
+    });
+    it("filters by whose title it is, and keeps a reel in its place when its title changes", () => {
+      const { rerender } = render(<PostingPage data={mixed} posting={fake()} tab="titles" known={new Set()} />);
+      expect(filters()).toEqual(["All 4", "Suggested 1", "Yours 2", "No title 1"]);
+      fireEvent.click(screen.getByRole("button", { name: /^Yours/ }));
+      expect(values()).toEqual(["Mine", "Same"]);
+      fireEvent.click(screen.getByRole("button", { name: /^Suggested/ }));
+      expect(values()).toEqual(["Funny soon"]);
+      const all = { ...mixed, reels: mixed.reels.map((r) => (r.key === "soon" ? reel("soon", "Better", "Funny soon") : r.key === "rest" ? reel("rest", "", "New") : r)) };
+      rerender(<PostingPage data={all} posting={fake()} tab="titles" known={new Set()} />);
+      expect(values()).toEqual(["Better", "New"]);
+      expect(filters()).toEqual(["All 4", "Suggested 1", "Yours 3"]); // nothing is without a title: no filter for it
+    });
+    it("works with a backend that knows no suggestions", () => {
+      page({ ...mixed, reels: [reel("a", undefined, undefined), reel("b", undefined, undefined, "Mine")] }, "titles");
+      expect(filters()).toEqual(["All 2", "No title 1"]);
+      expect(card("Mine").getByRole("status")).toHaveTextContent(/^Saved$/);
+      expect(screen.queryByText(/Yours|Suggested/)).toBeNull();
+      expect(screen.queryByRole("button", { name: "Use the suggestion" })).toBeNull();
+    });
+    it("is one tap away from every slot, and from Home when the backend posts", () => {
+      page({ ...mixed, schedule: [...mixed.schedule, { at: 3e9, key: null, title: null, game: null, youtube_title: null }] }, "schedule");
+      expect(screen.getAllByRole("link", { name: /^Change title/ }).map((a) => a.getAttribute("href"))).toEqual(["#/posting/titles/soon", "#/posting/titles/late"]);
+      const { rerender } = render(<OwnerHome home={HOME} tab="todo" posts />);
+      expect(screen.getByRole("link", { name: "Titles and schedule" })).toHaveAttribute("href", "#/posting/titles");
+      rerender(<OwnerHome home={HOME} tab="todo" posts={false} />);
+      expect(screen.queryByRole("link", { name: "Titles and schedule" })).toBeNull();
+    });
+    it("lands in the box the link asked for", () => {
+      const scroll = vi.fn();
+      Element.prototype.scrollIntoView = scroll;
+      render(<PostingPage data={mixed} posting={fake()} tab="titles" titleKey="late" known={new Set()} />);
+      expect(screen.getByDisplayValue("Mine")).toHaveFocus();
+      expect(scroll).toHaveBeenCalled();
+      Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+    });
   });
   it("saves the hashtags that are shown, also those of a game the unsaved text does not know", () => {
     const data = { ...POSTING, texts: { description: "d", hashtags: { valorant: ["a"], gta_6: ["b"] }, default_hashtags: [] } } as unknown as Posting;

@@ -2,7 +2,7 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { coverWindow } from "./reelCover";
 import { clock, curveFacts, curveOf, dayName, parseTags, titleProblem, useReelPosting, type Posting, type PostingReel } from "./useReelPosting";
-import { parseHash, postingHash, type ReelsHub } from "./useReels";
+import { parseHash, postingHash, titleHash, type ReelsHub } from "./useReels";
 
 const row = (key: string, title = "") => ({ key, title, name: key, version: 1, missing: ["title"] }) as unknown as PostingReel;
 const posting = (...reels: PostingReel[]) => ({ enabled: false, texts: { description: "", hashtags: {}, default_hashtags: [] }, reels, posts: [], schedule: [] }) as unknown as Posting;
@@ -12,6 +12,7 @@ describe("posting helpers", () => {
   it("reads the addresses", () => {
     expect(parseHash("#/posting")).toEqual({ view: "posting", tab: "schedule" });
     expect(parseHash("#/posting/titles")).toEqual({ view: "posting", tab: "titles" });
+    expect(parseHash(titleHash("a_1-x"))).toEqual({ view: "posting", tab: "titles", key: "a_1-x" });
     expect(parseHash("#/posting/nope")).toEqual({ view: "next" });
     expect(parseHash(postingHash("a_1", 2))).toEqual({ view: "reel", key: "a_1", version: 2, posting: true });
   });
@@ -96,6 +97,30 @@ describe("useReelPosting", () => {
     expect((hook.current.data as Posting).reels[0].title).toBe("He never saw it");
     expect(hook.current.drafts.titles).toEqual({});
     expect(localStorage.getItem("reels.owner.aryan.posting")).toBeNull();
+  });
+
+  it("goes back to the suggestion by saving nothing, and loses no words when that fails", async () => {
+    const reel = (own: string) => ({ ...row("a_1", own || "Funny"), own_title: own, suggested_title: "Funny" });
+    let own = "Mine";
+    let fail = true;
+    const sent: string[] = [];
+    const hook = start(async (_url, init) => {
+      if (init?.method !== "PATCH") return json(posting(reel(own)));
+      sent.push(String(init.body));
+      if (fail) return json({ error: "Try later." }, 500);
+      own = JSON.parse(String(init.body)).title;
+      return json(reel(own));
+    });
+    await waitFor(() => expect(hook.current.data).not.toBeNull());
+    act(() => hook.current.typeTitle("a_1", "Mine, longer"));
+    await act(async () => void (await hook.current.dropTitle("a_1")));
+    expect(hook.current.titleState.a_1).toEqual({ error: "Try later." });
+    expect(hook.current.drafts.titles).toEqual({ a_1: "Mine, longer" });
+    fail = false;
+    await act(async () => void (await hook.current.dropTitle("a_1")));
+    expect(sent).toEqual(['{"title":""}', '{"title":""}']);
+    expect(hook.current.drafts.titles).toEqual({});
+    expect((hook.current.data as Posting).reels[0]).toMatchObject({ title: "Funny", own_title: "" });
   });
 
   it("keeps what another tab typed, and shows it", async () => {

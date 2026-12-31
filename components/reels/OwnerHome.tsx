@@ -52,7 +52,7 @@ const waitingItem = (w: Waiting, game?: string): Item => ({
   end: `V${w.version} / ${day(w.uploaded_at)}`,
 });
 
-function Todo({ home }: { home: Home }) {
+function Todo({ home, posts }: { home: Home; posts?: boolean }) {
   const { waiting_review: waiting, approved_not_shown: approved, new_ratings: ratings } = home;
   const items = (list: Waiting[]) => list.map((w) => waitingItem(w, home.reels.find((r) => r.key === w.key)?.game));
   const main = waiting[0] ?? approved[0];
@@ -87,6 +87,11 @@ function Todo({ home }: { home: Home }) {
           </a>
         )}
       </div>
+      {posts && (
+        <a className="rr-link rr-alone" href="#/posting/titles">
+          Titles and schedule
+        </a>
+      )}
       {empty.length < queues.length && (
         <div className="rr-queues">
           {queues.filter((q) => q.items.length).map((q) => (
@@ -274,8 +279,8 @@ function Friends({ people, reels }: { people: Person[]; reels: HomeRow[] }) {
   );
 }
 
-/** The owner's first screen, one thing at a time: what needs them now, every reel, who votes. */
-export function OwnerHome({ home, tab }: { home: Home; tab: HomeTab }) {
+/** The owner's first screen, one thing at a time: what needs them now, every reel, who votes. `posts`: the backend posts reels. */
+export function OwnerHome({ home, tab, posts }: { home: Home; tab: HomeTab; posts?: boolean }) {
   const { waiting_review: waiting, approved_not_shown: approved, new_ratings: ratings, seen_up_to: seen, reels, people } = home;
 
   // Seen only once they were really on screen; the hub keeps listing them until the page is reloaded.
@@ -310,7 +315,7 @@ export function OwnerHome({ home, tab }: { home: Home; tab: HomeTab }) {
         ]}
       />
       <div className="rr-page" {...panelProps(tab)}>
-        {tab === "todo" && <Todo home={home} />}
+        {tab === "todo" && <Todo home={home} posts={posts} />}
         {tab === "friends" && <Friends people={people} reels={reels} />}
         {/* kept while hidden, so a filter is still set on the way back; last, so the first heading is the one on screen */}
         <div className="rr-panel-in" hidden={tab !== "reels"}>
