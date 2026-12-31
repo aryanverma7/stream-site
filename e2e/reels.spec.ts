@@ -263,7 +263,9 @@ const aPost = (id: number, n: number, title: string, youtube: object = {}, insta
 /** The owner's hub with the posting routes. */
 class PostingHub extends OwnerHub {
   enabled = false;
-  accounts = { youtube: { connected: true, name: "DualBladeX" as string | null }, instagram: { connected: true, name: "dualbladex" as string | null } };
+  accounts: Record<string, { connected: boolean; name: string | null; ok?: boolean | null; checked_at?: number | null }> = { youtube: { connected: true, name: "DualBladeX" }, instagram: { connected: true, name: "dualbladex" } };
+  /** What the platform says when it is asked about a login. */
+  says: { ok: boolean | null; error: string | null } = { ok: true, error: null };
   texts = { description: "Live on Twitch: DualBladeX", hashtags: { valorant: ["valorant", "valorantclips"] } as Record<string, string[]>, default_hashtags: ["gaming", "shorts"] };
   toPost = [
     toPost(1, "He never saw it coming", { version: 3 }),
@@ -330,6 +332,11 @@ class PostingHub extends OwnerHub {
       if (post) {
         Object.assign(post.platforms[third], fourth === "posted" ? { state: "done", error: null, url: body.url ?? null } : { state: "running", error: null });
         return this.json(res, 200, post);
+      }
+      if (second === "accounts" && fourth === "check") {
+        const checked_at = Date.now() / 1000;
+        Object.assign(this.accounts[third], { ok: this.says.ok, checked_at });
+        return this.json(res, 200, { ...this.says, name: this.says.ok ? this.accounts[third].name : null, checked_at });
       }
       if (rest === "/posting/enabled") return this.json(res, 200, { enabled: (this.enabled = body.enabled) });
       if (rest === "/posting/texts") {
@@ -1947,6 +1954,39 @@ for (const [width, height] of [[360, 740], [768, 1024], [1440, 900]] as const)
     await page.keyboard.press("Enter");
     await expect(page.getByText("Yours", { exact: true })).toBeVisible();
     await shot("changed");
+  });
+
+for (const [width, height] of [[360, 740], [768, 1024], [1440, 900]] as const)
+  test(`posting: is the login working, ${width}x${height}`, async ({ page, post }, info) => {
+    await page.setViewportSize({ width, height });
+    const shot = async (name: string) => {
+      await sound(page, `accounts-${name}`);
+      await axe(page);
+      await page.evaluate(() => scrollTo(0, 0));
+      if (info.project.name === "chromium") await page.screenshot({ path: info.outputPath(`${name}.png`) });
+    };
+    const box = (n: number) => page.getByRole("list", { name: "Accounts" }).getByRole("listitem").nth(n);
+    await open(page, post, "#/posting");
+    await expect(box(0)).toContainText("Connected");
+    await expect(page.getByRole("button", { name: /^Test/ })).toHaveCount(0);
+    await shot("older-backend");
+    for (const a of Object.values(post.accounts)) Object.assign(a, { ok: null, checked_at: null });
+    await page.reload();
+    await expect(box(0)).toContainText("Not tested yet");
+    await page.getByRole("button", { name: "Test YouTube" }).click();
+    await expect(box(0)).toContainText("Working, checked just now");
+    post.says = { ok: null, error: null };
+    await page.getByRole("button", { name: "Test Instagram" }).click();
+    await expect(box(1)).toContainText("No answer from Instagram, try again");
+    await expect(box(1)).toContainText("Connected");
+    await shot("working");
+    await uncovered(page, "accounts");
+    post.says = { ok: false, error: "Instagram no longer allows posting for this login." };
+    await page.getByRole("button", { name: "Test Instagram" }).click();
+    await expect(box(1)).toContainText("Login stopped working, connect again");
+    await expect(box(1)).toContainText("no longer allows posting");
+    await expect(page.getByRole("link", { name: "Reconnect Instagram" })).toHaveAttribute("href", "/auth/instagram/login");
+    await shot("lost");
   });
 
 test("posting: a backend without it shows nothing of it, and one that does not answer says so", async ({ page, own, post }) => {

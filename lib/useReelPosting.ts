@@ -49,12 +49,15 @@ export type PlatformPost = {
 };
 export type Shot = { id: string; platform: Platform; url: string; read_from_screenshot: Record<string, unknown> | null };
 export type Post = { id: number; key: string; name: string; game: string; slot_at: number; platforms: Partial<Record<Platform, PlatformPost>>; screenshots?: Shot[] };
+/** What the platform said about the login at `checked_at` (null: never asked). `ok` null: it gave no answer, which is not a lost login. An older backend sends neither. */
+export type Account = { connected: boolean; name: string | null; ok?: boolean | null; checked_at?: number | null };
+export type Check = { ok: boolean | null; name: string | null; checked_at: number; error: string | null };
 export type Posting = {
   enabled: boolean;
   connected: boolean;
   left: number;
   titled: number;
-  accounts: Record<Platform, { connected: boolean; name: string | null }>;
+  accounts: Record<Platform, Account>;
   schedule: Slot[];
   texts: Texts;
   reels: PostingReel[];
@@ -307,6 +310,12 @@ export function useReelPosting(hub: ReelsHub, active: boolean, place: string) {
     },
     patchReel,
     enable: (enabled: boolean) => change(reelsApi<{ enabled: boolean }>("/posting/enabled", { enabled }), (d, got) => ({ ...d, enabled: got.enabled })),
+    /** Asks the platform now whether the login works. Nothing is posted. */
+    checkAccount: (id: Platform) =>
+      change(reelsApi<Check>(`/posting/accounts/${id}/check`, {}, "POST"), (d, got) => ({
+        ...d,
+        accounts: { ...d.accounts, [id]: { ...d.accounts[id], ok: got.ok, checked_at: got.checked_at, name: got.name ?? d.accounts[id].name } },
+      })),
     saveCover: async (r: PostingReel, s: number, x: number, jpeg: Blob) =>
       (
         await change(reelsApi<{ cover: Cover }>(`/${r.key}/versions/${r.version}/cover?s=${s}&x=${x}`, jpeg, "PUT"), (d, { cover }) => ({

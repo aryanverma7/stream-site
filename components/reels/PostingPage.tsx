@@ -2,8 +2,9 @@
 
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { BusyButton } from "@/components/BusyButton";
+import { useBusy } from "@/lib/useBusy";
 import { sayError } from "@/lib/useReelOwner";
-import { PLATFORMS, PLATFORM_IDS, TAGS_MAX, clock, dayName, needsOwner, originOf, parseTags, postOf, type Origin, type Post, type Posting, type PostingReel, type ReelPosting, type Slot, type Texts, type TextsDraft } from "@/lib/useReelPosting";
+import { PLATFORMS, PLATFORM_IDS, TAGS_MAX, clock, dayName, needsOwner, originOf, parseTags, postOf, type Account, type Origin, type Platform, type Post, type Posting, type PostingReel, type ReelPosting, type Slot, type Texts, type TextsDraft } from "@/lib/useReelPosting";
 import { gameName, postingHash, titleHash, type PostingTab } from "@/lib/useReels";
 import { Game, Glyph, Rule, Tabs, langOf, panelProps } from "./Parts";
 import { useKeyboardInset } from "./RateReel";
@@ -111,6 +112,88 @@ function SlotCard({ s, data }: { s: Slot; data: Posting }) {
   );
 }
 
+const JUST_NOW_S = 60;
+function whenChecked(at: number, now = Date.now() / 1000) {
+  if (now - at < JUST_NOW_S) return "checked just now";
+  const day = dayName(at, now);
+  return `checked ${day === "Today" ? "today" : day}, ${clock(at)}`;
+}
+
+/** Whether one login works, in words. */
+function AccountBox({ id, a, posting }: { id: Platform; a: Account; posting: ReelPosting }) {
+  const [busy, run] = useBusy();
+  const [said, setSaid] = useState<{ at?: number; error: string } | null>(null); // the reason of the last test here; the list does not carry it
+  const [, redraw] = useState(0);
+  const at = a.checked_at;
+  useEffect(() => {
+    if (!at) return;
+    const left = (at + JUST_NOW_S) * 1000 - Date.now();
+    if (left <= 0) return;
+    const t = setTimeout(() => redraw((n) => n + 1), Math.min(left, JUST_NOW_S * 1000) + 50); // "just now" does not stay
+    return () => clearTimeout(t);
+  }, [at]);
+  const name = PLATFORMS[id];
+  const lost = a.ok === false;
+  const good = a.connected && !lost;
+  const testable = a.connected && a.ok !== undefined; // an older backend cannot test
+  const silent = testable && a.ok === null && !!at;
+  const test = async () => {
+    setSaid(null);
+    await posting.checkAccount(id).then(
+      (got) => setSaid(got.ok === false && got.error ? { at: got.checked_at, error: got.error } : null),
+      (e) => setSaid({ error: sayError(e) }),
+    );
+  };
+  const why = said && (said.at === undefined || said.at === at) ? said : null;
+  let line: string | null = null;
+  if (busy) line = `Asking ${name}`;
+  else if (why) line = why.error;
+  else if (silent) line = `No answer from ${name}, try again`;
+  else if (testable) line = !at ? "Not tested yet" : lost ? `Not working, ${whenChecked(at)}` : `Working, ${whenChecked(at)}`;
+  return (
+    <li data-state={!good ? "closed" : silent ? "unsure" : "done"}>
+      <div role="status" className="rr-account">
+        <span className="rr-k">{name}</span>
+        <strong className="rr-account-state">
+          <Glyph name={good ? "done" : "closed"} />
+          {good ? "Connected" : lost ? "Login stopped working, connect again" : "Not connected"}
+        </strong>
+        {a.connected && a.name && <span className="rr-name">{a.name}</span>}
+        {line && (
+          <span className="rr-hint" data-wrong={(!busy && (!!why || silent || lost)) || undefined}>
+            {line}
+          </span>
+        )}
+      </div>
+      {/* Test stays first and as wide: a login found lost must not put its link under the pointer that just tested */}
+      <div className="rr-account-do">
+        {testable && (
+          <button type="button" className={good ? "rr-ghost rr-strong" : "rr-ghost"} aria-busy={busy} aria-disabled={busy || undefined} onClick={() => void run(test)}>
+            <span>
+              Test <span className="sr-only">{name}</span>
+            </span>
+          </button>
+        )}
+        {!good && (
+          <a className="rr-main" href={`/auth/${id}/login`}>
+            <span>
+              {lost ? "Reconnect" : "Connect"} <span className="sr-only">{name}</span>
+            </span>
+            <Glyph name="arrow" />
+          </a>
+        )}
+        {good && (
+          <a className="rr-ghost rr-quiet" href={`/auth/${id}/login`}>
+            <span>
+              Reconnect <span className="sr-only">{name}</span>
+            </span>
+          </a>
+        )}
+      </div>
+    </li>
+  );
+}
+
 function Schedule({ data, posting }: P) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [all, setAll] = useState(false);
@@ -161,20 +244,9 @@ function Schedule({ data, posting }: P) {
         </div>
       </dl>
       <ul className="rr-accounts" aria-label="Accounts">
-        {PLATFORM_IDS.map((id) => {
-          const a = data.accounts[id];
-          return (
-            <li key={id} data-state={a.connected ? "done" : "closed"}>
-              <p>
-                <span className="rr-k">{PLATFORMS[id]}</span>
-                <strong className="rr-name">{a.connected ? (a.name ?? "Connected") : "Not connected"}</strong>
-              </p>
-              <a className={a.connected ? "rr-ghost" : "rr-ghost rr-strong"} href={`/auth/${id}/login`}>
-                {a.connected ? "Reconnect" : "Connect"} <span className="sr-only">{PLATFORMS[id]}</span>
-              </a>
-            </li>
-          );
-        })}
+        {PLATFORM_IDS.map((id) => (
+          <AccountBox key={id} id={id} a={data.accounts[id]} posting={posting} />
+        ))}
       </ul>
       {!data.connected && <p className="rr-hint">Posting can start once both are connected.</p>}
 

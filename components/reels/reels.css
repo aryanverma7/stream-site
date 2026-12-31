@@ -722,9 +722,15 @@ textarea.rr-input { min-height: 6.5rem; resize: vertical; }
 .rr-tally > [data-state="changes"] { --ac: var(--amber); }
 .rr .rr-tally dd { color: var(--ac); font: 700 clamp(2.5rem, 8vw, 4rem)/0.9 var(--face); letter-spacing: -0.04em; }
 .rr-accounts { display: grid; gap: 0.5rem; }
-.rr-accounts li { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.5rem 0.5rem 0.5rem 0.75rem; border: 1px solid var(--line); border-left: 6px solid var(--ac); background: var(--deep); }
-.rr-accounts p { display: grid; min-width: 0; }
-.rr .rr-accounts .rr-ghost { flex: none; }
+.rr-accounts li { display: flex; flex-direction: column; justify-content: space-between; gap: 0.75rem; padding: 0.75rem; border: 1px solid var(--line); border-left: 6px solid var(--ac); background: var(--deep); }
+.rr-account { display: grid; gap: 0.25rem; min-width: 0; }
+.rr-account-state { display: flex; align-items: flex-start; gap: 0.5rem; font-size: 1.375rem; letter-spacing: -0.02em; line-height: 1.15; }
+.rr-account-state .rr-glyph { flex: none; width: 1.15em; height: 1.15em; color: var(--ac); }
+.rr-account-do { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.rr .rr-account-do .rr-main { flex: 1 1 9rem; width: auto; max-width: 26rem; min-height: 44px; }
+.rr .rr-account-do .rr-ghost { flex: 0 0 8rem; }
+.rr .rr-account-do .rr-quiet:only-child { margin-left: -1rem; }
+.rr .rr-account-do .rr-quiet { flex: none; border-color: transparent; letter-spacing: 0.04em; text-decoration: underline; text-underline-offset: 0.3em; }
 @media (min-width: 640px) {
   .rr-accounts { grid-template-columns: 1fr 1fr; }
   .rr-tally > div { padding: 1rem 1.25rem; }

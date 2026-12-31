@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { useReelPosting, type Post, type Posting, type ReelPosting } from "@/lib/useReelPosting";
 import type { ReelsHub } from "@/lib/useReels";
@@ -89,6 +89,53 @@ describe("PostingPage", () => {
     page({ ...POSTING, enabled: false, connected: false, accounts: { ...POSTING.accounts, instagram: { connected: false, name: null } } }, "schedule");
     expect(screen.queryByRole("button", { name: "Start posting" })).toBeNull();
     expect(screen.getByRole("link", { name: "Connect Instagram" })).toHaveAttribute("href", "/auth/instagram/login");
+  });
+  describe("accounts", () => {
+    const now = () => Date.now() / 1000;
+    const box = (youtube: Posting["accounts"]["youtube"], checkAccount = vi.fn()) => {
+      page({ ...POSTING, accounts: { ...POSTING.accounts, youtube } }, "schedule", fake({ checkAccount }));
+      return within(within(screen.getByRole("list", { name: "Accounts" })).getAllByRole("listitem")[0]);
+    };
+    it.each([
+      ["never tested", { ok: null, checked_at: null }, "Not tested yet"],
+      ["works", { ok: true, checked_at: now() }, "Working, checked just now"],
+      ["worked earlier", { ok: true, checked_at: Date.UTC(2026, 0, 2, 6, 30) / 1000 }, /^Working, checked .*2 Jan, 12:00$/],
+      ["gave no answer", { ok: null, checked_at: now() }, "No answer from YouTube, try again"],
+    ])("says Connected and the name when the login %s", (_, more, line) => {
+      const it = box({ connected: true, name: "DualBladeX", ...more });
+      expect(it.getByText("Connected")).toBeInTheDocument();
+      expect(it.getByText("DualBladeX")).toBeInTheDocument();
+      expect(it.getByText(line)).toBeInTheDocument();
+      expect(it.getByRole("button", { name: "Test YouTube" })).toBeInTheDocument();
+      expect(it.getByRole("link", { name: "Reconnect YouTube" })).toHaveClass("rr-quiet");
+    });
+    it("makes connecting again the main button only when the login is lost", () => {
+      const it = box({ connected: true, name: "DualBladeX", ok: false, checked_at: now() });
+      expect(it.getByText("Login stopped working, connect again")).toBeInTheDocument();
+      expect(it.queryByText("Connected")).toBeNull();
+      expect(it.getByRole("link", { name: "Reconnect YouTube" })).toHaveClass("rr-main");
+    });
+    it("shows Connected and no test on an older backend, and no test without a login", () => {
+      const old = box({ connected: true, name: "DualBladeX" });
+      expect(old.getByText("Connected")).toBeInTheDocument();
+      expect(old.queryByRole("button")).toBeNull();
+      cleanup();
+      const none = box({ connected: false, name: null, ok: null, checked_at: null });
+      expect(none.getByText("Not connected")).toBeInTheDocument();
+      expect(none.queryByRole("button")).toBeNull();
+      expect(none.getByRole("link", { name: "Connect YouTube" })).toHaveClass("rr-main");
+    });
+    it("tests, and says what is wrong or that the site did not answer", async () => {
+      const at = now();
+      const check = vi.fn().mockResolvedValueOnce({ ok: false, name: null, checked_at: at, error: "A permission is missing." }).mockRejectedValueOnce(new TypeError("offline"));
+      const it = box({ connected: true, name: "DualBladeX", ok: false, checked_at: at }, check);
+      fireEvent.click(it.getByRole("button", { name: "Test YouTube" }));
+      expect(check).toHaveBeenCalledWith("youtube");
+      expect(it.getByText("Asking YouTube")).toBeInTheDocument();
+      expect(await it.findByText("A permission is missing.")).toBeInTheDocument();
+      fireEvent.click(it.getByRole("button", { name: "Test YouTube" }));
+      expect(await it.findByText("The site did not answer. Try again.")).toBeInTheDocument();
+    });
   });
   it("saves on Enter and goes to the next reel without a title, but not while a word is composed", () => {
     const posting = page(POSTING, "titles", fake({ drafts: { titles: { "0": "Mine", "1": "Also mine" }, texts: null } }));

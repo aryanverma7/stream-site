@@ -71,6 +71,20 @@ describe("useReelPosting", () => {
     expect(down.current.data).toBeNull();
   });
 
+  it("asks a platform about its login, and keeps the name when it gave none", async () => {
+    let account = { connected: true, name: "DualBladeX", ok: null as boolean | null, checked_at: null as number | null };
+    const hook = start(async (url, init) => {
+      if (init?.method !== "POST") return json({ ...posting(), accounts: { youtube: account, instagram: account } });
+      expect(url).toBe("/api/reels/posting/accounts/youtube/check");
+      account = { ...account, ok: false, checked_at: 5 };
+      return json({ ok: false, name: null, checked_at: 5, error: "Google says no." });
+    });
+    await waitFor(() => expect(hook.current.data).not.toBeNull());
+    await act(async () => expect((await hook.current.checkAccount("youtube")).error).toBe("Google says no."));
+    const { accounts } = hook.current.data as Posting;
+    expect(accounts.youtube).toEqual({ connected: true, name: "DualBladeX", ok: false, checked_at: 5 });
+  });
+
   it("keeps a title on the device until it is saved, and an answer from before never puts the old one back", async () => {
     let saved = "";
     let late: (r: Response) => void = () => {};
